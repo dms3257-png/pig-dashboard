@@ -338,6 +338,224 @@ details.xn[open]>summary{margin-bottom:2px}
   .kv{font-size:1.3rem}
   .tgrid{grid-template-columns:1fr}
 }
+/* ── v390 새 구성 (휴대폰 = 어두운 화면 기본값) ── */
+.rpsw{display:inline-flex;gap:3px;background:#151e2b;border:1px solid #243041;border-radius:10px;padding:3px;margin:0 0 14px}
+.rpsw button{border:0;background:none;color:#8a96a8;font:inherit;font-size:.88rem;font-weight:600;padding:0 16px;min-height:38px;border-radius:8px;cursor:pointer}
+.rpsw button[aria-pressed="true"]{background:#243041;color:#f1f5f9;font-weight:800}
+.tl{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.tl-main{flex:999 1 720px;min-width:0}
+.tl-side{flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.sp{background:#151e2b;border:1px solid #243041;border-radius:10px;padding:16px 18px}
+.sp h2{font-size:1rem;font-weight:800;margin:0;display:flex;justify-content:space-between;align-items:center;gap:8px;color:#f1f5f9}
+.sp h2{flex-wrap:wrap}.sp h2>.fn{flex:1 0 100%;font-size:.8rem;line-height:1.4}
+.sp-n{background:#f1f5f9;color:#0e1520;border-radius:999px;padding:1px 9px;font-size:.8rem}
+.sp ul{list-style:none;margin:10px 0 0;padding:0}
+.sp-i{padding:12px 0;border-top:1px solid #243041;display:flex;flex-direction:column;gap:5px}
+.sp-t{display:flex;align-items:flex-start;gap:8px;font-weight:700;font-size:.92rem;line-height:1.45;color:#f1f5f9}
+.sp-d{font-size:.84rem;color:#9aa4b2;line-height:1.55;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.sp-a{font:inherit;font-size:.84rem;font-weight:700;color:#e2e8f0;background:none;border:0;padding:6px 0;text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer;align-self:flex-start}
+.chip{display:inline-block;flex:none;padding:2px 7px;border-radius:5px;font-size:.74rem;font-weight:800;white-space:nowrap;line-height:1.5}
+.chip.bd{background:#3a2a1c;color:#f6b47e}.chip.nm{background:#2a323c;color:#cdd3da}.chip.gd{background:#173a2e;color:#7ee0bd}.chip.fl{background:#3b1d1d;color:#fca5a5}
+.ds{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #243041;font-size:.86rem;color:#e2e8f0}
+.ds .dot{width:8px;height:8px;border-radius:50%;background:#3fae6a;flex:none}
+.ds .dot.w{background:#e8801e;border-radius:2px}.ds .dot.f{background:#e5484d;border-radius:1px;transform:rotate(45deg)}.ds .dot.p{background:#64748b}
+.ds .nm{flex:1}.ds .st{color:#9aa4b2;text-align:right}.ds .st.w{color:#fbbf24;font-weight:700}.ds .st.f{color:#f87171;font-weight:700}
+/* 오늘의 판정 */
+.vd2{display:flex;flex-wrap:wrap;gap:28px;background:#151e2b;border:1px solid #243041;border-radius:12px;padding:22px 24px;margin-bottom:16px}
+.vd2-l{flex:4 1 280px;min-width:0;display:flex;flex-direction:column;gap:12px}
+.vd2-r{flex:5 1 360px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.vd2-k{font-size:.86rem;color:#8a96a8;font-weight:600}
+.vd2-h{font-size:2.6rem;font-weight:800;line-height:1.1;letter-spacing:-.5px;word-break:keep-all;color:#f8fafc}
+.vd2.tv-y .vd2-h{color:#f5a44c}.vd2.tv-g .vd2-h{color:#6fd39a}.vd2.tv-r .vd2-h{color:#ff7b7f}
+.vd2-s{font-size:1.02rem;line-height:1.6;color:#c3ccd8;word-break:keep-all}
+.cond{list-style:none;margin:2px 0 0;padding:0}
+.cond li{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid #243041}
+.cond li:last-child{border-bottom:1px solid #243041}
+.cond .cn{flex:1;min-width:0;font-weight:600;font-size:.95rem;color:#e2e8f0}
+.cond .cv{font-size:.86rem;color:#9aa4b2;text-align:right}
+.rul-h{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline}
+.rul-h b{font-size:1rem;color:#f1f5f9}
+.rul-lg{display:flex;gap:12px;font-size:.8rem;color:#9aa4b2;flex-wrap:wrap}
+.rul-lg span{display:inline-flex;align-items:center;gap:6px}
+.rul-lg i{display:inline-block;width:3px;height:13px;border-radius:2px;background:#f1f5f9}
+.rul-lg i.p{background:#7d8794}.rul-lg i.f{width:14px;height:8px;border:1px dashed #9aa4b2;background:none}
+.rul{position:relative;height:112px}
+.rul .fb{position:absolute;top:0;height:24px;border:1px dashed #9aa4b2;border-radius:6px;font-size:.74rem;color:#cbd5e1;display:flex;align-items:center;padding:0 8px;white-space:nowrap;overflow:hidden;box-sizing:border-box}
+.rul .tr{position:absolute;left:0;right:0;top:42px;height:16px;display:flex;border-radius:8px;overflow:hidden}
+.rul .tr span{height:100%}.rul .z1{background:#1f8a6a}.rul .z2{background:#334155}.rul .z3{background:#c46a1c}
+.rul .pv{position:absolute;top:36px;width:3px;height:28px;margin-left:-1.5px;background:#7d8794;border-radius:2px}
+.rul .nw{position:absolute;top:31px;width:4px;height:38px;margin-left:-2px;background:#f8fafc;border-radius:2px;box-shadow:0 0 0 3px #151e2b}
+.rul em{position:absolute;top:70px;transform:translateX(-50%);font-style:normal;font-size:.8rem;color:#9aa4b2;text-align:center;line-height:1.4;white-space:nowrap}
+.rul em b.g{color:#6fd39a}.rul em b.b{color:#f5a44c}
+.rst{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #243041;border-radius:10px}
+.rst>div{padding:12px 14px;min-width:0}.rst>div+div{border-left:1px solid #243041}
+.rst .l{font-size:.8rem;color:#9aa4b2}.rst .v{font-size:1.35rem;font-weight:800;margin-top:3px;color:#f1f5f9;overflow-wrap:anywhere}
+.rst .v small{font-size:.82rem;margin-left:6px;font-weight:700}.rst .v.na{font-size:.95rem;color:#9aa4b2}
+.tmx{margin-top:-4px;margin-bottom:16px}
+.tmx>summary{font-size:.88rem!important}
+.eurow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;margin-bottom:8px;font-size:.86rem}
+.eurow .l{color:#9aa4b2}.eurow b{color:#f5a44c}.eurow .s{color:#9aa4b2;font-size:.8rem}
+.spk{display:block;width:100%;height:32px;margin-top:8px;overflow:visible}
+.spk polyline{fill:none;stroke:#cbd5e1;stroke-width:1.6;stroke-linejoin:round}
+.spk polyline.pt{stroke-width:7;stroke-linecap:round;stroke:#f8fafc}
+/* 품목 전략 */
+.pxnav{display:flex;flex-wrap:wrap;gap:4px;background:#0e1520;border:1px solid #243041;border-radius:10px;padding:3px;margin:4px 0 14px;width:fit-content;max-width:100%}
+.pxnav a{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 14px;border-radius:8px;color:#9aa4b2;text-decoration:none;font-size:.86rem;font-weight:600}
+.pxnav a:hover{color:#f1f5f9;background:#1c2533}
+.pxnav .n{background:#3a2a1c;color:#f6b47e;border-radius:999px;padding:0 7px;font-size:.74rem;font-weight:800}
+#it-mv,#it-tb,#it-na,#it-px-ck,#it-ck-sum,#tm-more{scroll-margin-top:84px}
+.pxl{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.pxl-m{flex:999 1 640px;min-width:0}
+.pxl-s{flex:1 1 280px;min-width:0;display:flex;flex-direction:column;gap:14px}
+.pxl-s .sp{background:#0e1520}
+.mvb{min-width:140px;width:30%}
+.pxmvt th,.pxmvt td{white-space:nowrap}
+.dvb{position:relative;display:block;width:100%;height:12px}
+.dvb::before{content:'';position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:#475569}
+.dvb i{position:absolute;top:0;height:12px}
+.dvb i.u{left:50%;background:#f05252;border-radius:0 3px 3px 0}.dvb i.d{right:50%;background:#5b9cf5;border-radius:3px 0 0 3px}
+.nal{list-style:none;margin:8px 0 0;padding:0}
+.nal li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #243041;cursor:pointer}
+.nal .t{flex:1;min-width:0;word-break:keep-all}.nal .t>b{font-size:.95rem;color:#f1f5f9}.nal .t div{font-size:.8rem;color:#9aa4b2;margin-top:2px;line-height:1.5}
+.nab i.r{background:#e8801e}
+.ck-s ul li{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid #243041;font-size:.86rem;color:#e2e8f0}
+.ck-big{font-size:1.9rem;font-weight:800;margin-top:6px;color:#f1f5f9}.ck-big .fn{font-size:.9rem;margin:0 0 0 6px}
+.ck-note{padding:10px 12px;border-radius:8px;background:#2b2116;color:#f3c987;font-size:.84rem;line-height:1.55;margin-top:8px}
+.ck-btn{min-height:44px;width:100%;margin-top:10px;border-radius:8px;border:1px solid #334155;background:#151e2b;color:#e2e8f0;font:inherit;font-size:.9rem;font-weight:700;cursor:pointer}
+@media (max-width:640px){
+  .vd2{padding:18px 16px;gap:18px}.vd2-h{font-size:2.1rem}
+  .rst .v{font-size:.9rem;white-space:nowrap;overflow-wrap:normal}.rst .v small{display:block;margin:2px 0 0}.rst>div{padding:10px 8px}
+  .rul em{font-size:.72rem}
+  .mvb{min-width:90px}
+}
+
+/* ── v390 PC 흰 바탕 (641px 이상) ── */
+@media (min-width:641px){
+  html,body{background:#F3F5F7;color:#121519}
+  header{background:#FFFFFF;border-bottom:1px solid #E2E6EB;padding:0 32px;min-height:60px;gap:12px}
+  .logo{color:#121519}
+  .live{display:none}
+  header .tab-nav{display:flex;flex:1 1 auto;background:none;border:0;padding:0;margin:0 0 0 24px;gap:2px;align-self:stretch;flex-wrap:wrap}
+  header .tab-btn{color:#3D4651;font-weight:500;font-size:.95rem;padding:18px 12px 15px;border-bottom:3px solid transparent}
+  header .tab-btn:hover{color:#121519}
+  header .tab-btn.active,header .tab-btn.hl.active{color:#121519;font-weight:800;border-bottom-color:#B07A35}
+  .tab-btn:focus-visible,.mnav select:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #B07A35;outline-offset:2px}
+  .asof{color:#5E6873}.asof.old{color:#A9530A}
+  .fsz button{background:#FFFFFF;border-color:#D5DAE0;color:#3D4651}.fsz button:hover{background:#F3F5F7}
+  #pwa-install-btn{background:#FFFFFF!important;border-color:#D5DAE0!important;color:#3D4651!important}
+  .rfb{background:#FFFFFF;border-color:#D5DAE0;color:#121519;font-weight:600;padding:8px 14px;border-radius:10px;font-size:.84rem}
+  .rfb:hover{background:#F3F5F7}
+  .page{max-width:1400px;margin:0 auto;padding:24px 32px 40px}
+  .pt{color:#121519;font-size:1.65rem;font-weight:800}
+  .ps{color:#5E6873;font-size:.9rem}
+  .card{background:#FFFFFF;border:1px solid #E2E6EB;border-radius:16px;padding:18px 20px}
+  .ct{color:#121519;font-weight:800;font-size:.98rem}
+  .tag,.tag.tb,.tag.tg,.tag.to,.tag.tp,.tag.tr,.tag.tz,.bdg,.bdg-g{color:#5E6873}
+  .slb{color:#3D4651}
+  .fn{color:#5E6873}
+  .fxnote{color:#5E6873}.fxnote b{color:#0E7A5C}
+  .fxnote.warn{color:#A9530A}.fxnote.warn b{color:#7A3E08}
+  .fxnote.bad{color:#B42318}.fxnote.bad b{color:#8A1C12}
+  #kpi-timing,#kpi-market,#kpi-weekly,#kpi-monthly,#kpi-yearly,#fx-kpi{background:#FFFFFF;border-color:#E2E6EB;border-radius:16px}
+  #kpi-timing .kpi,#kpi-market .kpi,#kpi-weekly .kpi,#kpi-monthly .kpi,#kpi-yearly .kpi,#fx-kpi .kpi{box-shadow:-1px 0 0 #EEF1F4,0 -1px 0 #EEF1F4;padding:16px 20px}
+  .kl{color:#3D4651;font-weight:700}.kv{color:#121519;font-weight:800}.ku{color:#5E6873}
+  .cu,.up{color:#D33A3A}.cd,.dn{color:#1E6BD6}
+  .lding{color:#5E6873}
+  .spin{border-color:#D5DAE0;border-top-color:#B07A35}
+  .mbtn{border-color:#D5DAE0;color:#3D4651}.mbtn:hover{background:#F3F5F7;color:#121519}
+  .dt th{background:#F7F8FA;color:#5E6873;border-bottom:1px solid #E2E6EB}
+  .dt td{color:#2A3038;border-bottom:1px solid #EEF1F4}
+  .dt td.dd{color:#5E6873}
+  .dt tr.stale td{color:#9AA3AD}
+  .alist li{color:#2A3038;border-bottom-color:#EEF1F4}
+  .abtn{background:#121519;color:#FFFFFF;border:0;border-radius:10px}
+  .abtn:hover{background:#2A2F36;color:#FFFFFF}
+  .amdl{background:#FFFFFF;border-color:#E2E6EB;color:#5E6873}
+  .abox{background:#F7F8FA;color:#121519;border:1px solid #EEF1F4}
+  .abox h1,.abox h2{color:#121519}.abox h3{color:#121519;border-bottom-color:#E2E6EB}.abox h4{color:#3D4651}
+  .abox p,.abox li{color:#2A3038}.abox li::marker{color:#B07A35}.abox strong{color:#121519}.abox em{color:#A9530A}
+  .abox blockquote{background:#FFFFFF;border-left-color:#B07A35;color:#3D4651}
+  .abox code{background:#EEF1F4;color:#7A3E08}
+  .abox th{background:#EEF1F4;color:#3D4651;border-color:#E2E6EB}.abox td{color:#2A3038;border-color:#E2E6EB}
+  .abox hr{border-top-color:#E2E6EB}
+  .aph{color:#5E6873}
+  .cbn{color:#5E6873}.cbb{background:#EEF1F4}.cbv{color:#FFFFFF}
+  .cxw th{color:#5E6873;border-bottom-color:#E2E6EB}.cxw td{color:#2A3038;border-bottom-color:#EEF1F4}.cxw td .s{color:#5E6873}
+  .rk-f button{background:#FFFFFF;border-color:#D5DAE0;color:#3D4651}.rk-f button.on{background:#121519;border-color:#121519;color:#FFFFFF}
+  .rk-i{border-bottom-color:#EEF1F4}.rk-i a{color:#121519}.rk-i a:hover{color:#1E6BD6}.rk-m{color:#5E6873}
+  .rk-ASF{background:#FDE2E2;color:#8A1C12}.rk-FMD{background:#FDEBD8;color:#7A3E08}.rk-BAN{background:#FDF3C7;color:#6B4E07}.rk-TAR{background:#E3EDFB;color:#163F7A}
+  .rk-c{border-bottom-color:#EEF1F4}.rk-c .n{color:#121519}.rk-c .b{background:#EEF1F4}.rk-c .v{color:#3D4651}
+  .iss{border-bottom-color:#EEF1F4}.ist{color:#121519}.isd{color:#5E6873}
+  .divider{background:#EEF1F4}
+  .fxn-i{border-bottom-color:#EEF1F4}.fxn-i a{color:#121519}.fxn-i a:hover{color:#1E6BD6}.fxn-m{color:#5E6873}
+  .tgrid{background:#FFFFFF;border-color:#E2E6EB;border-radius:12px}.titem{box-shadow:-1px 0 0 #EEF1F4,0 -1px 0 #EEF1F4}
+  .til{color:#5E6873}.tiv{color:#121519}.tis{color:#5E6873}
+  .fkind{color:#3D4651;border-color:#D5DAE0}
+  details.xn>summary{color:#3D4651}
+  .sc-t{color:#5E6873}.sc-t b{color:#121519}
+  .verline{color:#5E6873}
+  /* 품목 전략 */
+  .dz{background:#F7F8FA;border-color:#C3CAD2}.dz:hover,.dz:focus-visible{background:#EEF4FC;border-color:#1E6BD6}.dz.over{background:#E3EDFB;border-color:#1E6BD6}
+  .dzt{color:#121519}.dzs{color:#5E6873}
+  .fchip{background:#FFFFFF;border-color:#E2E6EB}.fchip .fn1{color:#2A3038}.fchip .fm{color:#5E6873}.fchip button{color:#5E6873}.fchip button:hover{background:#FDE2E2;color:#8A1C12}
+  .itnote{background:#F7F8FA;border-color:#E2E6EB;color:#3D4651}
+  .itwarn{background:#FDF6E3;border-color:#E9C46A;color:#7A3E08}.itwarn.itbad{background:#FDECEC;border-color:#F1B8B8;color:#8A1C12}
+  .itprev{color:#5E6873}.itprev pre{background:#F7F8FA;border-color:#E2E6EB;color:#2A3038}
+  .itmap{background:#F7F8FA;border-color:#E2E6EB}.itmap>summary{color:#121519}
+  .mapgrid label,.itctl label{color:#5E6873}
+  .itsel{background:#FFFFFF;color:#121519;border-color:#D5DAE0}
+  .itmain th .fn,.itmain td.fn{color:#5E6873}
+  .itchk{color:#2A3038}
+  .pxmain tbody tr:hover td,.pxmvt tbody tr:hover td{background:#F7F8FA}
+  .pxmain tbody tr.on td{background:#EEF4FC}
+  .pxp-b{background:#EEF1F4;border-color:#E2E6EB}.pxp-b i{background:#121519}
+  .z1{color:#0E7A5C}.pxp-f.z1{background:#19A27E}.z2{color:#3F7A1D}.pxp-f.z2{background:#7FB55A}.z3{color:#3D4651}.pxp-f.z3{background:#9AA3AD}.z4{color:#A9530A}.pxp-f.z4{background:#E8A15C}.z5{color:#B42318}.pxp-f.z5{background:#E5484D}
+  .pxlh .lo{color:#0E7A5C}.pxlh .hi{color:#B42318}
+  .pxsea .v{color:#121519}.pxsea .m{color:#5E6873}.pxsea .b{background:#1E6BD6}
+  .trc,.trr{background:#FFFFFF;border-color:#D5DAE0;color:#3D4651}.trc.on{background:#121519;border-color:#121519;color:#FFFFFF}.trr.on{background:#EEF1F4;color:#121519}
+  .nab i{background:#E9C9A3}.nab i.r{background:#E8801E}.nab i.nx{background:#D5DAE0}
+  /* 새 구성 */
+  .rpsw{background:#EEF1F4;border:0}.rpsw button{color:#3D4651}.rpsw button[aria-pressed="true"]{background:#FFFFFF;color:#121519;box-shadow:0 1px 2px rgba(18,21,25,.12)}
+  .vd2,.sp{background:#FFFFFF;border-color:#E2E6EB}
+  .vd2{border-radius:18px;padding:28px}
+  .vd2-k{color:#5E6873}.vd2-h{color:#121519}.vd2-s{color:#3D4651}
+  .vd2.tv-y .vd2-h{color:#B5560B}.vd2.tv-g .vd2-h{color:#0E7A5C}.vd2.tv-r .vd2-h{color:#B42318}
+  .cond li{border-top-color:#EEF1F4}.cond li:last-child{border-bottom-color:#EEF1F4}.cond .cn{color:#121519}.cond .cv{color:#5E6873}
+  .chip.bd{background:#FDF0E3;color:#A9530A}.chip.nm{background:#EEF1F4;color:#3D4651}.chip.gd{background:#E3F5EF;color:#0E7A5C}.chip.fl{background:#FDECEC;color:#B42318}
+  .rul-h b{color:#121519}.rul-lg{color:#5E6873}.rul-lg i{background:#121519}.rul-lg i.p{background:#9AA3AD}.rul-lg i.f{border-color:#5E6873}
+  .rul .fb{border-color:#5E6873;color:#3D4651}
+  .rul .z1{background:#19A27E}.rul .z2{background:#D9DEE4}.rul .z3{background:#E8801E}
+  .rul .pv{background:#9AA3AD}.rul .nw{background:#121519;box-shadow:0 0 0 3px #FFFFFF}
+  .rul em{color:#5E6873}.rul em b.g{color:#0E7A5C}.rul em b.b{color:#A9530A}
+  .rst{border-color:#EEF1F4}.rst>div+div{border-left-color:#EEF1F4}.rst .l{color:#5E6873}.rst .v{color:#121519}.rst .v.na{color:#5E6873}
+  .eurow .l,.eurow .s{color:#5E6873}.eurow b{color:#A9530A}
+  .sp{border-radius:18px;padding:20px}
+  .sp h2{color:#121519}.sp-n{background:#121519;color:#FFFFFF}
+  .sp-i{border-top-color:#EEF1F4}.sp-t{color:#121519}.sp-d{color:#5E6873}.sp-a{color:#121519}
+  .ds{border-top-color:#EEF1F4;color:#121519}.ds .st{color:#5E6873}.ds .st.w{color:#A9530A}.ds .st.f{color:#B42318}
+  .ds .dot{background:#19A27E}.ds .dot.w{background:#E8801E}.ds .dot.f{background:#D33A3A}.ds .dot.p{background:#9AA3AD}
+  .spk polyline{stroke:#121519}.spk polyline.pt{stroke:#121519}
+  .pxnav{background:#EEF1F4;border:0}.pxnav a{color:#3D4651}.pxnav a:hover{background:#FFFFFF;color:#121519}.pxnav .n{background:#FDF0E3;color:#A9530A}
+  .pxl-s .sp{background:#FFFFFF}
+  .dvb::before{background:#C3CAD2}.dvb i.u{background:#D33A3A}.dvb i.d{background:#1E6BD6}
+  .nal li{border-top-color:#EEF1F4}.nal .t>b{color:#121519}.nal .t div{color:#5E6873}
+  .ck-s ul li{border-top-color:#EEF1F4;color:#121519}.ck-big{color:#121519}
+  .ck-note{background:#FDF0E3;color:#7A3E08}
+  .ck-btn{background:#FFFFFF;border-color:#D5DAE0;color:#121519}.ck-btn:hover{background:#F3F5F7}
+  /* 스크립트가 직접 넣은 어두운 화면용 색을 흰 바탕에 맞게 */
+  [style*="color:#f87171"],[style*="color: #f87171"],[style*="color:#fca5a5"],[style*="color: #fca5a5"]{color:#B42318!important}
+  [style*="color:#64748b"],[style*="color: #64748b"],[style*="color:#475569"],[style*="color: #475569"],[style*="color:#94a3b8"],[style*="color: #94a3b8"]{color:#5E6873!important}
+  [style*="color:#fbbf24"],[style*="color: #fbbf24"],[style*="color:#fb923c"],[style*="color: #fb923c"]{color:#A9530A!important}
+  [style*="color:#60a5fa"],[style*="color: #60a5fa"]{color:#1E6BD6!important}
+  [style*="color:#e2e8f0"],[style*="color: #e2e8f0"]{color:#121519!important}
+  [style*="color:#86efac"],[style*="color: #86efac"],[style*="color:#4ade80"],[style*="color: #4ade80"]{color:#0E7A5C!important}
+  [style*="color:#334155"]{color:#9AA3AD!important}
+  [style*="background:#1e293b"]{background:#F3F5F7!important}
+  [style*="background:#86efac"]{background:#19A27E!important}
+  [style*="background:#f59e0b"]{background:#E8801E!important}
+  [style*="border:1px solid #7f1d1d"]{border-color:#F1B8B8!important}
+  [style*="border:1px solid #334155"]{border-color:#D5DAE0!important}
+}
 </style>
 </head>
 <body>
@@ -346,6 +564,13 @@ details.xn[open]>summary{margin-bottom:2px}
     <span class="logo"><img src="/icons/icon-192x192.png" alt="" width="28" height="28" onerror="this.remove()">SUAN FOOD</span>
     <span class="live">LIVE</span>
   </div>
+  <nav class="tab-nav" aria-label="화면 이동">
+    <button class="tab-btn hl active" onclick="switchTab('timing',this)">수입 타이밍</button>
+    <button class="tab-btn" onclick="switchTab('market',this)">시장 동향</button>
+    <button class="tab-btn" onclick="switchTab('items',this)">품목 전략</button>
+    <button class="tab-btn" onclick="switchTab('fx',this)">환율·외환</button>
+    <button class="tab-btn" id="tab-rp" onclick="openReport(this)">보고서</button>
+  </nav>
   <div style="display:flex;align-items:center;gap:10px">
     <button id="pwa-install-btn" onclick="installPWA()" style="display:none;align-items:center;gap:6px;background:#1e293b;border:1px solid #334155;color:#94a3b8;padding:5px 12px;border-radius:6px;font-size:.75rem;font-weight:700;cursor:pointer">
       앱 설치
@@ -355,28 +580,19 @@ details.xn[open]>summary{margin-bottom:2px}
     <button type="button" id="btn-refresh" class="rfb" onclick="refreshAll(false)" title="시세를 지금 새로 받습니다">새로 받기</button>
   </div>
 </header>
-<div class="tab-nav">
-  <button class="tab-btn hl active" onclick="switchTab('timing',this)">수입 타이밍</button>
-  <button class="tab-btn" onclick="switchTab('market',this)">수입육 시장동향</button>
-  <button class="tab-btn" onclick="switchTab('items',this)">품목 전략</button>
-  <button class="tab-btn" onclick="switchTab('weekly',this)">주간 보고서</button>
-  <button class="tab-btn" onclick="switchTab('monthly',this)">월간 보고서</button>
-  <button class="tab-btn" onclick="switchTab('yearly',this)">연간 보고서</button>
-  <button class="tab-btn" onclick="switchTab('fx',this)">환율·외환</button>
-</div>
 
 <div class="mnav"><label for="tab-sel" class="sr">화면 고르기</label><select id="tab-sel" onchange="pickTab(this.value)"></select></div>
 <!-- 수입 타이밍 -->
 <div id="page-timing" class="page active">
   <div class="ph">
-    <div><div class="pt">수입 타이밍 분석</div><div class="ps">계약 후 2~3개월 결제 기준 · 환율 추세 반영</div></div>
-    
+    <div><div class="pt">수입 타이밍</div><div class="ps">계약 후 2~3개월 뒤 결제 기준 · 환율 추세 반영</div></div>
   </div>
+  <div class="tl"><div class="tl-main">
   <div id="fx-note" class="fxnote">환율 기준 확인 중…</div>
-  <div class="g5" id="kpi-timing"><div class="lding" style="grid-column:1/-1"><span class="spin" aria-hidden="true"></span> 시세 로딩 중...</div></div>
   <div id="timing-main" class="tbox"><div class="lding"><span class="spin" aria-hidden="true"></span> 분석 중...</div></div>
+  <div class="g5" id="kpi-timing"><div class="lding" style="grid-column:1/-1"><span class="spin" aria-hidden="true"></span> 시세 로딩 중...</div></div>
   <div class="g2">
-    <div class="card"><div class="ch"><span class="ct">USD/KRW 30일 추이</span><span class="tag tz" id="tag-c-usd">환율 이력 확인 중</span></div><div class="cw"><canvas id="c-usd"></canvas></div></div>
+    <div class="card"><div class="ch"><span class="ct">USD/KRW 30일 추이와 판정 구간</span><span class="tag tz" id="tag-c-usd">환율 이력 확인 중</span></div><div class="cw"><canvas id="c-usd"></canvas></div></div>
     <div class="card"><div class="ch"><span class="ct">EUR/KRW 30일 추이</span><span class="tag tz" id="tag-c-eur">환율 이력 확인 중</span></div><div class="cw"><canvas id="c-eur"></canvas></div></div>
   </div>
   <div class="g2">
@@ -405,6 +621,9 @@ details.xn[open]>summary{margin-bottom:2px}
     <div class="ch"><span class="ct" style="font-size:.9rem">AI 수입 타이밍 심층 분석</span><span class="amdl" id="m-timing">—</span></div>
     <button class="abtn" id="b-timing" onclick="runAI('timing')">환율 추세 + 지육가 + 결제 시점 종합 AI 분석 실행</button>
     <div class="abox" id="ai-timing"><p class="aph">환율 추세·CME 선물·계절성을 종합해 2~3개월 후 최적 계약 시점을 분석합니다.</p></div>
+  </div>
+  </div>
+  <aside class="tl-side" id="tl-side" aria-label="확인할 것과 자료 상태"><section class="sp"><h2>확인할 것</h2><div class="lding"><span class="spin" aria-hidden="true"></span> 확인 중...</div></section></aside>
   </div>
 </div>
 
@@ -440,6 +659,7 @@ details.xn[open]>summary{margin-bottom:2px}
 
 <!-- 주간 보고서 -->
 <div id="page-weekly" class="page">
+  <div class="rpsw" role="group" aria-label="보고서 종류"><button type="button" data-rpn="weekly" aria-pressed="false" onclick="openReport(null,'weekly')">주간</button><button type="button" data-rpn="monthly" aria-pressed="false" onclick="openReport(null,'monthly')">월간</button><button type="button" data-rpn="yearly" aria-pressed="false" onclick="openReport(null,'yearly')">연간</button></div>
   <div class="ph"><div><div class="pt">주간 보고서</div><div class="ps" id="rng-weekly">—</div></div><span class="bdg">Weekly Report</span></div>
   <div class="g4" id="kpi-weekly"><div class="lding" style="grid-column:1/-1"><span class="spin" aria-hidden="true"></span></div></div>
   <div class="g2">
@@ -463,6 +683,7 @@ details.xn[open]>summary{margin-bottom:2px}
 
 <!-- 월간 보고서 -->
 <div id="page-monthly" class="page">
+  <div class="rpsw" role="group" aria-label="보고서 종류"><button type="button" data-rpn="weekly" aria-pressed="false" onclick="openReport(null,'weekly')">주간</button><button type="button" data-rpn="monthly" aria-pressed="false" onclick="openReport(null,'monthly')">월간</button><button type="button" data-rpn="yearly" aria-pressed="false" onclick="openReport(null,'yearly')">연간</button></div>
   <div class="ph"><div><div class="pt">월간 보고서</div><div class="ps" id="rng-monthly">—</div></div><span class="bdg">Monthly Report</span></div>
   <div class="g4" id="kpi-monthly"><div class="lding" style="grid-column:1/-1"><span class="spin" aria-hidden="true"></span></div></div>
   <div class="g2">
@@ -481,6 +702,7 @@ details.xn[open]>summary{margin-bottom:2px}
 
 <!-- 연간 보고서 -->
 <div id="page-yearly" class="page">
+  <div class="rpsw" role="group" aria-label="보고서 종류"><button type="button" data-rpn="weekly" aria-pressed="false" onclick="openReport(null,'weekly')">주간</button><button type="button" data-rpn="monthly" aria-pressed="false" onclick="openReport(null,'monthly')">월간</button><button type="button" data-rpn="yearly" aria-pressed="false" onclick="openReport(null,'yearly')">연간</button></div>
   <div class="ph"><div><div class="pt">연간 보고서</div><div class="ps" id="rng-yearly">—</div></div><span class="bdg">Yearly Report</span></div>
   <div class="g4" id="kpi-yearly"><div class="lding" style="grid-column:1/-1"><span class="spin" aria-hidden="true"></span></div></div>
   <div class="g2" style="grid-template-columns:1fr">
@@ -560,6 +782,22 @@ details.xn[open]>summary{margin-bottom:2px}
 </div>
 
 <script>
+// ─── v390 PC 흰 바탕: 차트 색을 바탕에 맞게 (휴대폰은 그대로) ───
+const LT = (() => { try { return matchMedia('(min-width: 641px)').matches; } catch (e) { return false; } })();
+const TCM = { '#1e293b': '#E9EDF1', '#94a3b8': '#5E6873', '#f1f5f9': '#121519', '#334155': '#D5DAE0', '#475569': '#5E6873', '#64748b': '#5E6873',
+  '#fb923c': '#D9661F', '#60a5fa': '#1E6BD6', '#86efac': '#15803D', '#d8b4fe': '#7C3AED', '#38bdf8': '#0369A1', '#4ade80': '#15803D', '#fbbf24': '#B45309', '#f87171': '#DC2626',
+  '#f59e0b': '#B45309', '#a78bfa': '#7C3AED', '#34d399': '#047857', '#f472b6': '#BE185D', '#fb7185': '#E11D48', '#facc15': '#A16207', '#22d3ee': '#0E7490', '#c084fc': '#9333EA' };
+function tc(c) {
+  if (!LT) return c;
+  const k = String(c).toLowerCase();
+  if (TCM[k]) return TCM[k];
+  const m = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/.exec(k);
+  if (m) {
+    const hex = '#' + [m[1], m[2], m[3]].map(x => (+x).toString(16).padStart(2, '0')).join(''), l = TCM[hex];
+    if (l) { const n = parseInt(l.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + Math.min(+m[4], 0.1) + ')'; }
+  }
+  return c;
+}
 // ─── 전역 ────────────────────────────────────────────
 const charts = {};
 let curData = null;
@@ -635,20 +873,28 @@ function renderFxNote(cur, uH, eH) {
 }
 
 const CLR = {
-  LH:     {l:'#fb923c', f:'rgba(251,146,60,.15)'},
-  KAMIS:  {l:'#60a5fa', f:'rgba(96,165,250,.15)'},
-  ZC:     {l:'#86efac', f:'rgba(134,239,172,.12)'},
-  ZS:     {l:'#d8b4fe', f:'rgba(216,180,254,.12)'},
-  USDKRW: {l:'#38bdf8', f:'rgba(56,189,248,.12)'},
-  EURKRW: {l:'#fb923c', f:'rgba(251,146,60,.12)'},
+  LH:     {l:tc('#fb923c'), f:tc('rgba(251,146,60,.15)')},
+  KAMIS:  {l:tc('#60a5fa'), f:tc('rgba(96,165,250,.15)')},
+  ZC:     {l:tc('#86efac'), f:tc('rgba(134,239,172,.12)')},
+  ZS:     {l:tc('#d8b4fe'), f:tc('rgba(216,180,254,.12)')},
+  USDKRW: {l:tc('#38bdf8'), f:tc('rgba(56,189,248,.12)')},
+  EURKRW: {l:tc('#fb923c'), f:tc('rgba(251,146,60,.12)')},
 };
 
 // ─── 탭 전환 ─────────────────────────────────────────
 // 휴대폰: 탭 대신 고르기 목록
-function pickTab(name) { const b = [...document.querySelectorAll('.tab-btn')].find(x => (x.getAttribute('onclick') || '').includes("'" + name + "'")); if (b) b.click(); }
+const RP = ['weekly', 'monthly', 'yearly'];
+let rpLast = 'weekly';
+const rpBtn = () => document.getElementById('tab-rp');
+function openReport(btn, name) { name = name || rpLast; rpLast = name; switchTab(name, btn || rpBtn()); }
+function pickTab(name) {
+  if (RP.includes(name)) return openReport(rpBtn(), name);
+  const b = [...document.querySelectorAll('.tab-btn')].find(x => (x.getAttribute('onclick') || '').includes("'" + name + "'")); if (b) b.click();
+}
 document.addEventListener('DOMContentLoaded', () => {
   const sel = document.getElementById('tab-sel'); if (!sel) return;
-  sel.innerHTML = [...document.querySelectorAll('.tab-btn')].map(b => { const m = (b.getAttribute('onclick') || '').match(/switchTab\('([a-z]+)'/); return m ? '<option value="' + m[1] + '"' + (b.classList.contains('active') ? ' selected' : '') + '>' + b.textContent.trim() + '</option>' : ''; }).join('');
+  sel.innerHTML = [['timing', '수입 타이밍'], ['market', '수입육 시장동향'], ['items', '품목 전략'], ['weekly', '주간 보고서'], ['monthly', '월간 보고서'], ['yearly', '연간 보고서'], ['fx', '환율·외환']]
+    .map(([v, t]) => '<option value="' + v + '"' + (v === 'timing' ? ' selected' : '') + '>' + t + '</option>').join('');
 });
 function switchTab(name, btn) {
   document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
@@ -656,6 +902,8 @@ function switchTab(name, btn) {
   document.getElementById('page-' + name).classList.add('active');
   btn.classList.add('active');
   const sel = document.getElementById('tab-sel'); if (sel) sel.value = name;
+  document.querySelectorAll('.rpsw button').forEach(b => b.setAttribute('aria-pressed', b.dataset.rpn === name ? 'true' : 'false'));
+  if (name === 'timing') { SIDEPX = undefined; renderSide(); }
   if (!loaded.has(name)) {
     loaded.add(name);
     loadTab(name);
@@ -710,7 +958,25 @@ setInterval(() => { updAsof(); if (staleNow()) refreshAll(true); }, 60000);     
 
 // ─── Chart.js 헬퍼 ───────────────────────────────────
 const CHART_NM = { LH: 'CME Lean Hog', ZC: '옥수수 선물', ZS: '대두 선물', KAMIS: '국내 지육 도매가' };
-function mkChart(id, rows, sym, unit, isReal, why) {
+// v390 판정 구간: 부담 기준 위·유리 기준 아래를 옅게 칠하고 경계선
+const zonePlugin = { id: 'zones', beforeDatasetsDraw(ch) {
+  const z = ch.options.plugins && ch.options.plugins.zones; if (!z) return;
+  const { ctx, chartArea: { left, right, top, bottom }, scales: { y } } = ch;
+  const Y = v => y.getPixelForValue(v), cl = v => Math.max(top, Math.min(bottom, v));
+  ctx.save();
+  const yb = cl(Y(z.burden)), yf = cl(Y(z.favor));
+  ctx.fillStyle = LT ? 'rgba(232,128,30,.10)' : 'rgba(240,149,74,.12)'; ctx.fillRect(left, top, right - left, yb - top);
+  ctx.fillStyle = LT ? 'rgba(25,162,126,.10)' : 'rgba(69,194,159,.12)'; ctx.fillRect(left, yf, right - left, bottom - yf);
+  ctx.setLineDash([4, 4]); ctx.lineWidth = 1; ctx.font = '11px sans-serif';
+  [[z.burden, LT ? '#A9530A' : '#F6B47E', '부담 '], [z.favor, LT ? '#0E7A5C' : '#7ee0bd', '유리 ']].forEach(([v, col, t]) => {
+    const yy = Y(v); if (yy < top || yy > bottom) return;
+    ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(left, yy); ctx.lineTo(right, yy); ctx.stroke();
+    ctx.fillStyle = col; ctx.fillText(t + Number(v).toLocaleString('ko-KR'), left + 4, yy - 4);
+  });
+  if (yb > top + 14) { ctx.fillStyle = LT ? '#A9530A' : '#F6B47E'; ctx.textAlign = 'right'; ctx.fillText('부담 구간', right - 4, top + 12); }
+  ctx.restore();
+} };
+function mkChart(id, rows, sym, unit, isReal, why, zones) {
   if (!rows || rows.length === 0 || isReal === false) {
     const el = document.getElementById(id);
     if (el) {
@@ -723,24 +989,24 @@ function mkChart(id, rows, sym, unit, isReal, why) {
   const canvas = document.getElementById(id);
   if (!canvas) return;
   if (charts[id]) { charts[id].destroy(); delete charts[id]; }
-  const c = CLR[sym] || {l:'#94a3b8', f:'rgba(148,163,184,.1)'};
+  const c = CLR[sym] || {l:tc('#94a3b8'), f:tc('rgba(148,163,184,.1)')};
   const labels = rows.map(r => {
     const d = new Date(r.time * 1000);
     return (d.getMonth()+1) + '/' + d.getDate();
   });
   try {
     charts[id] = new Chart(canvas.getContext('2d'), {
-      type: 'line',
+      type: 'line', plugins: zones ? [zonePlugin] : [],
       data: { labels, datasets: [{ data: rows.map(r => r.close), borderColor: c.l, backgroundColor: c.f,
         borderWidth: 2, pointRadius: rows.length > 60 ? 0 : 3, pointHoverRadius: 4, fill: true, tension: 0.3 }] },
       options: {
         responsive: true, maintainAspectRatio: false, animation: { duration: 400 },
-        plugins: { legend: { display: false }, tooltip: { backgroundColor: '#1e293b', titleColor: '#94a3b8',
-          bodyColor: '#f1f5f9', borderColor: '#334155', borderWidth: 1,
+        plugins: { zones: zones || null, legend: { display: false }, tooltip: { backgroundColor: tc('#1e293b'), titleColor: tc('#94a3b8'),
+          bodyColor: tc('#f1f5f9'), borderColor: tc('#334155'), borderWidth: 1,
           callbacks: { label: ctx => ctx.parsed.y.toFixed(2) + ' ' + unit } } },
         scales: {
-          x: { grid: { color: '#1e293b' }, ticks: { color: '#475569', maxTicksLimit: 8, font: { size: 10 } } },
-          y: { grid: { color: '#1e293b' }, ticks: { color: '#475569', font: { size: 10 } } }
+          x: { grid: { color: tc('#1e293b') }, ticks: { color: tc('#475569'), maxTicksLimit: 8, font: { size: 10 } } },
+          y: { grid: { color: tc('#1e293b') }, ticks: { color: tc('#475569'), font: { size: 10 } } }
         }
       }
     });
@@ -761,16 +1027,16 @@ function mkFeedChart(id, zcR, zsR) {
     charts[id] = new Chart(canvas.getContext('2d'), {
       type: 'line',
       data: { labels, datasets: [
-        { label:'옥수수', data:m.map(r=>r.zc), borderColor:'#86efac', backgroundColor:'rgba(134,239,172,.08)', borderWidth:2, pointRadius:m.length>60?0:2, fill:true, tension:0.3, yAxisID:'y' },
-        { label:'대두',   data:m.map(r=>r.zs), borderColor:'#d8b4fe', backgroundColor:'rgba(216,180,254,.08)', borderWidth:2, pointRadius:m.length>60?0:2, fill:true, tension:0.3, yAxisID:'y2' }
+        { label:'옥수수', data:m.map(r=>r.zc), borderColor:tc('#86efac'), backgroundColor:tc('rgba(134,239,172,.08)'), borderWidth:2, pointRadius:m.length>60?0:2, fill:true, tension:0.3, yAxisID:'y' },
+        { label:'대두',   data:m.map(r=>r.zs), borderColor:tc('#d8b4fe'), backgroundColor:tc('rgba(216,180,254,.08)'), borderWidth:2, pointRadius:m.length>60?0:2, fill:true, tension:0.3, yAxisID:'y2' }
       ]},
       options: { responsive:true, maintainAspectRatio:false, animation:{duration:400},
-        plugins: { legend:{display:true,position:'top',labels:{color:'#94a3b8',font:{size:10},boxWidth:12}},
-          tooltip:{backgroundColor:'#1e293b',titleColor:'#94a3b8',bodyColor:'#f1f5f9',borderColor:'#334155',borderWidth:1} },
+        plugins: { legend:{display:true,position:'top',labels:{color:tc('#94a3b8'),font:{size:10},boxWidth:12}},
+          tooltip:{backgroundColor:tc('#1e293b'),titleColor:tc('#94a3b8'),bodyColor:tc('#f1f5f9'),borderColor:tc('#334155'),borderWidth:1} },
         scales: {
-          x:  { grid:{color:'#1e293b'}, ticks:{color:'#475569',maxTicksLimit:7,font:{size:10}} },
-          y:  { grid:{color:'#1e293b'}, ticks:{color:'#86efac',font:{size:10}}, position:'left' },
-          y2: { grid:{drawOnChartArea:false}, ticks:{color:'#d8b4fe',font:{size:10}}, position:'right' }
+          x:  { grid:{color:tc('#1e293b')}, ticks:{color:tc('#475569'),maxTicksLimit:7,font:{size:10}} },
+          y:  { grid:{color:tc('#1e293b')}, ticks:{color:tc('#86efac'),font:{size:10}}, position:'left' },
+          y2: { grid:{drawOnChartArea:false}, ticks:{color:tc('#d8b4fe'),font:{size:10}}, position:'right' }
         }
       }
     });
@@ -780,14 +1046,23 @@ function mkFeedChart(id, zcR, zsR) {
 // (옛 전년 대비 차트 mkYoyChart 는 고정값을 그려서 제거)
 
 // ─── KPI 렌더 ────────────────────────────────────────
-function renderKpi(id, data, keys) {
+// v390 시세 칸 아래 최근 흐름선 (받은 이력으로만 그림, 없으면 안 그림)
+function sparkSvg(rows) {
+  const v = (rows || []).slice(-30).map(r => +r.close).filter(Number.isFinite);
+  if (v.length < 2) return '';
+  const mn = Math.min(...v), mx = Math.max(...v);
+  const pts = v.map((y, i) => [2 + i / (v.length - 1) * 196, mx === mn ? 18 : 33 - (y - mn) / (mx - mn) * 30]);
+  const p = pts.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' '), e = pts[pts.length - 1];
+  return '<svg class="spk" viewBox="0 0 200 36" preserveAspectRatio="none" role="img" aria-label="최근 ' + v.length + '일 흐름"><polyline vector-effect="non-scaling-stroke" points="' + p + '"></polyline><polyline class="pt" vector-effect="non-scaling-stroke" points="' + e[0].toFixed(1) + ',' + e[1].toFixed(1) + ' ' + e[0].toFixed(1) + ',' + e[1].toFixed(1) + '"></polyline></svg>';
+}
+function renderKpi(id, data, keys, spark) {
   const el = document.getElementById(id);
   if (!el) return;
   const items = keys || [
     {k:'LH',i:'',l:'CME Lean Hog'},
     {k:'ZC',i:'',l:'옥수수 선물'},{k:'ZS',i:'',l:'대두 선물'}
   ];
-  el.innerHTML = items.map(item => {
+  el.innerHTML = items.map(item => { const html = (() => {
     const d = data?.[item.k];
     const isFx = item.k === 'USDKRW' || item.k === 'EURKRW';
     if (isFx && (!d || !d.price)) {
@@ -799,9 +1074,12 @@ function renderKpi(id, data, keys) {
     const chgHtml = d.change != null ? `<div class="kc ${d.change>0?'up':'dn'}">${d.change>0?'▲':'▼'} ${Math.abs(d.change).toFixed(2)}${d.changePct?' ('+d.changePct+'%)':''}</div>` : '';
     if (isFx) {
       const buy = d.basis === fxWant(d);
-      return `<div class="kpi"><div class="kl">${item.l}</div><div class="kv">${Number(d.price).toLocaleString('ko-KR',{maximumFractionDigits:2})}</div><div class="ku" style="color:${buy?'#86efac':'#fb923c'};font-weight:700">원 · ${fxEsc(d.basisLabel||'기준 미상')}${buy?'':' (' + FXN[fxWant(d)] + ' 아님)'}</div><div class="ku">${d.source==='naver'?'네이버 증권':fxEsc(d.source||'')}${d.date?' · '+fxEsc(d.date)+' 기준':''}</div></div>`;
+      return `<div class="kpi"><div class="kl">${item.l}</div><div class="kv">${Number(d.price).toLocaleString('ko-KR',{maximumFractionDigits:2})}</div><div class="ku" style="color:${buy?'#86efac':tc('#fb923c')};font-weight:700">원 · ${fxEsc(d.basisLabel||'기준 미상')}${buy?'':' (' + FXN[fxWant(d)] + ' 아님)'}</div><div class="ku">${d.source==='naver'?'네이버 증권':fxEsc(d.source||'')}${d.date?' · '+fxEsc(d.date)+' 기준':''}</div>${chgHtml}</div>`;
     }
     return `<div class="kpi"><div class="kl">${item.l}</div><div class="kv">${Number(d.price).toLocaleString('ko-KR',{maximumFractionDigits:2})}</div><div class="ku">${d.unit||''}${d.date?' · '+d.date:''}</div>${chgHtml}</div>`;
+  })();
+    const ok = data?.[item.k]?.price && spark && spark[item.k];
+    return ok ? html.replace(/<\/div>$/, sparkSvg(spark[item.k]) + '</div>') : html;
   }).join('');
 }
 
@@ -835,64 +1113,96 @@ function renderTable(id, rows, unit, max=8) {
 const EMO_LEAD = /^[\s\u2600-\u27BF\u2B00-\u2BFF\u{1F000}-\u{1FAFF}\u{1F1E6}-\u{1F1FF}\uFE0F\u200D]+/u;
 function noEmo(t) { return String(t == null ? '' : t).replace(EMO_LEAD, ''); }
 // ─── 타이밍 메인 렌더 ────────────────────────────────
-function renderTimingMain(json) {
+let TJ = null;   // 마지막 타이밍 분석 (오른쪽 칸·그래프 구간에 씀)
+function renderTimingMain(json, uH) {
+  TJ = json;
   if (!json.ok) {
-    document.getElementById('timing-main').innerHTML = `<p style="color:#f87171;font-size:.78rem">타이밍 분석 실패: ${json.error}</p>`;
+    document.getElementById('timing-main').innerHTML = `<p style="color:#f87171;font-size:.78rem">타이밍 분석 실패: ${fxEsc(json.error)}</p>`;
     return;
   }
   const vc = json.verdictClass==='green'?'tv-g':json.verdictClass==='red'?'tv-r':'tv-y';
   const { forecasts={}, importCost={}, trends={} } = json;
   const fxU = json.fx?.usd, fxE = json.fx?.eur;
+  const n1 = v => Number(v).toLocaleString('ko-KR', { maximumFractionDigits: 1 });
+  const n0 = v => Math.round(Number(v)).toLocaleString('ko-KR');   // 눈금·요약 칸의 예상 범위는 원 단위로 (근거 줄에는 소수점까지)
   // 값이 없으면 물음표·0 으로 채우지 않고 '자료 없음'/'수집 실패'로 표시
   const trTxt = t => t ? `${t.dir} (${t.pct}%)` : '자료 없음';
   const curTxt = (v, info) => v != null ? `현재: ${Number(v).toLocaleString()}원${info?.basisLabel ? ' · ' + fxEsc(info.basisLabel) : ''}` : '현재: 수집 실패';
   const vtxt = noEmo(json.verdict), vparts = vtxt.split(/\s+[—-]\s+/);
-  let scale = '';
-  {
-    const c = json.criteria && json.criteria.usd, now = json.current && json.current.usd;
-    if (c && now != null && (!fxU || !fxU.basis || fxU.basis === 'std')) {
-      const a = +c.favor, m = +c.center, b = +c.burden, lo = Math.min(a, now) - (b - a) * 0.35, hi = Math.max(b, now) + (b - a) * 0.35;
-      const P = v => ((v - lo) / (hi - lo) * 100).toFixed(2) + '%', W = (x, y) => ((y - x) / (hi - lo) * 100).toFixed(2) + '%';
-      const zone = now < a ? '유리' : now > b ? '부담' : now <= m ? '중심 아래' : '중심 위';
-      scale = '<div class="sc-t">원/달러가 판정 기준의 어디쯤인지 · 지금 <b>' + zone + '</b> 구간</div>' +
-        '<div class="sc" role="img" aria-label="USD/KRW ' + now + '원, 유리 ' + a + ' 중심 ' + m + ' 부담 ' + b + '"><span class="z1" style="width:' + W(lo, a) + '"></span><span class="z2" style="width:' + W(a, b) + '"></span><span class="z3" style="width:' + W(b, hi) + '"></span>' +
-        '<i style="left:' + P(now) + '"></i><b style="left:' + P(now) + '">' + Number(now).toLocaleString('ko-KR', { maximumFractionDigits: 1 }) + '</b></div>' +
-        '<div class="sc-l"><em style="left:' + P(a) + '">' + a.toLocaleString('ko-KR') + '<br>유리</em><em style="left:' + P(m) + '">' + m.toLocaleString('ko-KR') + '<br>중심</em><em style="left:' + P(b) + '">' + b.toLocaleString('ko-KR') + '<br>부담</em></div>';
-    } else if (c && now != null) scale = '<div class="sc-t">판정 기준은 매매기준율이라 지금 받은 ' + fxEsc((fxU && fxU.basisLabel) || '') + ' 환율로는 눈금자를 그리지 않았습니다</div>';
+  const c = json.criteria && json.criteria.usd, now = json.current && json.current.usd;
+  const stdOk = !fxU || !fxU.basis || fxU.basis === 'std';
+  const fu = forecasts.usd, hasFu = !!(fu && fu.base != null);
+  // N일 전 값 = 받은 원/달러 이력(매매기준율)의 첫 값. 기준이 다르면 쓰지 않음
+  let prev = null;
+  if (stdOk && uH && uH.rows && uH.rows.length > 1 && uH.basis === fxWant(uH)) {
+    const r0 = uH.rows[0], rl = uH.rows[uH.rows.length - 1], d0 = new Date(r0.time * 1000);
+    prev = { v: +r0.close, days: Math.round((rl.time - r0.time) / 86400), md: (d0.getMonth() + 1) + '/' + d0.getDate() };
   }
-  let h = '<div class="vd ' + vc + '"><div><div class="vd-k">오늘의 판정</div><div class="vd-h">' + fxEsc(vparts[0]) + '</div>' + (vparts[1] ? '<div class="vd-s">' + fxEsc(vparts.slice(1).join(' — ')) + '</div>' : '') + '</div><div>' + scale + '</div></div>';
+  // 근거 세 줄 (서버가 보낸 값으로만)
+  const CH = { gd: '유리', nm: '보통', bd: '부담', fl: '없음' };
+  const zoneOf = v => v < c.favor ? 'gd' : v > c.burden ? 'bd' : 'nm';
+  const conds = [];
+  if (now != null && c && stdOk) {
+    const why = now > c.burden ? '부담 기준 ' + n1(c.burden) + '원보다 ' + n1(now - c.burden) + '원 높음'
+      : now < c.favor ? '유리 기준 ' + n1(c.favor) + '원보다 ' + n1(c.favor - now) + '원 낮음'
+      : '중심 ' + n1(c.center) + '원보다 ' + n1(Math.abs(now - c.center)) + '원 ' + (now >= c.center ? '높음' : '낮음');
+    const z = zoneOf(now); conds.push([z, CH[z], '원/달러 ' + n1(now) + '원', why]);
+  } else if (now != null) conds.push(['nm', '참고', '원/달러 ' + n1(now) + '원', '판정 기준(매매기준율)과 기준이 달라 비교하지 않음']);
+  else conds.push(['fl', CH.fl, '원/달러', '수집 실패']);
+  const t = trends.usd;
+  if (t) { const d = String(t.dir || ''), z = /상승/.test(d) ? 'bd' : /하락/.test(d) ? 'gd' : 'nm'; conds.push([z, CH[z], '30일 추세 ' + d, (Number(t.pct) > 0 ? '+' : '') + t.pct + '%']); }
+  else conds.push(['fl', CH.fl, '30일 추세', '환율 이력이 없어 계산하지 않음']);
+  if (hasFu) { const z = c && stdOk ? zoneOf(+fu.base) : 'nm'; conds.push([z, CH[z], '2~3개월 뒤 예상', n1(fu.low) + ' ~ ' + n1(fu.high) + '원']); }
+  else conds.push(['fl', CH.fl, '2~3개월 뒤 예상', '환율 이력이 없어 계산하지 않음']);
+  // 판정 눈금
+  let rul = '';
+  if (c && now != null && stdOk) {
+    const a = +c.favor, m = +c.center, b = +c.burden;
+    const vals = [a, b, now].concat(prev ? [prev.v] : []).concat(hasFu ? [+fu.low, +fu.high] : []);
+    const span = b - a, lo = Math.min(...vals) - span * 0.25, hi = Math.max(...vals) + span * 0.25;
+    const P = v => ((v - lo) / (hi - lo) * 100).toFixed(2) + '%', W = (x, y) => ((y - x) / (hi - lo) * 100).toFixed(2) + '%';
+    const zone = now < a ? '유리' : now > b ? '부담' : now <= m ? '중심 아래' : '중심 위';
+    rul = '<div class="rul-h"><b>원/달러는 판정 기준의 어디쯤인가</b><span class="rul-lg"><span><i></i>지금</span>' + (prev ? '<span><i class="p"></i>' + prev.days + '일 전</span>' : '') + (hasFu ? '<span><i class="f"></i>2~3개월 뒤 예상</span>' : '') + '</span></div>' +
+      '<div class="rul" role="img" aria-label="원/달러 ' + n1(now) + '원, 지금 ' + zone + ' 구간. 유리 ' + n1(a) + ' 중심 ' + n1(m) + ' 부담 ' + n1(b) + (prev ? ', ' + prev.days + '일 전 ' + n1(prev.v) : '') + (hasFu ? ', 2~3개월 뒤 예상 ' + n1(fu.low) + '~' + n1(fu.high) : '') + '">' +
+      (hasFu ? '<div class="fb" style="left:' + P(+fu.low) + ';width:' + W(+fu.low, +fu.high) + '" title="2~3개월 뒤 예상 ' + n1(fu.low) + ' ~ ' + n1(fu.high) + '원">예상 ' + n0(fu.low) + ' ~ ' + n0(fu.high) + '</div>' : '') +
+      '<div class="tr"><span class="z1" style="width:' + W(lo, a) + '"></span><span class="z2" style="width:' + W(a, b) + '"></span><span class="z3" style="flex:1"></span></div>' +
+      (prev ? '<div class="pv" style="left:' + P(prev.v) + '" title="' + prev.md + ' ' + n1(prev.v) + '원"></div>' : '') +
+      '<div class="nw" style="left:' + P(now) + '"></div>' +
+      '<em style="left:' + P(a) + '">' + n1(a) + '<br><b class="g">유리 경계</b></em><em style="left:' + P(m) + '">' + n1(m) + '<br>중심</em><em style="left:' + P(b) + '">' + n1(b) + '<br><b class="b">부담 경계</b></em></div>' +
+      '<div class="rst"><div><div class="l">지금</div><div class="v">' + n1(now) + '</div></div>' +
+      (prev ? '<div><div class="l">' + prev.days + '일 전 (' + prev.md + ')</div><div class="v">' + n1(prev.v) + '<small class="' + (now > prev.v ? 'cu' : now < prev.v ? 'cd' : '') + '">' + (now >= prev.v ? '+' : '−') + n1(Math.abs(now - prev.v)) + '</small></div></div>'
+            : '<div><div class="l">30일 전</div><div class="v na">이력 없음</div></div>') +
+      '<div><div class="l">2~3개월 뒤</div><div class="v' + (hasFu ? '' : ' na') + '">' + (hasFu ? n0(fu.low) + '~' + n0(fu.high) : '자료 없음') + '</div></div></div>';
+  } else if (c && now != null) rul = '<div class="sc-t">판정 기준은 매매기준율이라 지금 받은 ' + fxEsc((fxU && fxU.basisLabel) || '') + ' 환율로는 눈금을 그리지 않았습니다</div>';
+  else rul = '<div class="sc-t">원/달러를 받지 못해 판정 눈금을 그리지 않았습니다</div>';
+  let h = '<div class="vd2 ' + vc + '"><div class="vd2-l"><div class="vd2-k">오늘의 판정</div><div class="vd2-h">' + fxEsc(vparts[0]) + '</div>' +
+    (vparts[1] ? '<div class="vd2-s">' + fxEsc(vparts.slice(1).join(' — ')) + '</div>' : '') +
+    '<ul class="cond">' + conds.map(x => '<li><span class="chip ' + x[0] + '">' + x[1] + '</span><span class="cn">' + fxEsc(x[2]) + '</span><span class="cv">' + fxEsc(x[3]) + '</span></li>').join('') + '</ul></div>' +
+    '<div class="vd2-r">' + rul + '</div></div>';
 
-  // 핵심 수치 4개
+  // ↓ 세부 분석·수입원가(추정)·판정 기준 — 접어 둠 (내용은 그대로)
+  let x = '';
   {
-    const fu = forecasts.usd, hasFu = !!(fu && fu.base != null);
     const diff = importCost.diff;
     const diffStr = diff != null
       ? (diff > 0 ? `<span style="color:#f87171">+${diff.toLocaleString()}원/kg 증가 예상</span>`
                   : `<span style="color:#4ade80">${diff.toLocaleString()}원/kg 절감 가능</span>`)
       : '—';
-    h += `<div class="tgrid">
+    x += `<div class="tgrid">
       <div class="titem"><div class="til">USD/KRW 추세 (30일)</div><div class="tiv">${trTxt(trends.usd)}</div><div class="tis">${curTxt(json.current?.usd, fxU)}</div></div>
       <div class="titem"><div class="til">2~3개월 후 USD 예측</div><div class="tiv">${hasFu ? fu.low + '~' + fu.high + '원' : '자료 없음'}</div><div class="tis">${hasFu ? '기준값: ' + fu.base + '원' : '환율 이력이 없어 계산하지 않음'}</div></div>
       <div class="titem"><div class="til">현재 수입원가 (추정)</div><div class="tiv">${importCost.currentKrwPerKg != null ? importCost.currentKrwPerKg.toLocaleString() + '원/kg' : '—'}</div><div class="tis">CME LH + 물류비 기준</div></div>
       <div class="titem"><div class="til">2~3개월 후 예상 원가</div><div class="tiv">${importCost.forecastKrwPerKg != null ? importCost.forecastKrwPerKg.toLocaleString() + '원/kg' : '—'}</div><div class="tis">${diffStr}</div></div>
     </div>`;
   }
-
-  // EUR 예측
   {
     const fe = forecasts.eur, hasFe = !!(fe && fe.base != null);
-    h += `<div style="background:#1e293b;border-radius:7px;padding:10px;margin-bottom:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-      <span style="font-size:.78rem;color:#94a3b8;flex-shrink:0">EUR/KRW 예측</span>
-      <span style="font-size:.9rem;font-weight:700;color:${hasFe ? '#fb923c' : '#64748b'}">${hasFe ? fe.low + '~' + fe.high + '원' : '자료 없음'}</span>
-      <span style="font-size:.72rem;color:#64748b">(${curTxt(json.current?.eur, fxE)} · 추세: ${trTxt(trends.eur)})</span>
-    </div>`;
+    x += `<div class="eurow"><span class="l">EUR/KRW 예측</span><b>${hasFe ? fe.low + '~' + fe.high + '원' : '자료 없음'}</b><span class="s">(${curTxt(json.current?.eur, fxE)} · 추세: ${trTxt(trends.eur)})</span></div>`;
   }
-
-  // 세부 분석
   if (json.analysis?.length) {
-    h += `<div class="slb" style="margin-bottom:8px">세부 분석</div><ul class="alist">`;
-    json.analysis.forEach(a => { h += `<li>${noEmo(a.msg)}</li>`; });
-    h += '</ul>';
+    x += `<div class="slb" style="margin-bottom:8px">세부 분석</div><ul class="alist">`;
+    json.analysis.forEach(a => { x += `<li>${noEmo(a.msg)}</li>`; });
+    x += '</ul>';
   }
   const fxLbl = (nm, c) => c ? nm + ' ' + fxEsc(c.basisLabel || '기준 미상') + '(' + fxEsc(c.date || '?') + ')' : null;
   const fxFoot = json.fx
@@ -905,8 +1215,10 @@ function renderTimingMain(json) {
     <p class="fn" style="margin:0 0 6px${cr.expired ? ';color:#fbbf24' : ''}">USD/KRW 유리 ${num(cr.usd.favor)}원 미만 · 중심 ${num(cr.usd.center)}원 · 부담 ${num(cr.usd.burden)}원 초과 | EUR/KRW 유리 ${num(cr.eur.favor)}원 미만 · 중심 ${num(cr.eur.center)}원 · 부담 ${num(cr.eur.burden)}원 초과${cr.expired ? ' | 검토일이 지나 거시 보정 꺼짐 — 기준 재설정 필요' : ''}${cr.lh && !cr.lh.checked ? ' | CME 린호그 구간(' + cr.lh.cheap + '/' + cr.lh.low + '/' + cr.lh.high + '¢/lb)은 이번에 새로 검증하지 않음' : ''}</p>
     <details class="fn"><summary style="cursor:pointer">기준을 정한 근거 보기</summary><ul class="alist" style="margin-top:6px">${(cr.rationale || []).map(r => '<li>' + fxEsc(r) + '</li>').join('')}</ul></details>
     <p class="fn" style="margin-top:6px">${fxEsc(cr.disclaimer || '')}</p>` : '';
-  h += crHtml;
-  h += `<p class="fn" style="margin-top:10px">※ 환율 추세·CME 선물·계절성 기반 분석 | AI 분석 버튼으로 Gemini 심층 분석 가능${fxFoot}</p>`;
+  x += crHtml;
+  x += `<p class="fn" style="margin-top:10px">※ 환율 추세·CME 선물·계절성 기반 분석 | AI 분석 버튼으로 Gemini 심층 분석 가능${fxFoot}</p>`;
+  const wasOpen = !!(document.getElementById('tm-more') && document.getElementById('tm-more').open);
+  h += '<details class="xn tmx" id="tm-more"' + (wasOpen ? ' open' : '') + '><summary>세부 분석과 판정 기준' + (cr && cr.expired ? ' (기준 검토일 지남)' : '') + '</summary>' + x + '</details>';
   document.getElementById('timing-main').innerHTML = h;
 }
 
@@ -951,7 +1263,7 @@ async function loadTiming() {
   const cur = curResult || {};
 
   // 서버 타이밍 결과 먼저 표시
-  renderTimingMain(tjResult);
+  renderTimingMain(tjResult, uH);
   renderFxNote(cur, uH, eH);
 
   // KPI 먼저 표시 (KAMIS 현재가는 나중에 업데이트)
@@ -959,15 +1271,17 @@ async function loadTiming() {
     {k:'USDKRW',i:'',l:'USD/KRW'},{k:'EURKRW',i:'',l:'EUR/KRW'},
     {k:'LH',i:'',l:'CME Lean Hog'},
     {k:'ZC',i:'',l:'옥수수 선물'}
-  ]);
+  ], { USDKRW: uH.isReal !== false ? uH.rows : null, EURKRW: eH.isReal !== false ? eH.rows : null, LH: lH.isReal !== false ? lH.rows : null });
 
   // 차트 즉시 표시
-  mkChart('c-usd',   uH.rows, 'USDKRW', '원',       uH.isReal);
+  const cu = tjResult && tjResult.ok && tjResult.criteria && tjResult.criteria.usd;
+  mkChart('c-usd',   uH.rows, 'USDKRW', '원',       uH.isReal, null, cu && uH.basis === fxWant(uH) ? { favor: +cu.favor, burden: +cu.burden } : null);
   mkChart('c-eur',   eH.rows, 'EURKRW', '원',       eH.isReal);
   fxTag('tag-c-usd', uH); fxTag('tag-c-eur', eH);
   mkChart('c-lh',    lH.rows, 'LH',     'cents/lb', lH.isReal, lH.error);
 
   // EU 지육가 백그라운드 로드
+  renderSide();
   loadEuPig();
 
 }
@@ -1130,7 +1444,8 @@ async function runAI(period) {
 // ─── 초기화 ──────────────────────────────────────────
 
 // EU 지육가 렌더
-async function loadEuPig() {
+async function loadEuPig() { await loadEuPig0(); renderSide(); }
+async function loadEuPig0() {
   try {
     const j = await fetch('/api/eu-pig').then(r => r.json());
     if (!j.ok) throw new Error(j.error);
@@ -1144,6 +1459,7 @@ async function loadEuPig() {
       {code:'PL', name:'폴란드'},
     ];
     const byC = j.byCountry || {};
+    DS.eu = { ok: true, pdf: j.endpoint === 'PDF 주간 보고서', stale: !!j.stale, week: (Object.values(byC)[0] || {}).week || '' };
     const eurKrw = curData?.EURKRW?.price || null;   // 환율을 못 받았으면 원화 환산을 생략한다 (고정값 사용 금지)
 
     // KPI 바 (원화 환산 포함)
@@ -1185,7 +1501,7 @@ async function loadEuPig() {
 
     // 히스토리 차트 (스페인·독일·네덜란드)
     const hist = j.histByCountry || {};
-    const colors = {ES:'#fb923c', DE:'#86efac', NL:'#60a5fa', FR:'#d8b4fe', DK:'#fbbf24', PL:'#f87171'};
+    const colors = {ES:tc('#fb923c'), DE:tc('#86efac'), NL:tc('#60a5fa'), FR:tc('#d8b4fe'), DK:tc('#fbbf24'), PL:tc('#f87171')};
     const datasets = [];
     EUR_COUNTRIES.slice(0,4).forEach(c => {
       const rows = hist[c.code];
@@ -1208,14 +1524,14 @@ async function loadEuPig() {
         options: {
           responsive: true, maintainAspectRatio: false, animation: { duration: 400 },
           plugins: {
-            legend: { display: true, position: 'top', labels: { color: '#94a3b8', font: { size: 10 }, boxWidth: 12 } },
-            tooltip: { backgroundColor: '#1e293b', titleColor: '#94a3b8', bodyColor: '#f1f5f9', borderColor: '#334155', borderWidth: 1,
+            legend: { display: true, position: 'top', labels: { color: tc('#94a3b8'), font: { size: 10 }, boxWidth: 12 } },
+            tooltip: { backgroundColor: tc('#1e293b'), titleColor: tc('#94a3b8'), bodyColor: tc('#f1f5f9'), borderColor: tc('#334155'), borderWidth: 1,
               callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(2)} EUR/100kg` } }
           },
           scales: {
-            x: { type: 'category', grid: { color: '#1e293b' }, ticks: { color: '#475569', maxTicksLimit: 8, font: { size: 10 } } },
-            y: { grid: { color: '#1e293b' }, ticks: { color: '#475569', font: { size: 10 } },
-              title: { display: true, text: 'EUR/100kg', color: '#475569', font: { size: 10 } } }
+            x: { type: 'category', grid: { color: tc('#1e293b') }, ticks: { color: tc('#475569'), maxTicksLimit: 8, font: { size: 10 } } },
+            y: { grid: { color: tc('#1e293b') }, ticks: { color: tc('#475569'), font: { size: 10 } },
+              title: { display: true, text: 'EUR/100kg', color: tc('#475569'), font: { size: 10 } } }
           }
         }
       });
@@ -1227,6 +1543,7 @@ async function loadEuPig() {
     console.log('EU 지육가 로드 완료' + src);
   } catch(e) {
     console.warn('EU pig:', e.message);
+    DS.eu = { ok: false, why: e.message };
     const el = document.getElementById('eu-pig-wrap');
     if (el) el.innerHTML = `<p style="color:#f87171;font-size:.78rem">EU 지육가 수집 실패: ${fxEsc(e.message)}<br><span style="color:#64748b">고정값·추정값으로 대신하지 않았습니다</span></p>`;
     const tw = document.getElementById('eu-table-wrap'); if (tw) tw.innerHTML = '';
@@ -1264,7 +1581,67 @@ function renderCuts(id, json) {
   if (d.skipped && d.skipped.length) h += `<p class="fn" style="color:#fbbf24">일부 항목은 표시하지 못했습니다: ${d.skipped.map(fxEsc).join(', ')}</p>`;
   box.innerHTML = h;
 }
-async function loadCuts(id) { renderCuts(id, await fetchCuts()); }
+async function loadCuts(id) {
+  const j = await fetchCuts(); renderCuts(id, j);
+  DS.kamis = j && j.ok && j.data ? { ok: true, date: j.data.date } : { ok: false, why: (j && j.error) || '' };
+  renderSide();
+}
+// ── v390 오른쪽 칸: 확인할 것 + 자료 상태 (받은 자료·올린 시세표로만) ──
+const DS = { kamis: null, eu: null };
+let SIDEPX;   // 품목 전략을 아직 안 열었을 때 저장된 주간 시세표
+function sidePx() {
+  if (typeof IT !== 'undefined' && IT.price) return IT.price;
+  if (SIDEPX === undefined) { SIDEPX = null; try { SIDEPX = itPxUnpack(JSON.parse(localStorage.getItem(IT_LS_PX) || 'null')); } catch (e) { SIDEPX = null; } }
+  return SIDEPX;
+}
+function renderSide() {
+  const el = document.getElementById('tl-side'); if (!el) return;
+  const list = [];
+  const cr = TJ && TJ.ok && TJ.criteria;
+  if (cr && cr.expired) list.push({ c: 'bd', k: '기준', t: '판정 기준 검토일이 지났습니다', d: cr.reviewOn + ' 검토 예정이었습니다 (' + cr.setOn + ' 설정).', a: '기준 보기', act: 'crit' });
+  const cur = curData || {};
+  const NM = { USDKRW: '원/달러', EURKRW: '원/유로', LH: 'CME 린호그', ZC: '옥수수 선물', ZS: '대두 선물', KAMIS: '국내 지육가' };
+  Object.entries(Object.assign({}, cur.fxErrors || {}, cur.errors || {})).forEach(([k, why]) => list.push({ c: 'fl', k: '수집', t: (NM[k] || k) + ' 수집 실패', d: String(why || '') }));
+  let px = null;
+  try { px = sidePx(); } catch (e) { px = null; }
+  if (px) {
+    const up = px.stats.items.filter(i => i.na12 && i.na12.chg > 0).sort((a, b) => (b.na12.chg - a.na12.chg) || (b.na12.now - a.na12.now));
+    up.slice(0, 2).forEach(i => list.push({ c: 'bd', k: '공급', t: i.item + ' 재고없음 ' + i.na12.before + '개 → ' + i.na12.now + '개', d: '시세표에 오른 ' + i.na12.listed + '개 브랜드 중 ' + i.na12.now + '개가 재고없음입니다. 4주 전보다 ' + i.na12.chg + '개 늘었습니다.' + (up.length > 2 && i === up[1] ? ' (늘어난 품목이 ' + (up.length - 2) + '개 더 있습니다)' : ''), a: '품목 전략에서 보기', act: 'items' }));
+    const ck = px.book.check || {};
+    if (Array.isArray(ck.issues)) {
+      const n = ck.issues.length + (ck.dateFixes || []).length;
+      if (n) {
+        const by = {}; ck.issues.forEach(x => { by[x.t] = (by[x.t] || 0) + 1; }); if ((ck.dateFixes || []).length) by.date = ck.dateFixes.length;
+        const top = Object.entries(by).sort((a, b) => b[1] - a[1])[0];
+        list.push({ c: 'nm', k: '자료', t: '시세표에서 확인할 칸 ' + n.toLocaleString('ko-KR') + '곳', d: top ? IT_CK_NM[top[0]] + ' ' + top[1].toLocaleString('ko-KR') + '곳이 가장 많습니다.' : '', a: '목록 보기', act: 'check' });
+      }
+    }
+  }
+  const t = asofMs ? new Date(asofMs + 9 * 3600000).toISOString().slice(11, 16) : '';
+  const u = cur.USDKRW;
+  const fut = ['LH', 'ZC'].filter(k => cur[k] && cur[k].price);
+  const ds = [
+    ['환율 (네이버)', !curData ? ['p', '확인 중'] : u && u.price ? (u.basis === fxWant(u) ? ['', '정상 ' + t] : ['w', fxEsc(u.basisLabel || '기준 미상') + ' 표시 중']) : ['f', '수집 실패']],
+    ['선물 (Yahoo)', !curData ? ['p', '확인 중'] : fut.length === 2 ? ['', '정상 ' + t] : fut.length ? ['w', '일부 수집 실패'] : ['f', '수집 실패']],
+    ['국내 부위 가격 (KAMIS)', !DS.kamis ? ['p', '확인 중'] : DS.kamis.ok ? ['', fxEsc(DS.kamis.date) + ' 자료'] : ['f', '수집 실패']],
+    ['EU 지육가', !DS.eu ? ['p', '확인 중'] : !DS.eu.ok ? ['f', '수집 실패'] : DS.eu.stale ? ['w', '이전에 받은 값'] : DS.eu.pdf ? ['w', 'PDF 보고서로 대신 받음'] : ['', DS.eu.week ? fxEsc(DS.eu.week) + ' 자료' : '정상']],
+    ['주간 시세표', px ? ['', itMd(px.stats.last) + ' 주까지'] : ['p', '올리지 않음']],
+  ];
+  el.innerHTML = '<section class="sp"><h2>확인할 것' + (list.length ? '<span class="sp-n">' + list.length + '</span>' : '') + '</h2>' +
+    (list.length ? '<ul>' + list.map(x => '<li class="sp-i"><div class="sp-t"><span class="chip ' + x.c + '">' + x.k + '</span><span>' + fxEsc(x.t) + '</span></div>' + (x.d ? '<div class="sp-d">' + fxEsc(x.d) + '</div>' : '') + (x.a ? '<button type="button" class="sp-a" data-sa="' + x.act + '">' + x.a + '</button>' : '') + '</li>').join('') + '</ul>'
+      : '<p class="sp-d" style="margin-top:10px">지금 확인할 것이 없습니다.</p>') +
+    (px ? '' : '<p class="sp-d" style="margin-top:10px">품목 전략에 주간 시세표를 올리면 공급 신호와 자료 점검도 여기에 모입니다.</p>') + '</section>' +
+    '<section class="sp"><h2>자료 상태</h2><ul>' + ds.map(([n, [s, tx]]) => '<li class="ds"><span class="dot ' + s + '" aria-hidden="true"></span><span class="nm">' + n + '</span><span class="st ' + s + '">' + tx + '</span></li>').join('') + '</ul></section>';
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-sa]'); if (!b) return;
+  const act = b.dataset.sa;
+  if (act === 'crit') { const d = document.getElementById('tm-more'); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); } }
+  else if (act === 'items' || act === 'check') {
+    pickTab('items');
+    if (act === 'check') setTimeout(() => { const d = document.getElementById('it-px-ck'); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); } }, 60);
+  }
+});
 
 // ══════════════ 환율·외환 탭 ══════════════
 const FXT = {};
@@ -1290,7 +1667,7 @@ async function loadFx() {
   k.push(B.spread != null ? fxKpi('한미 10년 금리차', (B.spread > 0 ? '+' : '') + B.spread.toFixed(3) + '<span style="font-size:.7rem;color:#64748b"> %p</span>', '한국 − 미국', '') : fxFail('한미 10년 금리차', '한국·미국 금리 중 받지 못한 값이 있음'));
   document.getElementById('fx-kpi').innerHTML = k.join('');
   // 30분봉
-  [['USDKRW', usd, '#38bdf8'], ['EURKRW', eur, '#fb923c'], ['DXY', dxy, '#4ade80']].forEach(([s, j, col]) => fxIntraChart(s, j, col));
+  [['USDKRW', usd, tc('#38bdf8')], ['EURKRW', eur, tc('#fb923c')], ['DXY', dxy, tc('#4ade80')]].forEach(([s, j, col]) => fxIntraChart(s, j, col));
   // 뉴스
   const nt = document.getElementById('fx-n-tag'), nb = document.getElementById('fx-news');
   if (news && news.ok) {
@@ -1313,8 +1690,8 @@ function fxIntraChart(sym, j, col) {
     if (charts[id]) { charts[id].destroy(); delete charts[id]; }
     charts[id] = new Chart(el.getContext('2d'), { type: 'line',
       data: { labels: lab, datasets: [{ label: j.data.name, data: rows.map(r => r.c), borderColor: col, backgroundColor: 'transparent', borderWidth: 2, pointRadius: 0, tension: .15 }] },
-      options: { responsive: true, maintainAspectRatio: false, animation: { duration: 250 }, plugins: { legend: { display: false }, tooltip: { backgroundColor: '#1e293b', titleColor: '#94a3b8', bodyColor: '#f1f5f9' } },
-        scales: { x: { grid: { color: '#1e293b' }, ticks: { color: '#475569', font: { size: 10 }, maxTicksLimit: 6 } }, y: { grid: { color: '#1e293b' }, ticks: { color: '#475569', font: { size: 10 } } } } } });
+      options: { responsive: true, maintainAspectRatio: false, animation: { duration: 250 }, plugins: { legend: { display: false }, tooltip: { backgroundColor: tc('#1e293b'), titleColor: tc('#94a3b8'), bodyColor: tc('#f1f5f9') } },
+        scales: { x: { grid: { color: tc('#1e293b') }, ticks: { color: tc('#475569'), font: { size: 10 }, maxTicksLimit: 6 } }, y: { grid: { color: tc('#1e293b') }, ticks: { color: tc('#475569'), font: { size: 10 } } } } } });
   } catch (e) { console.error('fx chart', e); }
   if (tag) tag.textContent = '최근 5일 · ' + lab[lab.length - 1] + ' KST';
 }
@@ -2740,10 +3117,12 @@ function itMoveBox(st, open) {
   const skipTxt = skip.length ? '<div class="fn">이번 주와 지난주에 함께 시세가 있는 브랜드가 없어 뺀 품목: ' + itEsc(skip.join(', ')) + '</div>' : '';
   if (!mv.length) return '<div class="pxmv" id="it-mv"><div class="slb">이번 주 크게 움직인 품목</div><p class="fn">이번 주와 지난주에 함께 시세가 있는 브랜드가 없어 비교하지 못했습니다.</p>' + skipTxt + '</div>';
   mv.sort((a, b) => (Math.abs(b.move.pct) - Math.abs(a.move.pct)) || a.item.localeCompare(b.item, 'ko'));
-  const m0 = mv[0].move;
+  const m0 = mv[0].move, mx = Math.max(0.0001, Math.abs(m0.pct));
   const top = mv.filter(it => it.move.pct !== 0).slice(0, 8), rest = mv.filter(it => top.indexOf(it) < 0);
-  const tr = it => '<tr data-pxj="' + itEsc(it.item) + '"><td class="l"><b>' + itEsc(it.item) + '</b></td><td>' + itPc(it.move.pct) + '</td><td class="num">' + (it.move.won > 0 ? '+' : '') + itW(it.move.won) + '</td><td class="' + (it.move.dir > 0 ? 'cu' : it.move.dir < 0 ? 'cd' : 'fn') + '">' + itMoveTxt(it.move) + '</td><td>' + it.move.n + '개</td></tr>';
-  const tb = list => '<div class="tscroll"><table class="dt pxmvt"><thead><tr><th class="l">품목</th><th>지난주 대비</th><th>원/kg</th><th>흐름</th><th>비교 브랜드</th></tr></thead><tbody>' + list.map(tr).join('') + '</tbody></table></div>';
+  // 가운데 0 기준 막대: 오름은 오른쪽(빨강), 내림은 왼쪽(파랑). 길이 = 가장 크게 움직인 품목 대비
+  const bar = p => p ? '<span class="dvb" aria-hidden="true"><i class="' + (p > 0 ? 'u' : 'd') + '" style="width:' + (Math.abs(p) / mx * 50).toFixed(1) + '%"></i></span>' : '<span class="dvb" aria-hidden="true"></span>';
+  const tr = it => '<tr data-pxj="' + itEsc(it.item) + '"><td class="l"><b>' + itEsc(it.item) + '</b></td><td class="mvb">' + bar(it.move.pct) + '</td><td>' + itPc(it.move.pct) + '</td><td class="num">' + (it.move.won > 0 ? '+' : '') + itW(it.move.won) + '</td><td class="' + (it.move.dir > 0 ? 'cu' : it.move.dir < 0 ? 'cd' : 'fn') + '">' + itMoveTxt(it.move) + '</td><td>' + it.move.n + '개</td></tr>';
+  const tb = list => '<div class="tscroll"><table class="dt pxmvt"><thead><tr><th class="l">품목</th><th>내림 · 오름</th><th>지난주 대비</th><th>원/kg</th><th>흐름</th><th>비교 브랜드</th></tr></thead><tbody>' + list.map(tr).join('') + '</tbody></table></div>';
   return '<div class="pxmv" id="it-mv"><div class="slb">이번 주 크게 움직인 품목 <span class="fn">' + itMd(m0.to) + ' 주 · ' + (m0.days === 7 ? '지난주' : m0.days + '일 전 주') + '(' + itMd(m0.from) + ') 대비 · 두 주 모두 시세가 있는 같은 브랜드끼리 비교</span></div>' +
     (top.length ? tb(top) : '<p class="fn">이번 주 시세가 바뀐 품목이 없습니다.</p>') +
     (rest.length ? '<details class="xn" id="it-mv-more"' + (open ? ' open' : '') + '><summary>' + (top.length ? '나머지 품목 ' : '보합 품목 ') + rest.length + '개</summary>' + tb(rest) + '</details>' : '') + skipTxt +
@@ -2754,21 +3133,39 @@ function itNaBox(st, open) {
   const any = st.items.find(it => it.na12);
   if (!any) return '';
   const ws = any.na12.weeks;
-  const head = '<div class="slb">재고없음 브랜드 수 — 공급 신호 <span class="fn">' + itMd(ws[0].k) + ' ~ ' + itMd(ws[ws.length - 1].k) + ' 주 · 그 주 시세표에 재고없음 또는 #VALUE! 로 적힌 브랜드</span></div>';
+  const head = '<h2>공급 신호<span class="fn" style="margin:0;font-weight:500">재고없음 브랜드 수 · ' + itMd(ws[0].k) + '~' + itMd(ws[ws.length - 1].k) + ' 주</span></h2>';
   const list = st.items.filter(it => it.na12 && it.na12.weeks.some(x => x.out));
-  if (!list.length) return '<div class="pxna" id="it-na">' + head + '<p class="fn">최근 12주 시세표에 재고없음으로 적힌 브랜드가 없습니다.</p></div>';
+  if (!list.length) return '<section class="sp" id="it-na">' + head + '<p class="sp-d" style="margin-top:8px">최근 12주 시세표에 재고없음으로 적힌 브랜드가 없습니다.</p></section>';
   const cv = x => x == null ? -1e9 : x;
   list.sort((a, b) => (cv(b.na12.chg) - cv(a.na12.chg)) || (cv(b.na12.now) - cv(a.na12.now)) || a.item.localeCompare(b.item, 'ko'));
-  const bars = n => { const mx = Math.max(1, ...n.weeks.map(x => x.listed || 0)); return '<span class="nab">' + n.weeks.map(x => x.out == null ? '<i class="nx" title="' + itMd(x.k) + ' 주: 월별 시트 이전이라 알 수 없음"></i>' : '<i style="height:' + (x.out ? Math.max(3, Math.round(x.out / mx * 26)) : 1) + 'px" title="' + itMd(x.k) + ' 주: 재고없음 ' + x.out + '개 / 시세표 ' + x.listed + '개"></i>').join('') + '</span>'; };
-  const chg = c => c == null ? '<span class="fn">-</span>' : c > 0 ? '<span class="cu">+' + c + '개</span>' : c < 0 ? '<span class="cd">' + c + '개</span>' : '<span class="fn">변화 없음</span>';
-  const tr = it => { const n = it.na12; return '<tr data-pxj="' + itEsc(it.item) + '"><td class="l"><b>' + itEsc(it.item) + '</b></td><td>' + (n.now == null ? '-' : '<b>' + n.now + '</b>개 <span class="fn">/ ' + n.listed + '개</span>') + '</td><td>' + (n.before == null ? '<span class="fn">-</span>' : n.before + '개') + '</td><td>' + chg(n.chg) + '</td><td>' + bars(n) + '</td></tr>'; };
+  const bars = n => { const mx = Math.max(1, ...n.weeks.map(x => x.listed || 0)), L = n.weeks.length; return '<span class="nab">' + n.weeks.map((x, i) => x.out == null ? '<i class="nx" title="' + itMd(x.k) + ' 주: 월별 시트 이전이라 알 수 없음"></i>' : '<i' + (i >= L - 4 ? ' class="r"' : '') + ' style="height:' + (x.out ? Math.max(3, Math.round(x.out / mx * 26)) : 1) + 'px" title="' + itMd(x.k) + ' 주: 재고없음 ' + x.out + '개 / 시세표 ' + x.listed + '개"></i>').join('') + '</span>'; };
+  const chg = c => c == null ? '' : c > 0 ? ' · 4주 전보다 <span class="cu">+' + c + '개</span>' : c < 0 ? ' · 4주 전보다 <span class="cd">' + c + '개</span>' : ' · 4주 전과 같음';
+  const li = it => { const n = it.na12; return '<li data-pxj="' + itEsc(it.item) + '"><div class="t"><b>' + itEsc(it.item) + '</b><div>' + (n.now == null ? '이번 주 알 수 없음' : '시세표 ' + n.listed + '개 중 <b>' + n.now + '개</b> 재고없음') + chg(n.chg) + '</div></div>' + bars(n) + '</li>'; };
   // 12주 동안 숫자가 바뀐 품목을 위에, 내내 같은 품목(오래 재고없음으로 남아 있는 브랜드 등)은 접어 둠
   const moved = n => new Set(n.weeks.filter(x => x.out != null).map(x => x.out)).size > 1;
   const A = list.filter(it => moved(it.na12)), B = list.filter(it => !moved(it.na12));
-  const tb = xs => '<div class="tscroll"><table class="dt pxnat"><thead><tr><th class="l">품목</th><th>이번 주<br><span class="fn">재고없음 / 시세표</span></th><th>4주 전</th><th>변화</th><th>최근 12주</th></tr></thead><tbody>' + xs.map(tr).join('') + '</tbody></table></div>';
-  return '<div class="pxna" id="it-na">' + head + (A.length ? tb(A) : '<p class="fn">최근 12주 동안 재고없음 브랜드 수가 바뀐 품목은 없습니다.</p>') +
-    (B.length ? '<details class="xn" id="it-na-more"' + (open ? ' open' : '') + '><summary>12주 내내 같은 품목 ' + B.length + '개</summary>' + tb(B) + '</details>' : '') +
-    '<div class="fn">재고없음으로 적힌 브랜드가 늘면 공급이 빠듯해지는 신호입니다. 시세표에서 아예 빠진 브랜드는 세지 않습니다. 위 표의 \'재고없음 N개\'는 최근 시세가 끊기고 재고없음으로 바뀐 브랜드 수라 이 숫자와 다를 수 있습니다.</div></div>';
+  return '<section class="sp" id="it-na">' + head + (A.length ? '<ul class="nal">' + A.map(li).join('') + '</ul>' : '<p class="sp-d" style="margin-top:8px">최근 12주 동안 재고없음 브랜드 수가 바뀐 품목은 없습니다.</p>') +
+    (B.length ? '<details class="xn" id="it-na-more"' + (open ? ' open' : '') + '><summary>12주 내내 같은 품목 ' + B.length + '개</summary><ul class="nal">' + B.map(li).join('') + '</ul></details>' : '') +
+    '<div class="fn">진한 막대 = 최근 4주. 재고없음으로 적힌 브랜드가 늘면 공급이 빠듯해지는 신호입니다. 시세표에서 아예 빠진 브랜드는 세지 않습니다. 품목 표의 \'재고없음 N개\'는 최근 시세가 끊기고 재고없음으로 바뀐 브랜드 수라 이 숫자와 다를 수 있습니다.</div></section>';
+}
+// v390 자료 점검 요약 (오른쪽 칸) — 전체 목록은 아래 '엑셀 자료 점검'
+function itCheckSum(ck) {
+  if (!ck || !Array.isArray(ck.issues)) return '';
+  const is = ck.issues, df = ck.dateFixes || [], total = is.length + df.length;
+  if (!total) return '<section class="sp ck-s" id="it-ck-sum"><h2>자료 점검</h2><p class="sp-d" style="margin-top:8px">엑셀에서 고칠 만한 칸을 찾지 못했습니다.</p></section>';
+  const by = [['err', '수식 오류'], ['lh', '저가가 고가보다 큼'], ['date', '주 제목과 날짜가 안 맞음'], ['avg', '평균가가 저가~고가 밖'], ['txt', '숫자로 읽을 수 없는 값']]
+    .map(([k, l]) => [l, k === 'date' ? df.length : is.filter(x => x.t === k).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+  const errs = is.filter(x => x.t === 'err');
+  let note = '';
+  if (errs.length) { const bs = {}; errs.forEach(x => { const s = String(x.sheet).trim(); bs[s] = (bs[s] || 0) + 1; }); const tp = Object.entries(bs).sort((a, b) => b[1] - a[1])[0]; note = '수식 오류 ' + errs.length + '칸 중 ' + tp[1] + '칸이 \'' + itEsc(tp[0]) + '\' 시트에 있습니다.'; }
+  return '<section class="sp ck-s" id="it-ck-sum"><h2>자료 점검<span class="fn" style="margin:0;font-weight:500">엑셀에서 확인할 칸</span></h2><div class="ck-big">' + total.toLocaleString('ko-KR') + '<span class="fn">곳</span></div><ul>' +
+    by.map(([l, n]) => '<li><span>' + l + '</span><b>' + n.toLocaleString('ko-KR') + '</b></li>').join('') + '</ul>' + (note ? '<div class="ck-note">' + note + '</div>' : '') +
+    '<button type="button" class="ck-btn" data-act="ck-open">시트·칸 주소 목록 보기</button></section>';
+}
+// v390 품목 전략 구역 바로가기
+function pxNav(ck) {
+  const n = ck && Array.isArray(ck.issues) ? ck.issues.length + (ck.dateFixes || []).length : 0;
+  return '<nav class="pxnav" aria-label="품목 전략 구역"><a href="#it-mv">이번 주 변동</a><a href="#it-tb">품목 표</a><a href="#it-na">공급 신호</a>' + (n ? '<a href="#it-px-ck" data-act="ck-open">자료 점검<span class="n">' + n.toLocaleString('ko-KR') + '</span></a>' : '') + '</nav>';
 }
 // v376 엑셀 자료 점검 목록
 const IT_CK_NM = { lh: '저가가 고가보다 큼', avg: '평균가가 저가~고가 밖', txt: '숫자로 읽을 수 없는 값', err: '수식 오류', date: '주 제목과 날짜가 안 맞음' };
@@ -2828,8 +3225,8 @@ function itRenderPrice() {
   }
   box.innerHTML = '<div class="card" id="it-px-card"><div class="ch"><span class="ct">주간 시세표 분석 — ' + itEsc(px.name) + '</span><span class="tag tg">최신 ' + itEsc(st.last) + '</span></div>' +
     '<div class="fn" style="margin:0 0 8px;line-height:1.7">' + itEsc(src.join(' + ')) + '으로 ' + itEsc(st.first) + ' ~ ' + itEsc(st.last) + ' (' + px.book.weeks.length + '주)를 읽었습니다. ' + chk + '<br>품목을 누르면 브랜드별 표와 추이 그래프가 열립니다. <b>평균 시세</b>는 기준주(그 품목의 최신 주)에 시세가 있는 브랜드의 평균, <b>변화율·52주 위치·3년평균比</b>는 최근 3주 안에 시세가 있는 브랜드 값의 평균입니다.' + (ck.mergedWeeks ? ' 달이 바뀌는 주를 두 칸에 나눠 적은 곳 등은 그 주(월요일 기준) 하나로 합쳤습니다.' : '') + '</div>' +
-    itMoveBox(st, mvOpen) + itTrendBox(st) + '<div class="tscroll"><table class="dt pxmain"><thead><tr><th class="l">품목</th><th>브랜드 수<br><span class="fn">시세 있음 / 전체</span></th><th>평균 시세<br><span class="fn">원/kg</span></th><th>4주</th><th>12주</th><th>전년비</th><th>52주 위치</th><th>3년평균比</th><th class="l">최저 ~ 최고 브랜드<br><span class="fn">원/kg · 같은 주끼리 비교</span></th></tr></thead><tbody>' + rows + '</tbody></table></div>' + itNaBox(st, naOpen) + itCheckBox(ck, ckOpen) +
-    '<details class="xn"><summary>표 보는 법</summary><p class="fn" style="line-height:1.7"><b>재고없음</b> = 시세표에 재고없음 또는 #VALUE! 로 적힌 주 (값을 매길 수 없어 계산에서 뺌) · <b>브랜드 수</b> = 최근 3주 안에 시세가 있는 브랜드 / 시세표에 한 번이라도 나온 브랜드 · <b>최저~최고 브랜드</b> = 그 품목의 가장 최근 주에 시세가 있는 브랜드끼리 비교(같은 값이면 모두 표시) · <b>52주 위치</b> = 0~20% 저점권 · 20~40% 낮은 편 · 40~60% 중간 · 60~80% 높은 편 · 80~100% 고점권 (품목은 브랜드 위치의 평균)<br>4주·12주 = 그 기간 전 같은 브랜드 값 대비 · 전년비 = 약 52주 전(±10일) 대비 · 52주 위치 = 최근 52주 최저(0%)~최고(100%) 중 현재 · 3년평균比 = 최근 3년 평균 대비 (52주 위치·3년평균比는 그만큼 자료가 쌓인 브랜드만 계산, 짧으면 - 또는 N주치로 표시). 값은 엑셀 숫자로 계산했고 고정값·추정값은 쓰지 않았습니다.</p></details></div>' + detail;
+    pxNav(ck) + '<div class="pxl"><div class="pxl-m">' + itMoveBox(st, mvOpen) + itTrendBox(st) + '<div class="tscroll" id="it-tb"><table class="dt pxmain"><thead><tr><th class="l">품목</th><th>브랜드 수<br><span class="fn">시세 있음 / 전체</span></th><th>평균 시세<br><span class="fn">원/kg</span></th><th>4주</th><th>12주</th><th>전년비</th><th>52주 위치</th><th>3년평균比</th><th class="l">최저 ~ 최고 브랜드<br><span class="fn">원/kg · 같은 주끼리 비교</span></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+    '<details class="xn"><summary>표 보는 법</summary><p class="fn" style="line-height:1.7"><b>재고없음</b> = 시세표에 재고없음 또는 #VALUE! 로 적힌 주 (값을 매길 수 없어 계산에서 뺌) · <b>브랜드 수</b> = 최근 3주 안에 시세가 있는 브랜드 / 시세표에 한 번이라도 나온 브랜드 · <b>최저~최고 브랜드</b> = 그 품목의 가장 최근 주에 시세가 있는 브랜드끼리 비교(같은 값이면 모두 표시) · <b>52주 위치</b> = 0~20% 저점권 · 20~40% 낮은 편 · 40~60% 중간 · 60~80% 높은 편 · 80~100% 고점권 (품목은 브랜드 위치의 평균)<br>4주·12주 = 그 기간 전 같은 브랜드 값 대비 · 전년비 = 약 52주 전(±10일) 대비 · 52주 위치 = 최근 52주 최저(0%)~최고(100%) 중 현재 · 3년평균比 = 최근 3년 평균 대비 (52주 위치·3년평균比는 그만큼 자료가 쌓인 브랜드만 계산, 짧으면 - 또는 N주치로 표시). 값은 엑셀 숫자로 계산했고 고정값·추정값은 쓰지 않았습니다.</p></details></div><aside class="pxl-s" aria-label="공급 신호와 자료 점검">' + itNaBox(st, naOpen) + itCheckSum(ck) + '</aside></div>' + itCheckBox(ck, ckOpen) + '</div>' + detail;
   itRenderTrend();
   if (sel) itRenderPxChart(sel);
 }
@@ -2884,14 +3281,14 @@ function itRenderTrend() {
   const t = itTrendSel(IT.price.stats);
   const all = IT.price.book.weeks, last = all[all.length - 1];
   const weeks = all.filter(w => itPxDays(w, last) < t.range * 7);
-  const pal = ['#f59e0b', '#38bdf8', '#a78bfa', '#34d399', '#f472b6', '#fb7185', '#facc15', '#94a3b8', '#22d3ee', '#c084fc'];
+  const pal = [tc('#f59e0b'), tc('#38bdf8'), tc('#a78bfa'), tc('#34d399'), tc('#f472b6'), tc('#fb7185'), tc('#facc15'), tc('#94a3b8'), tc('#22d3ee'), tc('#c084fc')];
   try {
     if (charts['it-tr-ch']) { charts['it-tr-ch'].destroy(); delete charts['it-tr-ch']; }
     charts['it-tr-ch'] = new Chart(itEl('it-tr-ch').getContext('2d'), { type: 'line',
       data: { labels: weeks.map(w => w.slice(2)), datasets: t.items.map((n, i) => ({ label: n, data: t.mode === 'pct' ? itTrendIndex(n, weeks) : itTrendSeries(n, weeks), won: itTrendSeries(n, weeks), borderColor: pal[i % pal.length], backgroundColor: 'transparent', tension: .2, spanGaps: true, pointRadius: 0, borderWidth: 2 })) },
       options: { responsive: true, maintainAspectRatio: false, animation: { duration: 250 }, interaction: { mode: 'index', intersect: false },
-        plugins: { legend: { labels: { color: '#94a3b8', font: { size: 11 } } }, tooltip: { backgroundColor: '#1e293b', titleColor: '#94a3b8', bodyColor: '#f1f5f9', borderColor: '#334155', borderWidth: 1, callbacks: { label: c => { const won = c.dataset.won && c.dataset.won[c.dataIndex]; return t.mode === 'pct' ? c.dataset.label + ': ' + (c.parsed.y > 0 ? '+' : '') + c.parsed.y + '%' + (won ? ' (평균 ' + Math.round(won).toLocaleString('ko-KR') + '원)' : '') : c.dataset.label + ': ' + Math.round(c.parsed.y).toLocaleString('ko-KR') + '원'; } } } },
-        scales: { x: { grid: { color: '#1e293b' }, ticks: { color: '#475569', font: { size: 10 }, maxTicksLimit: 12 } }, y: { grid: { color: '#1e293b' }, ticks: { color: '#475569', font: { size: 10 } }, title: { display: true, text: t.mode === 'pct' ? '기간 첫 주 대비 %' : '원/kg', color: '#475569' } } } } });
+        plugins: { legend: { labels: { color: tc('#94a3b8'), font: { size: 11 } } }, tooltip: { backgroundColor: tc('#1e293b'), titleColor: tc('#94a3b8'), bodyColor: tc('#f1f5f9'), borderColor: tc('#334155'), borderWidth: 1, callbacks: { label: c => { const won = c.dataset.won && c.dataset.won[c.dataIndex]; return t.mode === 'pct' ? c.dataset.label + ': ' + (c.parsed.y > 0 ? '+' : '') + c.parsed.y + '%' + (won ? ' (평균 ' + Math.round(won).toLocaleString('ko-KR') + '원)' : '') : c.dataset.label + ': ' + Math.round(c.parsed.y).toLocaleString('ko-KR') + '원'; } } } },
+        scales: { x: { grid: { color: tc('#1e293b') }, ticks: { color: tc('#475569'), font: { size: 10 }, maxTicksLimit: 12 } }, y: { grid: { color: tc('#1e293b') }, ticks: { color: tc('#475569'), font: { size: 10 } }, title: { display: true, text: t.mode === 'pct' ? '기간 첫 주 대비 %' : '원/kg', color: tc('#475569') } } } } });
   } catch (e) { console.error('trend chart error', e); }
 }
 function itRenderPxChart(sel) {
@@ -2899,15 +3296,15 @@ function itRenderPxChart(sel) {
   const weeks = IT.price.book.weeks.slice(-104);
   const book = IT.price.book.rows.filter(e => e.item === sel.item);
   const act = book.filter(e => { const r = sel.rows.find(x => x.brand === e.brand); return r && !r.stale; });
-  const pal = ['#f59e0b', '#38bdf8', '#a78bfa', '#34d399', '#f472b6', '#fb7185', '#facc15', '#94a3b8'];
+  const pal = [tc('#f59e0b'), tc('#38bdf8'), tc('#a78bfa'), tc('#34d399'), tc('#f472b6'), tc('#fb7185'), tc('#facc15'), tc('#94a3b8')];
   try {
     if (charts['it-px-ch']) { charts['it-px-ch'].destroy(); delete charts['it-px-ch']; }
     charts['it-px-ch'] = new Chart(itEl('it-px-ch').getContext('2d'), {
       type: 'line',
       data: { labels: weeks.map(w => w.slice(2)), datasets: act.map((e, i) => ({ label: e.brand, data: weeks.map(w => e.v[w] == null ? null : e.v[w]), borderColor: pal[i % pal.length], backgroundColor: 'transparent', tension: .2, spanGaps: true, pointRadius: 0, borderWidth: 2 })) },
       options: { responsive: true, maintainAspectRatio: false, animation: { duration: 250 },
-        plugins: { legend: { labels: { color: '#94a3b8', font: { size: 11 } } }, tooltip: { backgroundColor: '#1e293b', titleColor: '#94a3b8', bodyColor: '#f1f5f9', borderColor: '#334155', borderWidth: 1 } },
-        scales: { x: { grid: { color: '#1e293b' }, ticks: { color: '#475569', font: { size: 10 }, maxTicksLimit: 12 } }, y: { grid: { color: '#1e293b' }, ticks: { color: '#475569', font: { size: 10 } }, title: { display: true, text: '원/kg', color: '#475569' } } } },
+        plugins: { legend: { labels: { color: tc('#94a3b8'), font: { size: 11 } } }, tooltip: { backgroundColor: tc('#1e293b'), titleColor: tc('#94a3b8'), bodyColor: tc('#f1f5f9'), borderColor: tc('#334155'), borderWidth: 1 } },
+        scales: { x: { grid: { color: tc('#1e293b') }, ticks: { color: tc('#475569'), font: { size: 10 }, maxTicksLimit: 12 } }, y: { grid: { color: tc('#1e293b') }, ticks: { color: tc('#475569'), font: { size: 10 } }, title: { display: true, text: '원/kg', color: tc('#475569') } } } },
     });
   } catch (e) { console.error('price chart error', e); }
 }
@@ -3009,7 +3406,7 @@ function itOnClick(e) {
     if (trm) t.mode = trm.dataset.trm;
     itTrendSave(t); itRenderPrice(); return;
   }
-  const row = e.target.closest('tr[data-pxi],tr[data-pxj]');
+  const row = e.target.closest('tr[data-pxi],[data-pxj]');
   if (row) { const nm = row.dataset.pxi || row.dataset.pxj; IT.pxSel = IT.pxSel === nm ? null : nm; itRenderPrice(); const d = itEl('it-px-det'); if (d && d.scrollIntoView) d.scrollIntoView({ block: 'nearest' }); return; }
   const a = e.target.closest('[data-act]');
   if (!a) return;
@@ -3017,6 +3414,7 @@ function itOnClick(e) {
   if (act === 'rm-meeting') { IT.meeting = IT.meeting.filter(f => String(f.id) !== a.dataset.id); itAfterChange(); }
   else if (act === 'rm-price') { IT.price = null; IT.pxSel = null; itAfterChange(); }
   else if (act === 'px-close') { IT.pxSel = null; itRenderPrice(); }
+  else if (act === 'ck-open') { e.preventDefault(); const d = itEl('it-px-ck'); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); } }
   else if (act === 'ai-run') itRunAI(!!(IT.ai && IT.ai.sig === itSig(itAiPayload().payload)));
   else if (act === 'clear-all') {
     if (!confirm('올린 자료와 AI 분석 결과를 모두 지울까요?')) return;
@@ -3084,7 +3482,7 @@ function installPWA() {
   }
 }
 </script>
-<footer class="verline">화면 v384 · 서버 <span id="srv-ver">확인 중</span></footer>
+<footer class="verline">화면 v390 · 서버 <span id="srv-ver">확인 중</span></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>
