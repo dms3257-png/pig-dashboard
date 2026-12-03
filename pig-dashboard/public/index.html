@@ -556,6 +556,25 @@ details.xn[open]>summary{margin-bottom:2px}
   [style*="border:1px solid #7f1d1d"]{border-color:#F1B8B8!important}
   [style*="border:1px solid #334155"]{border-color:#D5DAE0!important}
 }
+
+/* v391 함께 보기 */
+.shbox{margin:10px 0 0;padding:10px 12px;border:1px solid #334155;border-radius:7px;background:#0f172a}
+.shh{font-size:.8rem;font-weight:600;color:#e2e8f0;margin-bottom:6px}
+.shbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:.78rem;color:#cbd5e1}
+.shbox .mbtn,.shbar .mbtn{margin-top:0}
+.shbar input{flex:1 1 180px;max-width:260px;background:#020617;border:1px solid #334155;border-radius:5px;color:#e2e8f0;padding:7px 10px;font-size:.82rem}
+.shu{font-weight:600;color:#e2e8f0}
+.shst{color:#94a3b8}.shst.w{color:#fbbf24}
+.shs{font-size:.7rem;color:#94a3b8;margin-top:6px;line-height:1.6}
+.shd{margin-top:6px;font-size:.72rem;color:#94a3b8}.shd summary{cursor:pointer;padding:2px 0}
+.shl{list-style:none;margin:6px 0 0;padding:0}.shl li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid #1e293b}.shl .mbtn{padding:3px 10px;flex:none}
+#it-sh>.itwarn,#it-sh>.itnote{margin-top:10px}
+#it-sh:not(:empty){margin-bottom:12px}
+@media (min-width:641px){
+  .shbox{background:#F7F8FA;border-color:#E2E6EB}.shh,.shu{color:#121519}.shbar{color:#3D4651}
+  .shbar input{background:#FFFFFF;border-color:#D5DAE0;color:#121519}
+  .shst,.shs,.shd{color:#5E6873}.shst.w{color:#A9530A}.shl li{border-color:#E2E6EB}
+}
 </style>
 </head>
 <body>
@@ -753,6 +772,7 @@ details.xn[open]>summary{margin-bottom:2px}
 
   <div class="card" id="it-m-card">
     <div class="ch"><span class="ct">주간회의 자료 — 회의록·주간 시세표 엑셀·사진</span><span class="tag tz" id="it-m-stat">미등록</span></div>
+    <div id="it-sh"></div>
     <div class="dz" id="dz-meeting" tabindex="0" role="button" aria-label="주간회의 엑셀 또는 사진 올리기">
       
       <div class="dzt">주간회의 엑셀이나 사진을 여기로 끌어다 놓으세요</div>
@@ -904,6 +924,7 @@ function switchTab(name, btn) {
   const sel = document.getElementById('tab-sel'); if (sel) sel.value = name;
   document.querySelectorAll('.rpsw button').forEach(b => b.setAttribute('aria-pressed', b.dataset.rpn === name ? 'true' : 'false'));
   if (name === 'timing') { SIDEPX = undefined; renderSide(); }
+  if (name === 'items' && SH) shMaybePull(15000);
   if (!loaded.has(name)) {
     loaded.add(name);
     loadTab(name);
@@ -950,6 +971,7 @@ async function refreshAll(auto) {
   } finally {
     refreshing = false;
     if (b) { b.disabled = false; b.textContent = '새로 받기'; }
+    if (SH) shMaybePull(0);
   }
 }
 const staleNow = () => document.visibilityState === 'visible' && Date.now() - lastLoadAt > REFRESH_AFTER;
@@ -2798,7 +2820,8 @@ function itSave() {
   try { localStorage.setItem(IT_LS, JSON.stringify({ v: 2, seq: IT.seq, meeting: IT.meeting, ai: IT.ai })); }
   catch (e) { IT.saveWarn = '브라우저 저장 공간이 부족해 회의 자료를 저장하지 못했습니다 (새로고침하면 다시 올려야 합니다).'; }
   try { if (IT.price) localStorage.setItem(IT_LS_PX, JSON.stringify(itPxPack(IT.price))); else localStorage.removeItem(IT_LS_PX); }
-  catch (e) { IT.saveWarn = '주간 시세표가 커서 브라우저에 저장하지 못했습니다 (새로고침하면 다시 올려야 합니다).'; }
+  catch (e) { IT.saveWarn = SH && SH.st === 'on' ? '주간 시세표가 커서 이 브라우저에는 저장하지 못했습니다 (서버에는 저장됩니다).' : '주간 시세표가 커서 브라우저에 저장하지 못했습니다 (새로고침하면 다시 올려야 합니다).'; }
+  if (SH && SH.st === 'on' && !SH.applying) shQueue();
 }
 function itLoadSaved() {
   let d = null;
@@ -3338,7 +3361,7 @@ function itRenderAi() {
     '<div class="itnote">' + (can ? '<b>AI에 전달되는 내용:</b> ' + parts.map(itEsc).join(' + ') + ' + 서버가 받은 시장 자료(관세청 수입 통계·수출국 위험 보도·EU 지육가·KAMIS·환율)' +
       ((pk.meeting.droppedFiles || []).length ? '<br><span style="color:#fbbf24">※ 글자 길이 제한(약 4만 자)으로 AI에 보내지 못한 파일 ' + pk.meeting.droppedFiles.length + '개: ' + pk.meeting.droppedFiles.map(f => itEsc(f.name)).join(', ') + ' — 필요 없는 파일의 체크를 해제하면 들어갑니다</span>' : '') :
       '주간회의 자료(회의록·시세표 엑셀·사진)를 올리면 실행할 수 있습니다.') +
-    '<br>전송은 서버를 거쳐 Google Gemini 로 이뤄집니다. <b>회의 내용과 시세 지표가 외부로 나갑니다.</b> 무료(결제 미연결) Gemini 키는 구글 약관상 입력 내용이 서비스 개선에 쓰이고 사람이 검토할 수 있어 <b>민감한 자료에는 유료 키를 권장</b>합니다 (<a href="https://ai.google.dev/gemini/terms" target="_blank" rel="noopener noreferrer" style="color:#60a5fa">구글 약관</a>). 보내고 싶지 않은 파일은 위 목록의 체크를 해제하세요. 서버는 자료를 파일·DB에 저장하지 않습니다 (같은 자료로 다시 실행할 때를 위해 AI 결과만 메모리에 6시간 보관).</div>';
+    '<br>전송은 서버를 거쳐 Google Gemini 로 이뤄집니다. <b>회의 내용과 시세 지표가 외부로 나갑니다.</b> 무료(결제 미연결) Gemini 키는 구글 약관상 입력 내용이 서비스 개선에 쓰이고 사람이 검토할 수 있어 <b>민감한 자료에는 유료 키를 권장</b>합니다 (<a href="https://ai.google.dev/gemini/terms" target="_blank" rel="noopener noreferrer" style="color:#60a5fa">구글 약관</a>). 보내고 싶지 않은 파일은 위 목록의 체크를 해제하세요. ' + (SH && SH.st === 'on' ? '함께 보기 중이라 올린 자료와 AI 결과는 서버 데이터베이스에 저장돼 로그인한 사람이 같이 봅니다.' : '서버는 자료를 파일·DB에 저장하지 않습니다 (같은 자료로 다시 실행할 때를 위해 AI 결과만 메모리에 6시간 보관).') + '</div>';
   if (IT.ai && IT.ai.sig && can && IT.ai.sig !== itSig(pk.payload)) note.innerHTML += '<div class="itwarn">아래 분석은 이전 자료로 만든 것입니다. 자료가 바뀌었으니 다시 실행해 주세요.</div>';
   if (IT.aiErr) {
     box.innerHTML = '<p style="color:#f87171;line-height:1.7">' + itEsc(IT.aiErr) + '</p>';
@@ -3411,16 +3434,16 @@ function itOnClick(e) {
   const a = e.target.closest('[data-act]');
   if (!a) return;
   const act = a.dataset.act;
+  if (shOnAct(act, a)) return;
   if (act === 'rm-meeting') { IT.meeting = IT.meeting.filter(f => String(f.id) !== a.dataset.id); itAfterChange(); }
   else if (act === 'rm-price') { IT.price = null; IT.pxSel = null; itAfterChange(); }
   else if (act === 'px-close') { IT.pxSel = null; itRenderPrice(); }
   else if (act === 'ck-open') { e.preventDefault(); const d = itEl('it-px-ck'); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); } }
   else if (act === 'ai-run') itRunAI(!!(IT.ai && IT.ai.sig === itSig(itAiPayload().payload)));
   else if (act === 'clear-all') {
-    if (!confirm('올린 자료와 AI 분석 결과를 모두 지울까요?')) return;
+    if (!confirm('올린 자료와 AI 분석 결과를 모두 지울까요?' + (SH.st === 'on' ? '\n\n함께 보는 사람 화면에서도 지워집니다. 잘못 지웠으면 "이전 저장본"에서 되돌릴 수 있습니다.' : ''))) return;
     IT.meeting = []; IT.price = null; IT.pxSel = null; IT.ai = null; IT.aiErr = ''; IT.msg = null;
-    try { localStorage.removeItem(IT_LS); localStorage.removeItem(IT_LS_PX); } catch (err) {}
-    itRenderAll();
+    itAfterChange();
   }
 }
 function itOnChange(e) {
@@ -3433,19 +3456,201 @@ function itOnChange(e) {
   }
 }
 
+// ───────────────────────────────────────────────────────────────
+// 함께 보기 (v391) — 주간회의 자료(읽은 글자·주간 시세표 계산표·AI 결과)를 서버 데이터베이스에 저장해
+// 로그인한 사람끼리 같은 자료를 본다. 서버에 설정이 없거나 로그인하지 않으면 예전처럼 이 브라우저에만 저장.
+// ───────────────────────────────────────────────────────────────
+var SH = { st: 'wait', user: null, rev: 0, by: '', at: '', err: '', errLv: 'bad', problems: [], busy: false, again: false, dirty: false, timer: null, pulledAt: 0, applying: false, doc: null, hist: null, histErr: '' };
+async function shFetch(method, url, body) {
+  try {
+    const r = await fetch(url, { method: method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+    let j = null; try { j = await r.json(); } catch (e) {}
+    return { s: r.status, j: j };
+  } catch (e) { return { s: 0, j: null }; }
+}
+const shWhy = r => (r.j && r.j.error) || (r.s === 0 ? '서버에 연결하지 못했습니다' : 'HTTP ' + r.s);
+// 지금 자료 (품목 전략을 아직 안 열었으면 브라우저 저장본에서)
+function shDoc() {
+  if (IT.inited) return { v: 1, seq: IT.seq, meeting: IT.meeting, ai: IT.ai, px: IT.price ? itPxPack(IT.price) : null };
+  let d = null, px = null;
+  try { d = JSON.parse(localStorage.getItem(IT_LS) || 'null'); } catch (e) {}
+  try { px = JSON.parse(localStorage.getItem(IT_LS_PX) || 'null'); } catch (e) {}
+  return { v: 1, seq: (d && d.seq) || 1, meeting: (d && Array.isArray(d.meeting)) ? d.meeting : [], ai: (d && d.ai) || null, px: px && px.v === 4 ? px : null };
+}
+const shHasData = d => !!(d.meeting.length || d.px || d.ai);
+// 서버 자료 → 화면·브라우저 저장본
+function shToIT(d) {
+  IT.seq = d.seq || 1;
+  IT.meeting = Array.isArray(d.meeting) ? d.meeting.filter(f => f && typeof f.text === 'string') : [];
+  IT.ai = d.ai || null;
+  IT.price = d.px ? itPxUnpack(d.px) : null;
+  if (d.px && !IT.price) IT.msg = { text: '함께 보는 자료의 주간 시세표를 읽지 못했습니다 (예전 형식). 시세표 엑셀을 다시 올려 주세요.', level: 'warn' };
+  if (IT.pxSel && !(IT.price && IT.price.stats.items.some(x => x.name === IT.pxSel))) IT.pxSel = null;
+}
+function shApply(o) {
+  const d = o.data || { v: 1, seq: 1, meeting: [], ai: null, px: null };
+  SH.rev = o.rev; SH.by = o.by || ''; SH.at = o.at || ''; SH.doc = d; SH.dirty = false; clearTimeout(SH.timer);
+  SH.applying = true;
+  try {
+    try { localStorage.setItem(IT_LS, JSON.stringify({ v: 2, seq: d.seq || 1, meeting: d.meeting || [], ai: d.ai || null })); if (d.px) localStorage.setItem(IT_LS_PX, JSON.stringify(d.px)); else localStorage.removeItem(IT_LS_PX); } catch (e) {}
+    if (IT.inited) { shToIT(d); itRenderAll(); }
+    if (typeof SIDEPX !== 'undefined') { SIDEPX = undefined; renderSide(); }
+  } finally { SH.applying = false; }
+}
+function shSetErr(t, lv) { SH.err = t || ''; SH.errLv = lv || 'bad'; shRender(); }
+
+async function shBoot() {
+  const r = await shFetch('GET', '/api/team/me');
+  if (r.s === 0 || r.s >= 500) { SH.st = 'retry'; shRender(); return; }
+  if (!r.j || !r.j.ok) { SH.st = 'off'; shRender(); return; }          // 예전 서버
+  SH.problems = r.j.problems || [];
+  if (!r.j.enabled) { SH.st = 'off'; shRender(); return; }
+  if (!r.j.user) { SH.st = 'login'; shRender(); return; }
+  SH.st = 'on'; SH.user = r.j.user; shRender(); if (IT.inited) itRenderAi();
+  await shPull(true);
+}
+// 서버에서 받기. first: 로그인 직후 — 서버가 비어 있으면 이 브라우저 자료를 올림
+async function shPull(first) {
+  if (SH.st !== 'on' || SH.busy) return;
+  if (SH.dirty && !first) return;                 // 저장 대기 중이면 덮어쓰지 않음
+  SH.pulledAt = Date.now();
+  const r = await shFetch('GET', '/api/shared/items' + (SH.rev && !first ? '?since=' + SH.rev : ''));
+  if (r.s === 401) { SH.st = 'login'; SH.user = null; shSetErr('로그인이 풀렸습니다. 다시 로그인해 주세요.', 'warn'); return; }
+  if (!r.j || !r.j.ok) { shSetErr('함께 보는 자료를 받지 못했습니다: ' + shWhy(r) + ' (이 브라우저에 있던 자료를 보여 줍니다)', 'warn'); return; }
+  const j = r.j;
+  if (j.same) { SH.by = j.by; SH.at = j.at; shSetErr(''); return; }
+  if (j.rev === 0) {
+    SH.rev = 0;
+    if (first && shHasData(shDoc())) { shSetErr(''); await shPush(); return; }
+    if (first && SH.dirty) { await shPush(); return; }
+    shSetErr(''); return;
+  }
+  if (first && SH.dirty && j.rev === SH.rev) { await shPush(); return; }   // 로그인이 풀린 사이 바꾼 것 → 그대로 저장
+  const lost = first && SH.dirty;
+  shApply(j);
+  shSetErr(lost ? '로그인이 풀린 사이 다른 사람이 자료를 바꿔서 그 자료로 바꿨습니다. 그 사이 바꾼 것은 다시 해 주세요.' : '', 'warn');
+}
+function shQueue() {
+  SH.dirty = true; shRender();
+  if (SH.st !== 'on') return;
+  clearTimeout(SH.timer);
+  SH.timer = setTimeout(shPush, 500);
+}
+async function shPush() {
+  if (SH.st !== 'on') return;
+  if (SH.busy) { SH.again = true; return; }
+  SH.busy = true; SH.dirty = false; shRender();
+  let r;
+  try { r = await shFetch('PUT', '/api/shared/items', { base: SH.rev, data: shDoc() }); }
+  finally { SH.busy = false; }
+  const j = r.j || {};
+  if (r.s === 200 && j.ok) { SH.rev = j.rev; SH.by = j.by; SH.at = j.at; SH.doc = null; shSetErr(''); }
+  else if (r.s === 409 && j.current) {
+    SH.again = false;
+    shApply(j.current);
+    shSetErr('그 사이 ' + (j.current.by || '다른 사람') + ' 쪽에서 자료를 바꿔(' + (j.current.at || '') + ') 그 자료로 바꿨습니다. 방금 한 변경은 저장되지 않았으니 다시 해 주세요.', 'warn');
+  }
+  else if (r.s === 401) { SH.dirty = true; SH.st = 'login'; SH.user = null; shSetErr('로그인이 풀려 서버에 저장하지 못했습니다. 다시 로그인하면 저장됩니다 (이 브라우저에는 저장됨).', 'warn'); }
+  else { SH.dirty = true; shSetErr('서버에 저장하지 못했습니다: ' + shWhy(r) + ' — 이 브라우저에는 저장됐습니다. [다시 저장]을 눌러 주세요.', 'bad'); }
+  if (SH.again) { SH.again = false; shPush(); }
+}
+async function shLogin() {
+  const el = itEl('sh-pw'); const pw = el ? el.value : '';
+  if (!pw) { shSetErr('비밀번호를 넣어 주세요.', 'warn'); return; }
+  const b = itEl('sh-login-btn'); if (b) { b.disabled = true; b.textContent = '확인 중'; }
+  const r = await shFetch('POST', '/api/team/login', { password: pw });
+  if (b) { b.disabled = false; b.textContent = '로그인'; }
+  if (!(r.j && r.j.ok)) { shSetErr(shWhy(r), 'bad'); return; }
+  SH.st = 'on'; SH.user = r.j.user; SH.err = ''; shRender(); if (IT.inited) itRenderAi();
+  await shPull(true);
+}
+async function shLogout() {
+  await shFetch('POST', '/api/team/logout');
+  SH.st = 'login'; SH.user = null; SH.rev = 0; SH.by = ''; SH.at = ''; SH.dirty = false; SH.doc = null; SH.hist = null;
+  // 공유 자료는 이 브라우저에서 지움 (다른 사람이 이 기기를 쓸 수 있으므로)
+  IT.meeting = []; IT.price = null; IT.pxSel = null; IT.ai = null; IT.aiErr = ''; IT.msg = null;
+  try { localStorage.removeItem(IT_LS); localStorage.removeItem(IT_LS_PX); } catch (e) {}
+  if (IT.inited) itRenderAll();
+  if (typeof SIDEPX !== 'undefined') { SIDEPX = undefined; renderSide(); }
+  shSetErr('로그아웃했습니다. 이 브라우저에 있던 함께 보기 자료도 지웠습니다.', 'info');
+}
+async function shLoadHist() {
+  SH.hist = null; SH.histErr = ''; shRender();
+  const r = await shFetch('GET', '/api/shared/items/history');
+  if (r.j && r.j.ok) SH.hist = r.j.list; else SH.histErr = '이전 저장본을 받지 못했습니다: ' + shWhy(r);
+  shRender();
+}
+async function shRestore(id) {
+  const h = (SH.hist || []).find(x => x.id === id);
+  if (!confirm((h ? h.at + ' (' + h.by + ') 저장본' : '이 저장본') + '으로 되돌릴까요?\n\n함께 보는 사람 화면도 같이 바뀝니다. 지금 자료는 이전 저장본으로 남습니다.')) return;
+  const r = await shFetch('POST', '/api/shared/items/restore', { id: id, base: SH.rev });
+  if (r.j && r.j.ok) { shApply(r.j); shSetErr('되돌렸습니다.', 'info'); shLoadHist(); }
+  else if (r.s === 409 && r.j && r.j.current) { shApply(r.j.current); shSetErr('그 사이 자료가 바뀌어 최신 자료로 바꿨습니다. 다시 확인 후 되돌려 주세요.', 'warn'); shLoadHist(); }
+  else shSetErr('되돌리지 못했습니다: ' + shWhy(r), 'bad');
+}
+function shRender() {
+  const el = itEl('it-sh'); if (!el) return;
+  const msg = SH.err ? '<div class="' + (SH.errLv === 'bad' ? 'itwarn itbad' : SH.errLv === 'warn' ? 'itwarn' : 'itnote') + '">' + itEsc(SH.err) + '</div>' : '';
+  let h = '';
+  if (SH.st === 'off') {
+    const p = SH.problems || [];
+    const partial = p.length && !(p.some(x => /^DATABASE_URL 이 없습니다/.test(x)) && p.some(x => /^TEAM_USERS 가 없습니다/.test(x)));
+    h = partial ? '<div class="itwarn">함께 보기 설정을 확인해 주세요: ' + itEsc(p.join(' · ')) + '</div>' : '';
+  } else if (SH.st === 'retry') {
+    h = '<div class="shbar"><span>함께 보기 상태를 확인하지 못했습니다 (서버 연결 실패)</span><button class="mbtn" data-act="sh-retry">다시 확인</button></div>';
+  } else if (SH.st === 'login') {
+    h = '<div class="shbox"><div class="shh">함께 보기 — 로그인하면 같은 주간회의 자료를 함께 봅니다</div>' +
+      '<div class="shbar"><input id="sh-pw" type="password" autocomplete="current-password" placeholder="비밀번호" aria-label="함께 보기 비밀번호"><button class="mbtn" id="sh-login-btn" data-act="sh-login">로그인</button></div>' +
+      '<div class="shs">로그인하지 않으면 올린 자료는 이 브라우저에만 저장됩니다.</div></div>';
+  } else if (SH.st === 'on') {
+    const state = SH.busy ? '서버에 저장 중…' : SH.dirty ? '서버에 아직 저장 안 됨' : SH.rev ? '서버 저장 ' + itEsc(SH.at) + ' · ' + itEsc(SH.by) : '서버에 저장된 자료 없음';
+    const hl = SH.hist === null ? (SH.histErr ? '<div class="shs">' + itEsc(SH.histErr) + '</div>' : '<div class="shs">불러오는 중…</div>')
+      : SH.hist.length ? '<ul class="shl">' + SH.hist.map(x => '<li><span>' + itEsc(x.at) + ' · ' + itEsc(x.by) + ' · ' + itEsc(x.note) + '</span><button class="mbtn" data-act="sh-restore" data-id="' + itEsc(x.id) + '">되돌리기</button></li>').join('') + '</ul>' : '<div class="shs">이전 저장본이 없습니다.</div>';
+    h = '<div class="shbox on"><div class="shbar"><span class="shu">함께 보기 · ' + itEsc(SH.user) + '</span><span class="shst' + (SH.dirty && !SH.busy ? ' w' : '') + '" id="sh-state">' + state + '</span>' +
+      (SH.dirty && !SH.busy ? '<button class="mbtn" data-act="sh-save">다시 저장</button>' : '') +
+      '<button class="mbtn" data-act="sh-pull">새로 받기</button><button class="mbtn" data-act="sh-logout">로그아웃</button></div>' +
+      '<div class="shs">올린 자료(읽은 글자·주간 시세표 계산표·AI 결과)는 서버 데이터베이스에 저장돼 로그인한 사람이 같이 봅니다. 엑셀·사진 파일 자체는 저장하지 않습니다.</div>' +
+      '<details class="shd" id="sh-hist"' + (SH.histOpen ? ' open' : '') + '><summary>이전 저장본 (실수로 지웠을 때 되돌리기)</summary>' + (SH.histOpen ? hl : '') + '</details></div>';
+  }
+  el.innerHTML = h + msg;
+  const d = itEl('sh-hist');
+  if (d) d.addEventListener('toggle', () => {
+    if (d.open === !!SH.histOpen) return;          // 다시 그릴 때 생기는 toggle 은 무시
+    SH.histOpen = d.open;
+    if (d.open) shLoadHist(); else { SH.hist = null; SH.histErr = ''; }
+  });
+}
+function shOnAct(act, a) {
+  if (act === 'sh-login') shLogin();
+  else if (act === 'sh-logout') shLogout();
+  else if (act === 'sh-retry') { SH.st = 'wait'; shRender(); shBoot(); }
+  else if (act === 'sh-save') shPush();
+  else if (act === 'sh-pull') shPull(false);
+  else if (act === 'sh-restore') shRestore(a.dataset.id);
+  else return false;
+  return true;
+}
+// 품목 전략을 열 때·앱으로 돌아올 때·열어 둔 채 1분마다 새 자료 확인
+function shMaybePull(ms) { if (SH.st === 'on' && !SH.busy && !SH.dirty && Date.now() - SH.pulledAt > ms) shPull(false); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (SH.st === 'retry') shBoot(); else shMaybePull(15000); } });
+setInterval(() => { if (document.visibilityState === 'visible' && itActive()) shMaybePull(55000); }, 60000);
+window.addEventListener('load', () => setTimeout(shBoot, 200));
+
 function initItems() {
   if (IT.inited) return;
   IT.inited = true;
   try { itLoadSaved(); } catch (e) { console.warn('품목 전략 저장값 복원 실패', e); }
+  if (SH.doc) { try { shToIT(SH.doc); } catch (e) { console.warn('함께 보기 자료 적용 실패', e); } }
   itSetupDrop('dz-meeting');
   const page = itEl('page-items');
   page.addEventListener('click', itOnClick);
   page.addEventListener('change', itOnChange);
+  page.addEventListener('keydown', e => { if (e.target && e.target.id === 'sh-pw' && e.key === 'Enter') { e.preventDefault(); shLogin(); } });
   const isFileDrag = e => e.dataTransfer && Array.from(e.dataTransfer.types || []).indexOf('Files') >= 0;
   window.addEventListener('dragover', e => { if (itActive() && isFileDrag(e)) e.preventDefault(); });
   window.addEventListener('drop', e => { if (itActive() && isFileDrag(e)) e.preventDefault(); });
   window.addEventListener('paste', itOnPaste);
-  itRenderAll();
+  itRenderAll(); shRender();
   setTimeout(() => { itLoadXlsx().catch(() => {}); }, 800);
 }
 </script>
@@ -3482,7 +3687,7 @@ function installPWA() {
   }
 }
 </script>
-<footer class="verline">화면 v390 · 서버 <span id="srv-ver">확인 중</span></footer>
+<footer class="verline">화면 v391 · 서버 <span id="srv-ver">확인 중</span></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>
