@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.6.7
+// server.js - 수안푸드 지육가 대시보드 v3.7.0
+// v3.7.0: 함께 보기 — 품목 전략 주간회의 자료를 Render Postgres 에 저장, 로그인(TEAM_USERS)한 사람끼리 같은 자료. 이전 저장본 30개 보관·되돌리기
 // v3.6.7: 예비 수집처 겹쳐 묻기(1순위 우선은 그대로, 늦으면 다음 곳 미리 시작) · 국채 한국·미국 동시 수집 · 쓰지 않는 무작위 시세 함수 삭제
 // v3.6.6: 가짜 자료 제거 — 린호그 85.0 고정값·수집 실패 시 추정 이력(시드) 삭제, 못 받으면 '수집 실패 + 이유'. 무료에서 늘 거절되는 gemini-3.1-pro-preview 기본 순서에서 뺌
 // v3.6.5: 품목 전략 AI 를 작업(job) 방식으로 — POST {async:true} 는 바로 작업 번호를 돌려주고 GET /api/analysis/items/job/:id 로 진행 확인 (AI 최대 240초), 모델별 걸린 시간 로그
@@ -33,7 +34,8 @@ const cheerio = require('cheerio');
 
 const app = express();
 app.use(cors());
-app.use(express.json({ limit: '2mb' }));   // 품목 전략: 주간회의 텍스트 + 집계표 전송용 (기본 100kb 로는 부족)
+const jsonSmall = express.json({ limit: '2mb' });   // 품목 전략: 주간회의 텍스트 + 집계표 전송용 (기본 100kb 로는 부족)
+app.use((req, res, next) => (req.path === '/api/shared/items' ? next() : jsonSmall(req, res, next)));   // 함께 보기 저장은 따로 8MB
 
 const BUILD_ID = Date.now().toString();
 console.log(`🐷 BUILD_ID: ${BUILD_ID}`);
@@ -1863,7 +1865,7 @@ app.get('/api/risk-news', async (_, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.6.7' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.7.0' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -2696,6 +2698,244 @@ app.get('/api/analysis/items/job/:id', (req, res) => {
   res.status(job.code).json(Object.assign({ status: 'done' }, job.body));
 });
 
+// ── 함께 보기 (v3.7.0) ────────────────────────────────
+// 품목 전략 '주간회의 자료'(회의 파일 글자·주간 시세표 계산표·AI 결과)를 Render Postgres 에 저장해
+// 로그인한 사람(TEAM_USERS)끼리 같은 자료를 본다. 설정이 없으면 예전처럼 각 브라우저에만 저장.
+//   DATABASE_URL : Render Postgres 의 Internal Database URL
+//   TEAM_USERS   : 이름:비밀번호,이름:비밀번호   (비밀번호 8자 이상, 쉼표 쓰지 않기)
+//   SESSION_SECRET (선택) : 로그인 유지 서명용. 없으면 위 두 값으로 만든다
+const TEAM_COOKIE = 'suan_team';
+const TEAM_DAYS = 60;
+const TEAM_DOC = 'items';
+const TEAM_HIST_KEEP = 30;
+const TEAM_MAX_BYTES = 6 * 1024 * 1024;
+
+function teamParseUsers(raw) {
+  const users = [], problems = [];
+  String(raw || '').split(',').map(s => s.trim()).filter(Boolean).forEach(p => {
+    const i = p.indexOf(':');
+    const name = i > 0 ? p.slice(0, i).trim() : '', pw = i > 0 ? p.slice(i + 1).trim() : '';
+    if (!name || !pw) { problems.push('TEAM_USERS 에 "이름:비밀번호" 모양이 아닌 부분이 있어 뺐습니다'); return; }
+    if (name.length > 20) { problems.push(name.slice(0, 20) + '…: 이름이 20자를 넘어 뺐습니다'); return; }
+    if (pw.length < 8) { problems.push(name + ': 비밀번호가 8자보다 짧아 뺐습니다'); return; }
+    if (users.some(u => u.name === name)) { problems.push(name + ': 같은 이름이 두 번 있어 뒤의 것을 뺐습니다'); return; }
+    if (users.some(u => u.pw === pw)) { problems.push(name + ': 다른 사람과 비밀번호가 같아 뺐습니다 (비밀번호로 사람을 구분합니다)'); return; }
+    users.push({ name, pw, tag: crypto.createHash('sha256').update(pw).digest('hex').slice(0, 12) });
+  });
+  return { users, problems };
+}
+const TEAM = teamParseUsers(process.env.TEAM_USERS);
+const TEAM_SECRET = process.env.SESSION_SECRET ||
+  crypto.createHash('sha256').update('suan-team|' + (process.env.TEAM_USERS || '') + '|' + (process.env.DATABASE_URL || '')).digest('hex');
+
+const b64u = s => Buffer.from(s, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = s => Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
+const teamSig = s => crypto.createHmac('sha256', TEAM_SECRET).update(s).digest('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+function teamEq(a, b) {
+  const x = Buffer.from(String(a)), y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+function teamToken(u, now) {
+  const body = b64u(JSON.stringify({ n: u.name, t: u.tag, e: (now || Date.now()) + TEAM_DAYS * 86400000 }));
+  return body + '.' + teamSig(body);
+}
+function teamUserFrom(req) {
+  const m = /(?:^|;\s*)suan_team=([A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+)/.exec(req.headers.cookie || '');
+  if (!m) return null;
+  const [body, sig] = m[1].split('.');
+  if (!teamEq(sig, teamSig(body))) return null;
+  let p; try { p = JSON.parse(unb64u(body)); } catch (e) { return null; }
+  if (!p || typeof p.e !== 'number' || p.e < Date.now()) return null;
+  return TEAM.users.find(u => u.name === p.n && u.tag === p.t) || null;   // 비밀번호를 바꾸면 예전 로그인은 풀림
+}
+function teamCookie(req, value, maxAgeSec) {
+  const https = req.secure || String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
+  return TEAM_COOKIE + '=' + value + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' + maxAgeSec + (https ? '; Secure' : '');
+}
+// 다른 사이트에서 몰래 보내는 저장 요청 막기 (브라우저가 붙이는 Origin 이 이 서버와 다르면 거절)
+function teamSameOrigin(req) {
+  const o = req.headers.origin;
+  if (!o) return true;
+  try { return new URL(o).host === req.headers.host; } catch (e) { return false; }
+}
+
+// 로그인 시도 제한: IP 마다 15분에 8번, 전체 15분에 40번까지 틀릴 수 있음
+const TEAM_FAILS = new Map();
+let TEAM_FAIL_ALL = { n: 0, t0: Date.now() };
+const TEAM_FAIL_WIN = 15 * 60000;
+function teamIp(req) { return String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || (req.socket && req.socket.remoteAddress) || '?'; }
+function teamBlocked(ip, now) {
+  if (now - TEAM_FAIL_ALL.t0 > TEAM_FAIL_WIN) TEAM_FAIL_ALL = { n: 0, t0: now };
+  const f = TEAM_FAILS.get(ip);
+  if (f && now - f.t0 > TEAM_FAIL_WIN) TEAM_FAILS.delete(ip);
+  const g = TEAM_FAILS.get(ip);
+  return (g && g.n >= 8) || TEAM_FAIL_ALL.n >= 40;
+}
+function teamFail(ip, now) {
+  const f = TEAM_FAILS.get(ip) || { n: 0, t0: now };
+  f.n++; TEAM_FAILS.set(ip, f); TEAM_FAIL_ALL.n++;
+  if (TEAM_FAILS.size > 5000) TEAM_FAILS.clear();
+}
+
+// ── Postgres ──
+let TEAM_DB = null;   // { pool, ready, err }
+function teamDb() {
+  if (TEAM_DB && (TEAM_DB.pool || TEAM_DB.fixed)) return TEAM_DB;
+  const url = String(process.env.DATABASE_URL || '').trim();
+  if (!url) return (TEAM_DB = { fixed: true, err: 'DATABASE_URL 이 없습니다 (Render 환경변수에 Postgres 의 Internal Database URL 을 넣어 주세요)' });
+  let pg;
+  try { pg = require('pg'); } catch (e) { return (TEAM_DB = { fixed: true, err: 'pg 모듈이 없습니다 (package.json 의 dependencies 에 "pg" 가 있는지 확인 후 다시 배포)' }); }
+  // Render 안쪽 주소(Internal URL)는 암호화 없이, 바깥 주소(*.render.com)는 암호화 연결
+  const external = /@[^/]*\.render\.com/i.test(url);
+  const pool = new pg.Pool({ connectionString: url, ssl: external ? { rejectUnauthorized: false } : false, max: 3, idleTimeoutMillis: 30000, connectionTimeoutMillis: 8000 });
+  pool.on('error', e => console.warn('[team] DB 연결 오류:', e.message));
+  const db = { pool, err: null };
+  db.ready = pool.query(
+    'CREATE TABLE IF NOT EXISTS team_shared (k text PRIMARY KEY, rev integer NOT NULL, body text NOT NULL, note text, by_name text, updated_at timestamptz NOT NULL DEFAULT now());' +
+    'CREATE TABLE IF NOT EXISTS team_shared_hist (id bigserial PRIMARY KEY, k text NOT NULL, rev integer NOT NULL, body text NOT NULL, note text, by_name text, updated_at timestamptz NOT NULL, saved_at timestamptz NOT NULL DEFAULT now());' +
+    'CREATE INDEX IF NOT EXISTS team_shared_hist_k ON team_shared_hist (k, id DESC);'
+  ).catch(e => {
+    // 처음 연결 실패(주소 오타·DB 준비 중)는 다음 요청에서 다시 시도
+    TEAM_DB = null; pool.end().catch(() => {});
+    throw new Error('데이터베이스에 연결하지 못했습니다: ' + e.message);
+  });
+  db.ready.catch(() => {});
+  return (TEAM_DB = db);
+}
+async function teamQ(sql, params) {
+  const db = teamDb();
+  if (!db.pool) throw new Error(db.err);
+  await db.ready;
+  return db.pool.query(sql, params);
+}
+function teamEnabled() {
+  const out = { enabled: false, problems: TEAM.problems.slice() };
+  if (!process.env.DATABASE_URL) out.problems.unshift('DATABASE_URL 이 없습니다');
+  if (!TEAM.users.length) out.problems.unshift(process.env.TEAM_USERS ? 'TEAM_USERS 에 쓸 수 있는 사람이 없습니다' : 'TEAM_USERS 가 없습니다');
+  out.enabled = !!process.env.DATABASE_URL && TEAM.users.length > 0;
+  return out;
+}
+// 저장본 요약 (이전 저장본 목록에 보임)
+function teamNote(d) {
+  const m = Array.isArray(d.meeting) ? d.meeting.length : 0;
+  const parts = [];
+  if (d.px && d.px.name) parts.push('시세표 ' + String(d.px.name).slice(0, 60));
+  parts.push('회의 파일 ' + m + '개');
+  if (d.ai && d.ai.text) parts.push('AI 결과 있음');
+  return parts.join(' · ');
+}
+function teamValid(d) {
+  if (!d || typeof d !== 'object' || Array.isArray(d) || d.v !== 1) return '자료 형식이 맞지 않습니다';
+  if (!Array.isArray(d.meeting) || d.meeting.length > 300) return '회의 파일 목록 형식이 맞지 않습니다';
+  if (d.meeting.some(f => !f || typeof f !== 'object' || typeof f.text !== 'string' || typeof f.name !== 'string')) return '회의 파일 형식이 맞지 않습니다';
+  if (d.px != null && (typeof d.px !== 'object' || d.px.v !== 4 || !Array.isArray(d.px.weeks) || !Array.isArray(d.px.rows))) return '주간 시세표 형식이 맞지 않습니다';
+  if (d.ai != null && typeof d.ai !== 'object') return 'AI 결과 형식이 맞지 않습니다';
+  return '';
+}
+const kstStamp = d => { const k = new Date(new Date(d).getTime() + 9 * 3600000).toISOString(); return k.slice(0, 10) + ' ' + k.slice(11, 16); };
+function teamDocOut(r, withBody) {
+  const o = { rev: r.rev, by: r.by_name || '', at: kstStamp(r.updated_at), note: r.note || '' };
+  if (withBody) o.data = JSON.parse(r.body);
+  return o;
+}
+function teamAuth(req, res) {
+  const en = teamEnabled();
+  if (!en.enabled) { res.status(503).json({ ok: false, code: 'off', error: '함께 보기가 설정되지 않았습니다: ' + en.problems.join(' · ') }); return null; }
+  const u = teamUserFrom(req);
+  if (!u) { res.status(401).json({ ok: false, code: 'login', error: '로그인이 필요합니다' }); return null; }
+  return u;
+}
+const teamFailMsg = e => ({ ok: false, code: 'db', error: (e && e.message) || '데이터베이스 오류' });
+
+// 큰 주간 시세표도 받을 수 있게 이 주소만 따로 8MB 까지
+const teamJson = express.json({ limit: '8mb' });
+
+app.get('/api/team/me', (req, res) => {
+  const en = teamEnabled();
+  const u = en.enabled ? teamUserFrom(req) : null;
+  res.json({ ok: true, enabled: en.enabled, user: u ? u.name : null, problems: en.problems });
+});
+app.post('/api/team/login', (req, res) => {
+  const en = teamEnabled();
+  if (!en.enabled) return res.status(503).json({ ok: false, code: 'off', error: '함께 보기가 설정되지 않았습니다: ' + en.problems.join(' · ') });
+  if (!teamSameOrigin(req)) return res.status(403).json({ ok: false, error: '다른 사이트에서 온 요청은 받지 않습니다' });
+  const now = Date.now(), ip = teamIp(req);
+  if (teamBlocked(ip, now)) return res.status(429).json({ ok: false, error: '비밀번호를 여러 번 틀려 잠시 막았습니다. 15분 뒤 다시 시도해 주세요.' });
+  const pw = String((req.body && req.body.password) || '');
+  const u = pw ? TEAM.users.find(x => teamEq(x.pw, pw)) : null;
+  if (!u) { teamFail(ip, now); return res.status(401).json({ ok: false, error: '비밀번호가 맞지 않습니다' }); }
+  TEAM_FAILS.delete(ip);
+  res.setHeader('Set-Cookie', teamCookie(req, teamToken(u, now), TEAM_DAYS * 86400));
+  res.json({ ok: true, user: u.name });
+});
+app.post('/api/team/logout', (req, res) => {
+  res.setHeader('Set-Cookie', teamCookie(req, '', 0));
+  res.json({ ok: true });
+});
+app.get('/api/shared/items', async (req, res) => {
+  if (!teamAuth(req, res)) return;
+  try {
+    const since = parseInt(req.query.since, 10);
+    const r = (await teamQ('SELECT rev, body, note, by_name, updated_at FROM team_shared WHERE k = $1', [TEAM_DOC])).rows[0];
+    if (!r) return res.json({ ok: true, rev: 0, data: null });
+    if (since === r.rev) return res.json(Object.assign({ ok: true, same: true }, teamDocOut(r, false)));
+    res.json(Object.assign({ ok: true }, teamDocOut(r, true)));
+  } catch (e) { res.status(500).json(teamFailMsg(e)); }
+});
+// 저장: base(내가 받은 판 번호)가 지금 판과 같을 때만 바꾼다 — 그 사이 다른 사람이 바꿨으면 409 + 최신 자료
+app.put('/api/shared/items', teamJson, async (req, res) => {
+  const u = teamAuth(req, res); if (!u) return;
+  if (!teamSameOrigin(req)) return res.status(403).json({ ok: false, error: '다른 사이트에서 온 요청은 받지 않습니다' });
+  const b = req.body || {}, base = parseInt(b.base, 10), d = b.data;
+  if (!(base >= 0)) return res.status(400).json({ ok: false, error: '판 번호(base)가 없습니다' });
+  const bad = teamValid(d); if (bad) return res.status(400).json({ ok: false, error: bad });
+  const body = JSON.stringify(d);
+  if (Buffer.byteLength(body) > TEAM_MAX_BYTES) return res.status(413).json({ ok: false, error: '자료가 너무 큽니다 (6MB 초과)' });
+  const note = teamNote(d);
+  try {
+    let r;
+    if (base === 0) {
+      r = (await teamQ('INSERT INTO team_shared (k, rev, body, note, by_name) VALUES ($1, 1, $2, $3, $4) ON CONFLICT (k) DO NOTHING RETURNING rev, note, by_name, updated_at', [TEAM_DOC, body, note, u.name])).rows[0];
+    } else {
+      r = (await teamQ(
+        'WITH old AS (SELECT rev, body, note, by_name, updated_at FROM team_shared WHERE k = $1 AND rev = $2 FOR UPDATE), ' +
+        'h AS (INSERT INTO team_shared_hist (k, rev, body, note, by_name, updated_at) SELECT $1, rev, body, note, by_name, updated_at FROM old) ' +
+        'UPDATE team_shared t SET rev = t.rev + 1, body = $3, note = $4, by_name = $5, updated_at = now() FROM old WHERE t.k = $1 AND t.rev = old.rev ' +
+        'RETURNING t.rev, t.note, t.by_name, t.updated_at', [TEAM_DOC, base, body, note, u.name])).rows[0];
+      if (r) teamQ('DELETE FROM team_shared_hist WHERE k = $1 AND id NOT IN (SELECT id FROM team_shared_hist WHERE k = $1 ORDER BY id DESC LIMIT ' + TEAM_HIST_KEEP + ')', [TEAM_DOC]).catch(e => console.warn('[team] 이전 저장본 정리 실패:', e.message));
+    }
+    if (r) return res.json(Object.assign({ ok: true }, teamDocOut(r, false)));
+    const cur = (await teamQ('SELECT rev, body, note, by_name, updated_at FROM team_shared WHERE k = $1', [TEAM_DOC])).rows[0];
+    res.status(409).json({ ok: false, code: 'conflict', error: '그 사이 다른 사람이 자료를 바꿨습니다', current: cur ? teamDocOut(cur, true) : { rev: 0, data: null } });
+  } catch (e) { res.status(500).json(teamFailMsg(e)); }
+});
+// 이전 저장본 목록 / 되돌리기 (실수로 지웠을 때)
+app.get('/api/shared/items/history', async (req, res) => {
+  if (!teamAuth(req, res)) return;
+  try {
+    const rows = (await teamQ('SELECT id, rev, note, by_name, updated_at, octet_length(body) AS bytes FROM team_shared_hist WHERE k = $1 ORDER BY id DESC LIMIT ' + TEAM_HIST_KEEP, [TEAM_DOC])).rows;
+    res.json({ ok: true, list: rows.map(r => ({ id: String(r.id), rev: r.rev, by: r.by_name || '', at: kstStamp(r.updated_at), note: r.note || '', bytes: Number(r.bytes) })) });
+  } catch (e) { res.status(500).json(teamFailMsg(e)); }
+});
+app.post('/api/shared/items/restore', async (req, res) => {
+  const u = teamAuth(req, res); if (!u) return;
+  if (!teamSameOrigin(req)) return res.status(403).json({ ok: false, error: '다른 사이트에서 온 요청은 받지 않습니다' });
+  const id = String((req.body && req.body.id) || ''), base = parseInt(req.body && req.body.base, 10);
+  if (!/^\d{1,18}$/.test(id) || !(base >= 1)) return res.status(400).json({ ok: false, error: '되돌릴 저장본 번호가 맞지 않습니다' });
+  try {
+    const r = (await teamQ(
+      'WITH src AS (SELECT body, note FROM team_shared_hist WHERE k = $1 AND id = $2::bigint), ' +
+      'old AS (SELECT rev, body, note, by_name, updated_at FROM team_shared WHERE k = $1 AND rev = $3 AND EXISTS (SELECT 1 FROM src) FOR UPDATE), ' +
+      'h AS (INSERT INTO team_shared_hist (k, rev, body, note, by_name, updated_at) SELECT $1, rev, body, note, by_name, updated_at FROM old) ' +
+      'UPDATE team_shared t SET rev = t.rev + 1, body = src.body, note = src.note, by_name = $4, updated_at = now() FROM old, src WHERE t.k = $1 AND t.rev = old.rev ' +
+      'RETURNING t.rev, t.body, t.note, t.by_name, t.updated_at', [TEAM_DOC, id, base, u.name])).rows[0];
+    if (r) return res.json(Object.assign({ ok: true }, teamDocOut(r, true)));
+    const cur = (await teamQ('SELECT rev, body, note, by_name, updated_at FROM team_shared WHERE k = $1', [TEAM_DOC])).rows[0];
+    if (cur && cur.rev !== base) return res.status(409).json({ ok: false, code: 'conflict', error: '그 사이 다른 사람이 자료를 바꿨습니다', current: teamDocOut(cur, true) });
+    res.status(404).json({ ok: false, error: '그 저장본을 찾지 못했습니다' });
+  } catch (e) { res.status(500).json(teamFailMsg(e)); }
+});
+
 // ── 정적 파일 ─────────────────────────────────────────
 app.get('/', (_, res) => res.redirect(302, '/pig'));
 
@@ -2723,7 +2963,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.6.7', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.7.0', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -2943,12 +3183,13 @@ module.exports = {
   _test: { prioHedge, HEDGE, IT_JOBS, geminiThinking, GEMINI_CHAINS, geminiChain, geminiAvailable, geminiPick, GEM_LIST, callGemini, parseNaverFxItems, fxPickBasis, naverFxLatest, naverFxHistoryCrawl, naverFxRowsSince, fetchNaverRaw, fetchNaverJson, FX_SOURCES, FX_RETRY, FX_DEBUG, FX_CFG, TIMING_CFG, fetchFxHistory, parseKamisCuts, getKamisCuts, kamisCutsState, kamisCutsText, KAMIS_CUTS, fetchEuPigPrices, parseEuPig, euYmd, euPrice, EU_PIG_ENDPOINTS, pdfTextItems, parseEuPdfPages, fetchEuPigFromPdf, EU_PDF_URL, ocrCalls, OCR_PROMPT, parseRiskRss, riskTag, fetchRiskNews, RISK_FEEDS, parseCustomsXml, fetchCustomsPork, customsText, ymShift, parseYahooIntraday, fxIntraday, fxRatesAll, naverBondLatest, fxBonds, parseNaverMainNews, parseNewsObjects, parseNewsAnchors, parseStockNaverNews, newsWhen, NEWS_SOURCES, fxNews, buildFxPrompt,
            naverFxDailySince, fxDailyProblems, fxMonthlyFromDaily, getFxMonthly,
            getHistory, getCurrentPrices, analyzeImportTiming, buildTimingPrompt, buildPigPrompt, buildMarketPrompt,
-           sanitizeItemsPayload, buildItemsPrompt, callGemini, histCache },
+           sanitizeItemsPayload, buildItemsPrompt, callGemini, histCache,
+           teamParseUsers, teamToken, teamUserFrom, TEAM, TEAM_FAILS, teamValid, teamNote },
 };
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.6.7 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.7.0 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {
