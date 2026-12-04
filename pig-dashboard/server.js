@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.7.1
+// server.js - 수안푸드 지육가 대시보드 v3.7.2
+// v3.7.2: 수입 타이밍 보조 근거 — 계절성·결제 시점 환율 전망·국내 도매가·EU 지육가·사료값(옥수수·대두)을 각 ±1점, 합계 ±2점 상한으로 판정에 반영. 항목별 점수를 세부 분석에 표시
 // v3.7.1: 로그인 잠금 — TEAM_USERS 가 있으면 로그인해야 앱 전체를 볼 수 있음
 // v3.7.0: 함께 보기 — 품목 전략 주간회의 자료를 Render Postgres 에 저장, 로그인(TEAM_USERS)한 사람끼리 같은 자료. 이전 저장본 30개 보관·되돌리기
 // v3.6.7: 예비 수집처 겹쳐 묻기(1순위 우선은 그대로, 늦으면 다음 곳 미리 시작) · 국채 한국·미국 동시 수집 · 쓰지 않는 무작위 시세 함수 삭제
@@ -1353,6 +1354,16 @@ const TIMING_CFG = {
     '유로: ECB 10/29 동결(2.65%), 12월 인상 가능성 논의. EUR/USD 약 1.12 — RoboForex 10/30',
     '해석: 원화 지지(성장·금리)와 달러 강세(Fed·DXY) 요인이 맞서 지금은 박스권 판단. 위쪽(원화 약세) 위험을 더 크게 보고 부담 기준을 넓게 잡았다',
   ],
+  // v3.7.2 보조 근거: 항목마다 ±1점, 합계는 ±2점까지만 (환율·린호그가 주 근거로 남도록)
+  sec: {
+    cap: 2,
+    peakPayMonths: [1, 7, 8, 9, 12],     // 결제 달이 성수기(설·여름·추석·연말) → 지금 계약 +1
+    slowPayMonths: [10],                 // 결제 달이 추석 뒤 조정기 → 대기 +1
+    kamisPct: 3,                         // 국내산 삼겹살 1개월 변동 ±3%
+    euPct: 2,                            // EU 지육가(Class S, 6개국 평균) 4주 변동 ±2%
+    feedPct: 5,                          // 옥수수·대두 선물 30일 변동(평균) ±5%
+    waitMs: 5000,                        // 보조 자료가 이 시간 안에 안 오면 이번 판정에서 뺀다
+  },
   disclaimer: '참고용 시나리오 기준입니다. 투자·환헤지 자문이 아니며, 계약 결정은 담당자가 직접 판단하세요.',
 };
 const timingCfgState = () => {
@@ -1361,11 +1372,18 @@ const timingCfgState = () => {
 };
 
 async function analyzeImportTiming() {
-  const [current, usdHistAll, eurHistAll, lhHistAll] = await Promise.all([
+  // 보조 근거 자료(KAMIS 부위별·EU 지육가·옥수수·대두)는 기다리는 시간을 정해 두고, 늦으면 이번 판정에서 뺀다
+  const within = (p, ms, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`${what} 응답 지연 (${ms / 1000}초) — 이번 판정에서 뺌`)), ms))]);
+  const W = TIMING_CFG.sec.waitMs;
+  const [current, usdHistAll, eurHistAll, lhHistAll, kamisR, euR, zcR, zsR] = await Promise.all([
     getCurrentPrices(),
     getHistory('USDKRW'),
     getHistory('EURKRW'),
     getHistory('LH'),
+    within(getKamisCuts(), W, 'KAMIS').then(v => ({ status: 'fulfilled', value: v }), e => ({ status: 'rejected', reason: e })),
+    within(fetchEuPigPrices(), W, 'EU 지육가').then(v => ({ status: 'fulfilled', value: v }), e => ({ status: 'rejected', reason: e })),
+    within(getHistory('ZC'), W, '옥수수 선물').catch(() => []),
+    within(getHistory('ZS'), W, '대두 선물').catch(() => []),
   ]);
 
   // 실데이터가 아닌 이력(수집 실패·추정 패턴)으로는 추세·예측을 계산하지 않는다
@@ -1373,6 +1391,8 @@ async function analyzeImportTiming() {
   const usdHist = realMonthly('USDKRW', usdHistAll);
   const eurHist = realMonthly('EURKRW', eurHistAll);
   const lhHist  = realMonthly('LH', lhHistAll);
+  const zcHist  = realMonthly('ZC', zcR || []);
+  const zsHist  = realMonthly('ZS', zsR || []);
 
   const usd = current?.USDKRW?.price;
   const eur = current?.EURKRW?.price;
@@ -1528,8 +1548,70 @@ async function analyzeImportTiming() {
     10:'추석 후 조정',11:'연말 성수기',12:'연말·설 준비',
   };
 
-  analysis.push({ msg: `📅 현재 ${month}월: ${seasonMsg[month]}` });
-  analysis.push({ msg: `🎯 결제 예정 ${payMonth}월: ${paySeasonMsg[payMonth]}` });
+  // ── 보조 근거 (v3.7.2) — 항목마다 ±1, 합계 ±cap. 자료를 못 받은 항목은 빼고 이유를 남긴다 ──
+  const S = cfg.sec, factors = [];
+  const fx1 = v => (v > 0 ? '+' : '') + v;
+  const add = (key, name, pts, why) => factors.push({ key, name, pts, ok: true, why });
+  const skip = (key, name, why) => factors.push({ key, name, pts: 0, ok: false, why });
+  // 1) 계절성 (결제 예정 달)
+  if (S.peakPayMonths.includes(payMonth)) add('season', '계절성', 1, `결제 예정 ${payMonth}월(${paySeasonMsg[payMonth]})이 성수기 — 성수기 전에 물량 확보`);
+  else if (S.slowPayMonths.includes(payMonth)) add('season', '계절성', -1, `결제 예정 ${payMonth}월(${paySeasonMsg[payMonth]})이 조정기 — 서두를 이유가 적음`);
+  else add('season', '계절성', 0, `결제 예정 ${payMonth}월(${paySeasonMsg[payMonth]}) — 성수기·조정기 아님 (지금 ${month}월: ${seasonMsg[month]})`);
+  // 2) 결제 시점 환율 전망 (= 수입원가 전망. 원가 추정이 '린호그 × 환율'이라 따로 세면 같은 신호를 두 번 셈)
+  if (usdForecast && usdForecast.base) {
+    const lo = cfg.usd.favor * usdK, hi = cfg.usd.burden * usdK, fb = usdForecast.base;
+    if (fb < lo) add('forecast', '결제 시점 환율 전망', 1, `2~3개월 뒤 예상 원/달러 ${Math.round(fb).toLocaleString()}원 — 유리 경계(${Math.round(lo).toLocaleString()}원) 미만`);
+    else if (fb > hi) add('forecast', '결제 시점 환율 전망', -1, `2~3개월 뒤 예상 원/달러 ${Math.round(fb).toLocaleString()}원 — 부담 경계(${Math.round(hi).toLocaleString()}원) 초과`);
+    else add('forecast', '결제 시점 환율 전망', 0, `2~3개월 뒤 예상 원/달러 ${Math.round(fb).toLocaleString()}원 — 유리·부담 경계 사이`);
+  } else skip('forecast', '결제 시점 환율 전망', '환율 이력이 모자라 예상 범위를 계산하지 못함');
+  // 3) 국내 도매가 (KAMIS 국내산 삼겹살 1개월 변동)
+  if (kamisR.status === 'fulfilled' && kamisR.value) {
+    const it = (kamisR.value.items || []).find(i => i.group === '국내산' && i.name === '삼겹살');
+    const m1 = it && it.chg ? it.chg.m1 : null;
+    if (m1 == null) skip('kamis', '국내 도매가', 'KAMIS 국내산 삼겹살의 1개월 전 가격이 없음');
+    else if (m1 >= S.kamisPct) add('kamis', '국내 도매가', 1, `KAMIS 국내산 삼겹살 ${it.price.toLocaleString()}원/kg, 1개월 전보다 +${m1}% — 국내 가격 상승, 수입육 수요 증가 (${kamisR.value.date})`);
+    else if (m1 <= -S.kamisPct) add('kamis', '국내 도매가', -1, `KAMIS 국내산 삼겹살 ${it.price.toLocaleString()}원/kg, 1개월 전보다 ${m1}% — 국내 가격 하락 (${kamisR.value.date})`);
+    else add('kamis', '국내 도매가', 0, `KAMIS 국내산 삼겹살 ${it.price.toLocaleString()}원/kg, 1개월 변동 ${fx1(m1)}% — ±${S.kamisPct}% 안 (${kamisR.value.date})`);
+  } else skip('kamis', '국내 도매가', 'KAMIS 수집 실패: ' + ((kamisR.reason && kamisR.reason.message) || '응답 없음'));
+  // 4) EU 지육가 (Class S, 화면의 6개국 평균 4주 변동)
+  if (euR.status === 'fulfilled' && euR.value && euR.value.histByCountry) {
+    const pcts = [], used = [];
+    for (const c of EU_COUNTRIES) {
+      const rows = (euR.value.histByCountry[c.code] || []).slice().sort((x, y) => x.time - y.time);
+      if (rows.length < 2) continue;
+      const last = rows[rows.length - 1];
+      const base = rows.filter(r => r.time <= last.time - 25 * 86400).pop();   // 약 4주 전(25일 이상 앞선 마지막 주)
+      if (!base || !base.close) continue;
+      pcts.push((last.close - base.close) / base.close * 100); used.push(c.code);
+    }
+    if (!pcts.length) skip('eu', 'EU 지육가', 'EU 지육가 이력이 4주치보다 짧음');
+    else {
+      const avg = +(pcts.reduce((x, y) => x + y, 0) / pcts.length).toFixed(1);
+      const src = `Class S ${used.length}개국 평균`;
+      if (avg >= S.euPct) add('eu', 'EU 지육가', 1, `${src} 4주 전보다 +${avg}% — 오르는 중, 더 오르기 전 계약`);
+      else if (avg <= -S.euPct) add('eu', 'EU 지육가', -1, `${src} 4주 전보다 ${avg}% — 내리는 중, 더 내릴 때까지 대기`);
+      else add('eu', 'EU 지육가', 0, `${src} 4주 변동 ${fx1(avg)}% — ±${S.euPct}% 안`);
+    }
+  } else skip('eu', 'EU 지육가', 'EU 지육가 수집 실패: ' + ((euR.reason && euR.reason.message) || '응답 없음'));
+  // 5) 사료값 (옥수수·대두 선물 30일 변동 평균)
+  {
+    const ch = rows => (rows.length >= 4 && rows[0].close ? (rows[rows.length - 1].close - rows[0].close) / rows[0].close * 100 : null);
+    const parts = [['옥수수', ch(zcHist)], ['대두', ch(zsHist)]].filter(x => x[1] != null);
+    if (!parts.length) skip('feed', '사료값', '옥수수·대두 선물 이력 수집 실패');
+    else {
+      const avg = +(parts.reduce((x, y) => x + y[1], 0) / parts.length).toFixed(1);
+      const what = parts.map(x => `${x[0]} ${fx1(+x[1].toFixed(1))}%`).join(', ');
+      if (avg >= S.feedPct) add('feed', '사료값', 1, `30일 ${what} (평균 +${avg}%) — 사료값 상승, 몇 달 뒤 돼지값 상승 압력`);
+      else if (avg <= -S.feedPct) add('feed', '사료값', -1, `30일 ${what} (평균 ${avg}%) — 사료값 하락`);
+      else add('feed', '사료값', 0, `30일 ${what} (평균 ${fx1(avg)}%) — ±${S.feedPct}% 안`);
+    }
+  }
+  const secRaw = factors.reduce((x, f) => x + f.pts, 0);
+  const secPts = Math.max(-S.cap, Math.min(S.cap, secRaw));
+  const main = { buy: signals.buy, wait: signals.wait };
+  if (secPts > 0) signals.buy += secPts; else if (secPts < 0) signals.wait += -secPts;
+  analysis.unshift({ msg: `점수: 지금 계약 ${signals.buy} · 대기 ${signals.wait} (주 근거 환율·린호그 ${main.buy}·${main.wait}, 보조 근거 합계 ${fx1(secRaw)}${secRaw !== secPts ? ` → 상한 ±${S.cap} 적용 ${fx1(secPts)}` : ''})` });
+  factors.forEach(f => analysis.push({ msg: `[보조 ${f.ok ? fx1(f.pts) : '제외'}] ${f.name}: ${f.why}` }));
 
   // 수입 원가 계산
   const importCost = {};
@@ -1558,13 +1640,21 @@ async function analyzeImportTiming() {
     verdict, verdictClass, analysis,
     trends: { usd: usdTrend, eur: eurTrend, lh: lhTrend },
     forecasts: { usd: usdForecast, eur: eurForecast },
-    importCost, current: { usd, eur, lh }, signals,
+    importCost, current: { usd, eur, lh }, signals, factors, secondary: { raw: secRaw, used: secPts, cap: cfg.sec.cap },
     criteria: {
       basisLabel: '매매기준율', setOn: cfg.setOn, reviewOn: cfg.reviewOn, expired,
       usd: { ...cfg.usd }, eur: { ...cfg.eur }, lh: { cheap: cfg.lh.cheap, low: cfg.lh.low, high: cfg.lh.high, checked: cfg.lh.checked },
       scale: { usd: +usdK.toFixed(4), eur: +eurK.toFixed(4) },
       tilt: { usdWait: expired ? 0 : cfg.tilt.usdWait, active: !expired },
       rationale: cfg.rationale.slice(), disclaimer: cfg.disclaimer,
+      secondary: [
+        `계절성: 결제 예정 달이 ${cfg.sec.peakPayMonths.join('·')}월이면 계약 +1, ${cfg.sec.slowPayMonths.join('·')}월이면 대기 +1`,
+        '결제 시점 환율 전망: 2~3개월 뒤 예상 원/달러가 유리 경계 미만이면 계약 +1, 부담 경계 초과면 대기 +1 (수입원가 전망과 같은 신호라 하나로 셈)',
+        `국내 도매가: KAMIS 국내산 삼겹살 1개월 변동 +${cfg.sec.kamisPct}% 이상 계약 +1, -${cfg.sec.kamisPct}% 이하 대기 +1`,
+        `EU 지육가: Class S 6개국 평균 4주 변동 +${cfg.sec.euPct}% 이상 계약 +1, -${cfg.sec.euPct}% 이하 대기 +1`,
+        `사료값: 옥수수·대두 선물 30일 변동 평균 +${cfg.sec.feedPct}% 이상 계약 +1, -${cfg.sec.feedPct}% 이하 대기 +1`,
+        `보조 근거는 합쳐서 ±${cfg.sec.cap}점까지만 반영. 자료를 못 받은 항목은 점수에서 빼고 이유를 표시`,
+      ],
     },
     fx: {
       usd: fxInfo(current?.USDKRW), eur: fxInfo(current?.EURKRW), errors: current?.fxErrors || null,
@@ -1604,6 +1694,9 @@ function buildTimingPrompt(timing, current) {
 - 예상 차이: ${importCost.diff!=null?(importCost.diff>0?'+'+importCost.diff:importCost.diff)+'원/kg':'N/A'}
 
 수안푸드 조건: 계약 후 2~3개월 뒤 선적·결제. 주요 수입국: 미국(USD), EU(EUR/USD).
+
+【보조 근거 점수 (앱 판정에 ±${timing.secondary ? timing.secondary.cap : 2}점까지 반영)】
+${(timing.factors || []).map(f => `- ${f.name}: ${f.ok ? (f.pts > 0 ? '+' : '') + f.pts + '점' : '제외'} — ${f.why}`).join('\n') || '- 없음'}
 
 【판정 기준 (매매기준율, ${timing.criteria ? timing.criteria.setOn : '?'} 설정)】
 ${timing.criteria ? `- USD/KRW 유리 ${timing.criteria.usd.favor} 미만 · 중심 ${timing.criteria.usd.center} · 부담 ${timing.criteria.usd.burden} 초과
@@ -1873,7 +1966,7 @@ app.get('/api/risk-news', async (_, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.7.1' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.7.2' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -2974,7 +3067,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.7.1', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.7.2', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -3200,7 +3293,7 @@ module.exports = {
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.7.1 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.7.2 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {

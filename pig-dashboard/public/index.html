@@ -1339,10 +1339,11 @@ function renderTimingMain(json, uH) {
   const num = v => Number(v).toLocaleString('ko-KR');
   const crHtml = cr ? `<div class="slb" style="margin:12px 0 6px">판정 기준 (매매기준율 · ${fxEsc(cr.setOn)} 설정 · ${fxEsc(cr.reviewOn)} 검토)</div>
     <p class="fn" style="margin:0 0 6px${cr.expired ? ';color:#fbbf24' : ''}">USD/KRW 유리 ${num(cr.usd.favor)}원 미만 · 중심 ${num(cr.usd.center)}원 · 부담 ${num(cr.usd.burden)}원 초과 | EUR/KRW 유리 ${num(cr.eur.favor)}원 미만 · 중심 ${num(cr.eur.center)}원 · 부담 ${num(cr.eur.burden)}원 초과${cr.expired ? ' | 검토일이 지나 거시 보정 꺼짐 — 기준 재설정 필요' : ''}${cr.lh && !cr.lh.checked ? ' | CME 린호그 구간(' + cr.lh.cheap + '/' + cr.lh.low + '/' + cr.lh.high + '¢/lb)은 이번에 새로 검증하지 않음' : ''}</p>
+    ${cr.secondary && cr.secondary.length ? '<div class="slb" style="margin:10px 0 6px">보조 근거 (항목마다 ±1점)</div><ul class="alist" style="margin:0 0 6px;font-size:.78rem">' + cr.secondary.map(r => '<li>' + fxEsc(r) + '</li>').join('') + '</ul>' : ''}
     <details class="fn"><summary style="cursor:pointer">기준을 정한 근거 보기</summary><ul class="alist" style="margin-top:6px">${(cr.rationale || []).map(r => '<li>' + fxEsc(r) + '</li>').join('')}</ul></details>
     <p class="fn" style="margin-top:6px">${fxEsc(cr.disclaimer || '')}</p>` : '';
   x += crHtml;
-  x += `<p class="fn" style="margin-top:10px">※ 환율 추세·CME 선물·계절성 기반 분석 | AI 분석 버튼으로 Gemini 심층 분석 가능${fxFoot}</p>`;
+  x += `<p class="fn" style="margin-top:10px">※ 환율·CME 린호그(주 근거)와 계절성·환율 전망·국내 도매가·EU 지육가·사료값(보조 근거) 기반 분석 | AI 분석 버튼으로 Gemini 심층 분석 가능${fxFoot}</p>`;
   const wasOpen = !!(document.getElementById('tm-more') && document.getElementById('tm-more').open);
   h += '<details class="xn tmx" id="tm-more"' + (wasOpen ? ' open' : '') + '><summary>세부 분석과 판정 기준' + (cr && cr.expired ? ' (기준 검토일 지남)' : '') + '</summary>' + x + '</details>';
   document.getElementById('timing-main').innerHTML = h;
@@ -3770,7 +3771,7 @@ function installPWA() {
   }
 }
 </script>
-<footer class="verline">화면 v394 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v395 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>
