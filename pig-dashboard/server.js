@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.7.0
+// server.js - 수안푸드 지육가 대시보드 v3.7.1
+// v3.7.1: 로그인 잠금 — TEAM_USERS 가 있으면 로그인해야 앱 전체를 볼 수 있음
 // v3.7.0: 함께 보기 — 품목 전략 주간회의 자료를 Render Postgres 에 저장, 로그인(TEAM_USERS)한 사람끼리 같은 자료. 이전 저장본 30개 보관·되돌리기
 // v3.6.7: 예비 수집처 겹쳐 묻기(1순위 우선은 그대로, 늦으면 다음 곳 미리 시작) · 국채 한국·미국 동시 수집 · 쓰지 않는 무작위 시세 함수 삭제
 // v3.6.6: 가짜 자료 제거 — 린호그 85.0 고정값·수집 실패 시 추정 이력(시드) 삭제, 못 받으면 '수집 실패 + 이유'. 무료에서 늘 거절되는 gemini-3.1-pro-preview 기본 순서에서 뺌
@@ -36,6 +37,13 @@ const app = express();
 app.use(cors());
 const jsonSmall = express.json({ limit: '2mb' });   // 품목 전략: 주간회의 텍스트 + 집계표 전송용 (기본 100kb 로는 부족)
 app.use((req, res, next) => (req.path === '/api/shared/items' ? next() : jsonSmall(req, res, next)));   // 함께 보기 저장은 따로 8MB
+// 로그인 잠금: TEAM_USERS 가 있으면 로그인한 사람만 /api 사용 (화면 파일·아이콘·/health 는 열림. 아래 '함께 보기' 참고)
+app.use((req, res, next) => {
+  const p = String(req.path || '').toLowerCase();   // express 는 대소문자를 가리지 않고 주소를 맞추므로 소문자로 비교
+  if (!p.startsWith('/api/') || !teamLocked() || /^\/api\/team\/(me|login|logout)\/?$/.test(p)) return next();
+  if (teamUserFrom(req)) return next();
+  res.status(401).json({ ok: false, code: 'login', error: '로그인이 필요합니다' });
+});
 
 const BUILD_ID = Date.now().toString();
 console.log(`🐷 BUILD_ID: ${BUILD_ID}`);
@@ -1865,7 +1873,7 @@ app.get('/api/risk-news', async (_, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.7.0' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.7.1' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -2699,6 +2707,7 @@ app.get('/api/analysis/items/job/:id', (req, res) => {
 });
 
 // ── 함께 보기 (v3.7.0) ────────────────────────────────
+// TEAM_USERS 가 있으면 로그인한 사람만 앱(시세·분석 API)을 쓸 수 있다 (v3.7.1).
 // 품목 전략 '주간회의 자료'(회의 파일 글자·주간 시세표 계산표·AI 결과)를 Render Postgres 에 저장해
 // 로그인한 사람(TEAM_USERS)끼리 같은 자료를 본다. 설정이 없으면 예전처럼 각 브라우저에만 저장.
 //   DATABASE_URL : Render Postgres 의 Internal Database URL
@@ -2725,6 +2734,8 @@ function teamParseUsers(raw) {
   return { users, problems };
 }
 const TEAM = teamParseUsers(process.env.TEAM_USERS);
+// TEAM_USERS 가 있으면 앱 전체 잠금 (쓸 수 있는 사람이 하나도 없어도 잠근다 — 설정 실수로 열리지 않게)
+function teamLocked() { return !!String(process.env.TEAM_USERS || '').trim(); }
 const TEAM_SECRET = process.env.SESSION_SECRET ||
   crypto.createHash('sha256').update('suan-team|' + (process.env.TEAM_USERS || '') + '|' + (process.env.DATABASE_URL || '')).digest('hex');
 
@@ -2852,12 +2863,12 @@ const teamJson = express.json({ limit: '8mb' });
 
 app.get('/api/team/me', (req, res) => {
   const en = teamEnabled();
-  const u = en.enabled ? teamUserFrom(req) : null;
-  res.json({ ok: true, enabled: en.enabled, user: u ? u.name : null, problems: en.problems });
+  const u = TEAM.users.length ? teamUserFrom(req) : null;
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ok: true, lock: teamLocked(), canLogin: TEAM.users.length > 0, enabled: en.enabled, user: u ? u.name : null, problems: en.problems });
 });
 app.post('/api/team/login', (req, res) => {
-  const en = teamEnabled();
-  if (!en.enabled) return res.status(503).json({ ok: false, code: 'off', error: '함께 보기가 설정되지 않았습니다: ' + en.problems.join(' · ') });
+  if (!TEAM.users.length) return res.status(503).json({ ok: false, code: 'off', error: '로그인 설정을 확인해 주세요: ' + teamEnabled().problems.filter(x => !/^DATABASE_URL/.test(x)).join(' · ') });
   if (!teamSameOrigin(req)) return res.status(403).json({ ok: false, error: '다른 사이트에서 온 요청은 받지 않습니다' });
   const now = Date.now(), ip = teamIp(req);
   if (teamBlocked(ip, now)) return res.status(429).json({ ok: false, error: '비밀번호를 여러 번 틀려 잠시 막았습니다. 15분 뒤 다시 시도해 주세요.' });
@@ -2963,7 +2974,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.7.0', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.7.1', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -3184,12 +3195,12 @@ module.exports = {
            naverFxDailySince, fxDailyProblems, fxMonthlyFromDaily, getFxMonthly,
            getHistory, getCurrentPrices, analyzeImportTiming, buildTimingPrompt, buildPigPrompt, buildMarketPrompt,
            sanitizeItemsPayload, buildItemsPrompt, callGemini, histCache,
-           teamParseUsers, teamToken, teamUserFrom, TEAM, TEAM_FAILS, teamValid, teamNote },
+           teamParseUsers, teamToken, teamUserFrom, TEAM, TEAM_FAILS, teamValid, teamNote, teamLocked },
 };
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.7.0 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.7.1 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {
