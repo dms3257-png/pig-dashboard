@@ -575,9 +575,105 @@ details.xn[open]>summary{margin-bottom:2px}
   .shbar input{background:#FFFFFF;border-color:#D5DAE0;color:#121519}
   .shst,.shs,.shd{color:#5E6873}.shst.w{color:#A9530A}.shl li{border-color:#E2E6EB}
 }
+
+/* v392 로그인 화면 */
+html.gated body{overflow:hidden}
+.gate{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:#0b1220}
+.gate[hidden]{display:none}
+.gate-box{width:100%;max-width:360px;background:#111a2e;border:1px solid #243049;border-radius:12px;padding:28px 24px 22px}
+.gate-brand{font-weight:800;letter-spacing:.02em;color:#cbd5e1;font-size:.85rem}
+.gate h1{font-size:1.4rem;line-height:1.3;margin:4px 0 6px;color:#f1f5f9;font-weight:700}
+.gate-s{font-size:.84rem;color:#94a3b8;margin:0 0 16px;line-height:1.5}
+#gate-f{display:flex;gap:8px}
+#gate-f[hidden]{display:none}
+#gate-pw{flex:1;min-width:0;background:#020617;border:1px solid #334155;border-radius:8px;color:#e2e8f0;padding:11px 12px;font-size:16px}
+#gate-b{flex:none;border:0;border-radius:8px;background:#C08A45;color:#fff;font-weight:700;padding:0 18px;font-size:.92rem;cursor:pointer}
+#gate-b:disabled{opacity:.6;cursor:default}
+.gate-e{min-height:1.2em;margin:10px 0 0;font-size:.8rem;line-height:1.5;color:#fca5a5}
+.gate-out{background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;margin-left:10px}
+@media (min-width:641px){
+  .gate{background:#F3F5F7}.gate-box{background:#FFFFFF;border-color:#E2E6EB;box-shadow:0 8px 30px rgba(18,21,25,.08)}
+  .gate-brand{color:#3D4651}.gate h1{color:#121519}.gate-s{color:#5E6873}
+  #gate-pw{background:#FFFFFF;border-color:#D5DAE0;color:#121519}#gate-b{background:#B07A35}.gate-e{color:#B42318}
+}
 </style>
 </head>
 <body>
+<div id="gate" class="gate" hidden role="dialog" aria-modal="true" aria-labelledby="gate-t">
+  <div class="gate-box">
+    <div class="gate-brand">SUAN FOOD</div>
+    <h1 id="gate-t">수입 시황</h1>
+    <p class="gate-s" id="gate-s">로그인 확인 중</p>
+    <form id="gate-f" hidden autocomplete="on">
+      <input id="gate-pw" name="password" type="password" autocomplete="current-password" placeholder="비밀번호" aria-label="비밀번호">
+      <button type="submit" id="gate-b">로그인</button>
+    </form>
+    <p class="gate-e" id="gate-e" role="alert"></p>
+  </div>
+</div>
+<script>
+// v392 로그인 잠금: 서버에 TEAM_USERS 가 있으면 로그인해야 앱을 볼 수 있다 (자료는 서버가 막고, 이 화면은 안내)
+(function () {
+  var K = 'suan_gate', g = document.getElementById('gate');
+  var $ = function (id) { return document.getElementById(id); };
+  var get = function () { try { return localStorage.getItem(K); } catch (e) { return null; } };
+  var set = function (v) { try { localStorage.setItem(K, v); } catch (e) {} };
+  function show(msg, err, canLogin) {
+    g.hidden = false; document.documentElement.classList.add('gated');
+    $('gate-s').textContent = msg || '비밀번호를 넣어 주세요';
+    $('gate-e').textContent = err || '';
+    $('gate-f').hidden = canLogin === false;
+    if (canLogin !== false) setTimeout(function () { var p = $('gate-pw'); if (p && !g.hidden) p.focus(); }, 50);
+  }
+  function hide() { g.hidden = true; document.documentElement.classList.remove('gated'); }
+  window.GATE = { lock: false, user: null };
+  // 이 브라우저가 전에 로그인돼 있었거나 잠금이 없던 곳이면 바로 앱을 보이고, 처음이면 확인될 때까지 가림
+  var f0 = get();
+  if (f0 !== 'in' && f0 !== 'open') show('로그인 확인 중', '', false);
+  var _fetch = window.fetch.bind(window);
+  window.fetch = function (input, init) {
+    return _fetch(input, init).then(function (r) {
+      try {
+        var u = typeof input === 'string' ? input : (input && input.url) || '';
+        if (r.status === 401 && /\/api\//i.test(u) && !/\/api\/team\//i.test(u) && window.GATE.lock !== false) {
+          set('out'); show('로그인이 풀렸습니다. 다시 로그인해 주세요.');
+        }
+      } catch (e) {}
+      return r;
+    });
+  };
+  _fetch('/api/team/me', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    if (!j || !j.ok || !j.lock) { window.GATE.lock = false; set('open'); hide(); return; }   // 예전 서버이거나 잠금 없음
+    window.GATE.lock = true; window.GATE.user = j.user;
+    if (j.user) { set('in'); hide(); var o = $('gate-out'); if (o) o.hidden = false; return; }
+    set('out');
+    if (!j.canLogin) show('로그인 설정을 확인해 주세요', (j.problems || []).filter(function (x) { return !/^DATABASE_URL/.test(x); }).join(' · '), false);
+    else show();
+  }).catch(function () { if (get() !== 'out') hide(); else show('서버에 연결하지 못했습니다. 잠시 뒤 다시 열어 주세요.', '', true); });
+  $('gate-f').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var pw = $('gate-pw').value, b = $('gate-b');
+    if (!pw) { $('gate-e').textContent = '비밀번호를 넣어 주세요.'; return; }
+    b.disabled = true; b.textContent = '확인 중'; $('gate-e').textContent = '';
+    _fetch('/api/team/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pw }) })
+      .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { return { s: r.status, j: j }; }); })
+      .then(function (x) {
+        if (x.j && x.j.ok) { set('in'); location.reload(); return; }
+        b.disabled = false; b.textContent = '로그인';
+        $('gate-e').textContent = (x.j && x.j.error) || ('로그인하지 못했습니다 (HTTP ' + x.s + ')');
+        $('gate-pw').select();
+      })
+      .catch(function () { b.disabled = false; b.textContent = '로그인'; $('gate-e').textContent = '서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'; });
+  });
+  // 로그아웃: 서버 로그인 풀고, 이 기기의 품목 전략 자료를 지운 뒤 다시 로그인 화면
+  window.gateLogout = function () {
+    _fetch('/api/team/logout', { method: 'POST' }).catch(function () {}).then(function () {
+      try { localStorage.removeItem('suan_items_v2'); localStorage.removeItem('suan_items_px1'); } catch (e) {}
+      set('out'); location.reload();
+    });
+  };
+})();
+</script>
 <header>
   <div style="display:flex;align-items:center">
     <span class="logo"><img src="/icons/icon-192x192.png" alt="" width="28" height="28" onerror="this.remove()">SUAN FOOD</span>
@@ -3565,6 +3661,7 @@ async function shLogin() {
   await shPull(true);
 }
 async function shLogout() {
+  if (window.GATE && window.GATE.lock) { gateLogout(); return; }
   await shFetch('POST', '/api/team/logout');
   SH.st = 'login'; SH.user = null; SH.rev = 0; SH.by = ''; SH.at = ''; SH.dirty = false; SH.doc = null; SH.hist = null;
   // 공유 자료는 이 브라우저에서 지움 (다른 사람이 이 기기를 쓸 수 있으므로)
@@ -3687,7 +3784,7 @@ function installPWA() {
   }
 }
 </script>
-<footer class="verline">화면 v391 · 서버 <span id="srv-ver">확인 중</span></footer>
+<footer class="verline">화면 v392 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>
