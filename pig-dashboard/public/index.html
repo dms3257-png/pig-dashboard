@@ -1720,29 +1720,11 @@ function sidePx() {
   if (SIDEPX === undefined) { SIDEPX = null; try { SIDEPX = itPxUnpack(JSON.parse(localStorage.getItem(IT_LS_PX) || 'null')); } catch (e) { SIDEPX = null; } }
   return SIDEPX;
 }
-function renderSide() {
+function renderSide() {   // v394: '확인할 것' 칸은 뺌 (공급·점검은 품목 전략, 수집 실패는 숫자 카드, 기준 검토는 세부 분석에 있음)
   const el = document.getElementById('tl-side'); if (!el) return;
-  const list = [];
-  const cr = TJ && TJ.ok && TJ.criteria;
-  if (cr && cr.expired) list.push({ c: 'bd', k: '기준', t: '판정 기준 검토일이 지났습니다', d: cr.reviewOn + ' 검토 예정이었습니다 (' + cr.setOn + ' 설정).', a: '기준 보기', act: 'crit' });
   const cur = curData || {};
-  const NM = { USDKRW: '원/달러', EURKRW: '원/유로', LH: 'CME 린호그', ZC: '옥수수 선물', ZS: '대두 선물', KAMIS: '국내 지육가' };
-  Object.entries(Object.assign({}, cur.fxErrors || {}, cur.errors || {})).forEach(([k, why]) => list.push({ c: 'fl', k: '수집', t: (NM[k] || k) + ' 수집 실패', d: String(why || '') }));
   let px = null;
   try { px = sidePx(); } catch (e) { px = null; }
-  if (px) {
-    const up = px.stats.items.filter(i => i.na12 && i.na12.chg > 0).sort((a, b) => (b.na12.chg - a.na12.chg) || (b.na12.now - a.na12.now));
-    up.slice(0, 2).forEach(i => list.push({ c: 'bd', k: '공급', t: i.item + ' 재고없음 ' + i.na12.before + '개 → ' + i.na12.now + '개', d: '시세표에 오른 ' + i.na12.listed + '개 브랜드 중 ' + i.na12.now + '개가 재고없음입니다. 4주 전보다 ' + i.na12.chg + '개 늘었습니다.' + (up.length > 2 && i === up[1] ? ' (늘어난 품목이 ' + (up.length - 2) + '개 더 있습니다)' : ''), a: '품목 전략에서 보기', act: 'items' }));
-    const ck = px.book.check || {};
-    if (Array.isArray(ck.issues)) {
-      const n = ck.issues.length + (ck.dateFixes || []).length;
-      if (n) {
-        const by = {}; ck.issues.forEach(x => { by[x.t] = (by[x.t] || 0) + 1; }); if ((ck.dateFixes || []).length) by.date = ck.dateFixes.length;
-        const top = Object.entries(by).sort((a, b) => b[1] - a[1])[0];
-        list.push({ c: 'nm', k: '자료', t: '시세표에서 확인할 칸 ' + n.toLocaleString('ko-KR') + '곳', d: top ? IT_CK_NM[top[0]] + ' ' + top[1].toLocaleString('ko-KR') + '곳이 가장 많습니다.' : '', a: '목록 보기', act: 'check' });
-      }
-    }
-  }
   const t = asofMs ? new Date(asofMs + 9 * 3600000).toISOString().slice(11, 16) : '';
   const u = cur.USDKRW;
   const fut = ['LH', 'ZC'].filter(k => cur[k] && cur[k].price);
@@ -1753,11 +1735,7 @@ function renderSide() {
     ['EU 지육가', !DS.eu ? ['p', '확인 중'] : !DS.eu.ok ? ['f', '수집 실패'] : DS.eu.stale ? ['w', '이전에 받은 값'] : DS.eu.pdf ? ['w', 'PDF 보고서로 대신 받음'] : ['', DS.eu.week ? fxEsc(DS.eu.week) + ' 자료' : '정상']],
     ['주간 시세표', px ? ['', itMd(px.stats.last) + ' 주까지'] : ['p', '올리지 않음']],
   ];
-  el.innerHTML = '<section class="sp"><h2>확인할 것' + (list.length ? '<span class="sp-n">' + list.length + '</span>' : '') + '</h2>' +
-    (list.length ? '<ul>' + list.map(x => '<li class="sp-i"><div class="sp-t"><span class="chip ' + x.c + '">' + x.k + '</span><span>' + fxEsc(x.t) + '</span></div>' + (x.d ? '<div class="sp-d">' + fxEsc(x.d) + '</div>' : '') + (x.a ? '<button type="button" class="sp-a" data-sa="' + x.act + '">' + x.a + '</button>' : '') + '</li>').join('') + '</ul>'
-      : '<p class="sp-d" style="margin-top:10px">지금 확인할 것이 없습니다.</p>') +
-    (px ? '' : '<p class="sp-d" style="margin-top:10px">품목 전략에 주간 시세표를 올리면 공급 신호와 자료 점검도 여기에 모입니다.</p>') + '</section>' +
-    '<section class="sp"><h2>자료 상태</h2><ul>' + ds.map(([n, [s, tx]]) => '<li class="ds"><span class="dot ' + s + '" aria-hidden="true"></span><span class="nm">' + n + '</span><span class="st ' + s + '">' + tx + '</span></li>').join('') + '</ul></section>';
+  el.innerHTML = '<section class="sp"><h2>자료 상태</h2><ul>' + ds.map(([n, [s, tx]]) => '<li class="ds"><span class="dot ' + s + '" aria-hidden="true"></span><span class="nm">' + n + '</span><span class="st ' + s + '">' + tx + '</span></li>').join('') + '</ul></section>';
 }
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-sa]'); if (!b) return;
@@ -3792,7 +3770,7 @@ function installPWA() {
   }
 }
 </script>
-<footer class="verline">화면 v393 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v394 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>
