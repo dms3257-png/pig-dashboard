@@ -1012,12 +1012,20 @@ document.addEventListener('DOMContentLoaded', () => {
   sel.innerHTML = [['timing', '수입 타이밍'], ['market', '수입육 시장동향'], ['items', '품목 전략'], ['weekly', '주간 보고서'], ['monthly', '월간 보고서'], ['yearly', '연간 보고서'], ['fx', '환율·외환']]
     .map(([v, t]) => '<option value="' + v + '"' + (v === 'timing' ? ' selected' : '') + '>' + t + '</option>').join('');
 });
+const TAB_NAMES = ['timing', 'market', 'items', 'fx', 'weekly', 'monthly', 'yearly'];
+function startTab() {
+  let t = decodeURIComponent((location.hash || '').slice(1));
+  if (!TAB_NAMES.includes(t)) { try { t = localStorage.getItem('suan_tab') || ''; } catch (e) { t = ''; } }
+  return TAB_NAMES.includes(t) ? t : 'timing';
+}
+document.addEventListener('DOMContentLoaded', () => { const t = startTab(); if (t !== 'timing') pickTab(t); });
 function switchTab(name, btn) {
   document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
   document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
   document.getElementById('page-' + name).classList.add('active');
   btn.classList.add('active');
   const sel = document.getElementById('tab-sel'); if (sel) sel.value = name;
+  try { localStorage.setItem('suan_tab', name); } catch (e) {}   // v393: 새로고침해도 이 탭으로
   document.querySelectorAll('.rpsw button').forEach(b => b.setAttribute('aria-pressed', b.dataset.rpn === name ? 'true' : 'false'));
   if (name === 'timing') { SIDEPX = undefined; renderSide(); }
   if (name === 'items' && SH) shMaybePull(15000);
@@ -3784,7 +3792,7 @@ function installPWA() {
   }
 }
 </script>
-<footer class="verline">화면 v392 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v393 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>
