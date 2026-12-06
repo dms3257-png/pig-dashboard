@@ -619,6 +619,23 @@ html.gated body{overflow:hidden}
   .imptb td.imp-cn{color:#5E6873}
   .impsum{border-color:#E2E6EB}.impsum.bd{background:#FDF6E3;border-color:#E9C46A;color:#7A3E08}.impsum.gd{background:#E7F6EF;border-color:#9AD4B9;color:#0E5C45}.impsum.nm,.impsum.fl{color:#3D4651}
 }
+
+/* v398 원본 보기·내려받기 */
+.fchip .fbtn{background:transparent;border:1px solid #334155;color:#93c5fd;border-radius:4px;padding:1px 7px;font-size:.68rem;text-decoration:none;cursor:pointer;flex:none;line-height:1.6}
+.fchip .fbtn:hover,.fchip .fbtn.on{background:#1e293b;color:#bfdbfe}
+.pvbox{margin-top:8px;border:1px solid #334155;border-radius:8px;padding:10px 12px;background:#0b1220}
+.pvtop{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}.pvtop .mbtn{margin-top:0}
+.pvn{flex:1 1 100%;font-size:.8rem;color:#e2e8f0;overflow-wrap:anywhere}
+.fm2{font-size:.7rem;color:#94a3b8}
+.pvh{font-size:.72rem;color:#94a3b8;margin:8px 0 4px}
+.pvtxt{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;font-size:.72rem;line-height:1.55;color:#cbd5e1;background:#020617;border:1px solid #1e293b;border-radius:6px;padding:8px 10px;margin:0}
+.pvimg{display:block;max-width:100%;max-height:520px;border-radius:6px;border:1px solid #1e293b;margin:0 auto}
+.pvl{margin:0;padding-left:18px;font-size:.76rem;line-height:1.7;color:#cbd5e1}
+@media (min-width:641px){
+  .fchip .fbtn{border-color:#D5DAE0;color:#1E6BD6}.fchip .fbtn:hover,.fchip .fbtn.on{background:#EEF3FB;color:#1E6BD6}
+  .pvbox{background:#F7F8FA;border-color:#E2E6EB}.pvn{color:#121519}.fm2,.pvh{color:#5E6873}
+  .pvtxt{background:#FFFFFF;border-color:#E2E6EB;color:#2B323A}.pvimg{border-color:#E2E6EB}.pvl{color:#3D4651}
+}
 </style>
 </head>
 <body>
@@ -900,13 +917,14 @@ html.gated body{overflow:hidden}
       
       <div class="dzt">주간회의 엑셀이나 사진을 여기로 끌어다 놓으세요</div>
       <div class="dzs">또는 눌러서 파일 선택 · 여러 개 가능 (.xlsx .xls .csv · 사진 .jpg .png .webp)<br>
-        <b>주간 시세표</b>(품목·브랜드 × 주차별 저가·고가·평균가 시트)는 자동으로 알아보고 전체 기간을 계산합니다 — 엑셀은 브라우저 안에서만 처리<br>
-        회의록 엑셀은 글을 읽어 AI 근거로 쓰고, 사진은 글자를 AI(Google Gemini)가 읽습니다 (사진은 서버로 전송됩니다)</div>
+        <b>주간 시세표</b>(품목·브랜드 × 주차별 저가·고가·평균가 시트)는 자동으로 알아보고 전체 기간을 계산합니다 — 엑셀 내용은 브라우저 안에서 읽습니다<br>
+        회의록 엑셀은 글을 읽어 AI 근거로 쓰고, 사진은 글자를 AI(Google Gemini)가 읽습니다 (사진은 서버로 전송됩니다)<br>함께 보기에 로그인한 상태면 원본 파일(6MB까지)도 서버에 보관해 [보기]·[원본]으로 다시 보고 내려받을 수 있습니다</div>
       <input type="file" accept=".xlsx,.xlsm,.xls,.csv,.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple hidden>
     </div>
     <div class="itnote" id="it-paste" style="margin:10px 0 0;font-size:.82rem"><b>화면 캡처 바로 올리기</b> — 캡처(윈도우 <b>Win+Shift+S</b> · 맥 <b>⌘+Ctrl+Shift+4</b>) 후 이 화면에서 <b>Ctrl+V</b>(맥 ⌘+V)를 누르면 주간회의 자료로 들어갑니다.</div>
     <div id="it-m-msg"></div>
     <div id="it-m-files"></div>
+    <div id="it-prev"></div>
     <div id="it-m-prev"></div>
   </div>
 
@@ -2919,7 +2937,7 @@ function itLoadXlsx() {
 // ── 저장 / 복원 ──
 function itPxPack(p) {
   const wi = {}; p.book.weeks.forEach((w, i) => { wi[w] = i; });
-  return { v: 4, name: p.name, sig: p.sig, include: p.include, at: p.at, weeks: p.book.weeks, check: p.book.check,
+  return { v: 4, name: p.name, sig: p.sig, include: p.include, at: p.at, fileId: p.fileId || null, fileSize: p.fileSize || null, origWhy: p.origWhy || null, weeks: p.book.weeks, check: p.book.check,
     rows: p.book.rows.map(e => { const a = new Array(p.book.weeks.length).fill(null); Object.keys(e.v).forEach(k => { a[wi[k]] = e.v[k]; }); return [e.item, e.brand, a, e.na || []]; }) };
 }
 function itPxUnpack(d) {
@@ -2927,7 +2945,7 @@ function itPxUnpack(d) {
   const rows = d.rows.map(r => { const v = {}; (r[2] || []).forEach((x, i) => { if (x != null && d.weeks[i]) v[d.weeks[i]] = x; }); return { item: r[0], brand: r[1], v: v, src: {}, na: Array.isArray(r[3]) ? r[3].filter(k => typeof k === 'string') : [] }; }).filter(e => Object.keys(e.v).length);
   if (!rows.length) return null;
   const book = { weeks: d.weeks.slice(), rows: rows, check: d.check || {} };
-  return { name: d.name, sig: d.sig, include: d.include !== false, at: d.at, book: book, stats: itPriceStats(book) };
+  return { name: d.name, sig: d.sig, include: d.include !== false, at: d.at, fileId: d.fileId || null, fileSize: d.fileSize || null, origWhy: d.origWhy || null, book: book, stats: itPriceStats(book) };
 }
 function itSave() {
   IT.saveWarn = '';
@@ -3107,6 +3125,20 @@ function itAddImage(j, file) {
   IT.meeting.push({ id: IT.seq++, name: file.name, text: cut ? text.slice(0, IT_MEETING_FILE_CAP) + '\n…(이하 생략)' : text, chars: text.length, truncated: cut || !!j.truncated, include: true, hidden: 0, kind: 'image', sig: file.name + '|' + file.size, note: '사진에서 AI가 글자를 읽음 · 틀릴 수 있으니 확인하세요 · ' + text.length.toLocaleString('ko-KR') + '자' + (cut || j.truncated ? ' · 앞부분만' : '') });
 }
 
+// ── 원본 파일 보관 (v398): 함께 보기 로그인 상태면 원본을 서버에 보관해 미리 보기·내려받기 ──
+const IT_ORIG_MAX = 6 * 1024 * 1024;
+async function itUploadOriginal(entry, file) {
+  if (!entry || !file) return;
+  if (!(SH && SH.st === 'on')) { entry.origWhy = '함께 보기 로그인 전에 올린 파일이라 원본을 보관하지 않음'; return; }
+  if (file.size > IT_ORIG_MAX) { entry.origWhy = '원본이 6MB를 넘어 보관하지 않음 (읽은 내용은 그대로 씀)'; return; }
+  try {
+    const data = await itBlobToB64(file);
+    const r = await fetch('/api/files', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: file.name, data: data }) });
+    const j = await r.json().catch(() => null);
+    if (r.ok && j && j.ok) { entry.fileId = String(j.id); entry.fileSize = j.size; delete entry.origWhy; }
+    else entry.origWhy = '원본 보관 실패: ' + ((j && j.error) || 'HTTP ' + r.status);
+  } catch (e) { entry.origWhy = '원본 보관 실패: 서버에 연결하지 못함'; }
+}
 async function itHandleFiles(fileList) {
   const files = Array.from(fileList || []);
   if (!files.length) return;
@@ -3131,25 +3163,30 @@ async function itHandleFiles(fileList) {
     itSetMsg('엑셀을 읽는 중입니다… (주간 시세표처럼 시트가 많으면 몇 초 걸릴 수 있습니다)', 'info');
     try { XLSX = await itLoadXlsx(); } catch (e) { itSetMsg(e.message, 'bad'); if (!imgs.length) return; good.length = 0; }
   }
-  const errs = [], notes = [];
+  const errs = [], notes = [], origs = [];
   let added = 0;
   for (let i = 0; i < imgs.length; i++) {
     itSetMsg('사진 글자를 읽는 중입니다 (' + (i + 1) + '/' + imgs.length + ') — 한 장에 10~30초 걸릴 수 있습니다…', 'info');
-    try { itAddImage(await itReadImageText(imgs[i]), imgs[i]); added++; } catch (e) { errs.push(imgs[i].name + ': ' + (e && e.message || e)); }
+    try { itAddImage(await itReadImageText(imgs[i]), imgs[i]); added++; origs.push([IT.meeting[IT.meeting.length - 1], imgs[i]]); } catch (e) { errs.push(imgs[i].name + ': ' + (e && e.message || e)); }
   }
   for (const f of good) {
     try {
       await new Promise(r => setTimeout(r, 0));
       const wb = await itReadWorkbook(XLSX, f);
       const r = itAddWorkbook(XLSX, f, wb);
-      if (r.kind === 'price') { added++; notes.push(f.name + ': 주간 시세표로 인식해 전체 기간을 계산했습니다 (아래 표).'); }
-      else if (r.kind === 'meeting') added++;
+      if (r.kind === 'price') { added++; origs.push([IT.price, f]); notes.push(f.name + ': 주간 시세표로 인식해 전체 기간을 계산했습니다 (아래 표).'); }
+      else if (r.kind === 'meeting') { added++; origs.push([IT.meeting[IT.meeting.length - 1], f]); }
       else errs.push(f.name + ': 읽을 수 있는 시트가 없습니다 (빈 파일이거나 숨김 시트만 있습니다)');
     } catch (e) { errs.push(f.name + ': ' + itReadErr(e)); }
   }
   if (bad.length) notes.push('엑셀·사진이 아닌 파일은 제외했습니다: ' + bad.map(f => f.name).join(', '));
   if (dups.length) notes.push('이미 올린 파일이라 건너뛰었습니다: ' + dups.join(', '));
   if (imgs.length && added) notes.push('사진은 AI가 글자를 읽은 것이라 틀릴 수 있습니다. 아래 미리보기에서 숫자와 품목명을 꼭 확인하세요.');
+  // 원본 보관은 저장 전에 끝내서, 함께 보는 사람에게 처음부터 원본이 붙은 자료가 가게 함
+  if (origs.length && SH && SH.st === 'on') itSetMsg('원본 파일을 보관하는 중입니다 (' + origs.length + '개)…', 'info');
+  for (const [en, f] of origs) await itUploadOriginal(en, f);
+  const ow = origs.filter(([en]) => en && en.origWhy && /실패|6MB/.test(en.origWhy)).map(([en, f]) => f.name + ': ' + en.origWhy);
+  if (ow.length) notes.push(ow.join(' / '));
   if (errs.length) notes.push(errs.join(' / '));
   itSetMsg(notes.join(' · '), errs.length || !added ? 'bad' : (notes.length ? 'warn' : 'info'));
   itAfterChange();
@@ -3196,6 +3233,31 @@ function itRenderAll() {
 }
 
 // ── 파일 목록 ──
+function itOrigBtns(en, key) {
+  return '<button type="button" class="fbtn' + (IT.prevId === key ? ' on' : '') + '" data-act="prev" data-key="' + itEsc(key) + '" aria-expanded="' + (IT.prevId === key) + '">보기</button>' +
+    (en.fileId ? '<a class="fbtn" href="/api/files/' + encodeURIComponent(en.fileId) + '?dl=1" download title="원본 파일 내려받기">원본</a>' : '');
+}
+// 미리 보기: 사진은 원본, 엑셀 회의 자료는 AI 에 보내는 '읽은 글자' 그대로, 주간 시세표는 요약
+function itPrevEntry() {
+  if (!IT.prevId) return null;
+  if (IT.prevId === 'px') return IT.price ? { en: IT.price, kind: 'price' } : null;
+  const f = IT.meeting.find(m => String(m.id) === IT.prevId);
+  return f ? { en: f, kind: f.kind === 'image' ? 'image' : 'excel' } : null;
+}
+function itRenderPrev() {
+  const el = itEl('it-prev'); if (!el) return;
+  const p = itPrevEntry();
+  if (!p) { IT.prevId = null; el.innerHTML = ''; return; }
+  const en = p.en, dl = en.fileId ? '<a class="mbtn" href="/api/files/' + encodeURIComponent(en.fileId) + '?dl=1" download>원본 내려받기' + (en.fileSize ? ' (' + (en.fileSize / 1048576 >= 1 ? (en.fileSize / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(en.fileSize / 1024)) + 'KB') + ')' : '') + '</a>' : '';
+  const why = en.fileId ? '' : '<span class="fm2">원본 없음 — ' + itEsc(en.origWhy || '이 기능(v398) 전에 올린 파일') + '</span>';
+  let body = '';
+  if (p.kind === 'image') body = (en.fileId ? '<img class="pvimg" src="/api/files/' + encodeURIComponent(en.fileId) + '" alt="' + itEsc(en.name) + ' 원본">' : '') + '<div class="pvh">AI가 사진에서 읽은 글자</div><pre class="pvtxt">' + itEsc(en.text || '') + '</pre>';
+  else if (p.kind === 'excel') body = '<div class="pvh">엑셀에서 읽은 내용 (AI 분석에 보내는 그대로' + (en.truncated ? ', 앞부분만' : '') + ')</div><pre class="pvtxt">' + itEsc(en.text || '(내용 없음)') + '</pre>';
+  else { const st = en.stats, ck = en.book.check || {}; body = '<ul class="pvl"><li>품목 ' + st.items.length + '개 · 브랜드 ' + st.rows.length + '개</li><li>기간 ' + itEsc(st.first) + ' ~ ' + itEsc(st.last) + ' (' + en.book.weeks.length + '주)</li>' + (ck.monthlySheets ? '<li>월별 시트 ' + ck.monthlySheets + '장</li>' : '') + '<li>표 전체는 아래 주간 시세표 칸에서 봅니다. 엑셀 그대로 보려면 원본을 내려받으세요.</li></ul>'; }
+  el.innerHTML = '<div class="pvbox"><div class="pvtop"><b class="pvn">' + itEsc(en.name) + '</b>' + dl + why +
+    (p.kind !== 'price' && en.text ? '<button type="button" class="mbtn" data-act="prev-txt">읽은 글자 .txt 받기</button>' : '') +
+    '<button type="button" class="mbtn" data-act="prev-close">닫기</button></div>' + body + '</div>';
+}
 function itRenderFiles() {
   const px = IT.price;
   const chips = [];
@@ -3203,12 +3265,13 @@ function itRenderFiles() {
     const st = px.stats, ck = px.book.check || {};
     chips.push('<div class="fchip"><input type="checkbox" data-px="1"' + (px.include ? ' checked' : '') + ' title="AI 분석에 포함"><span class="fn1">' + itEsc(px.name) + '</span>' +
       '<span class="fm">주간 시세표 · 품목 ' + st.items.length + ' · 브랜드 ' + st.rows.length + ' · ' + itEsc(st.first) + ' ~ ' + itEsc(st.last) + (ck.monthlySheets ? ' · 월별 시트 ' + ck.monthlySheets + '장' : '') + '</span>' +
-      '<button data-act="rm-price" title="삭제">✕</button></div>');
+      itOrigBtns(px, 'px') + '<button data-act="rm-price" title="삭제">✕</button></div>');
   }
   IT.meeting.forEach(f => chips.push('<div class="fchip"><input type="checkbox" data-mi="' + f.id + '"' + (f.include ? ' checked' : '') + ' title="AI 분석에 포함"><span class="fn1">' + (f.kind === 'image' ? '<span class="fkind">사진</span>' : '<span class="fkind">엑셀</span>') + itEsc(f.name) + '</span>' +
     '<span class="fm">' + (f.note ? itEsc(f.note) : f.chars.toLocaleString('ko-KR') + '자' + (f.truncated ? ' · 앞부분만' : '') + (f.chars ? '' : ' · 내용 없음')) + '</span>' +
-    '<button data-act="rm-meeting" data-id="' + f.id + '" title="삭제">✕</button></div>'));
+    itOrigBtns(f, String(f.id)) + '<button data-act="rm-meeting" data-id="' + f.id + '" title="삭제">✕</button></div>'));
   itEl('it-m-files').innerHTML = chips.join('');
+  itRenderPrev();
   const n = IT.meeting.length + (px ? 1 : 0), inc = IT.meeting.filter(f => f.include && f.text).length + (px && px.include ? 1 : 0);
   const st = itEl('it-m-stat');
   st.textContent = n ? ('파일 ' + n + '개 · AI 포함 ' + inc + '개') : '미등록';
@@ -3549,6 +3612,9 @@ function itOnClick(e) {
   if (!a) return;
   const act = a.dataset.act;
   if (shOnAct(act, a)) return;
+  if (act === 'prev') { IT.prevId = IT.prevId === a.dataset.key ? null : a.dataset.key; itRenderFiles(); return; }
+  if (act === 'prev-close') { IT.prevId = null; itRenderFiles(); return; }
+  if (act === 'prev-txt') { const p = itPrevEntry(); if (p && p.en.text) { const u = URL.createObjectURL(new Blob(['\ufeff' + p.en.text], { type: 'text/plain;charset=utf-8' })); const x = document.createElement('a'); x.href = u; x.download = p.en.name.replace(/\.[^.]+$/, '') + '_읽은글자.txt'; document.body.appendChild(x); x.click(); x.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); } return; }
   if (act === 'rm-meeting') { IT.meeting = IT.meeting.filter(f => String(f.id) !== a.dataset.id); itAfterChange(); }
   else if (act === 'rm-price') { IT.price = null; IT.pxSel = null; itAfterChange(); }
   else if (act === 'px-close') { IT.pxSel = null; itRenderPrice(); }
@@ -3724,7 +3790,7 @@ function shRender() {
     h = '<div class="shbox on"><div class="shbar"><span class="shu">함께 보기 · ' + itEsc(SH.user) + '</span><span class="shst' + (SH.dirty && !SH.busy ? ' w' : '') + '" id="sh-state">' + state + '</span>' +
       (SH.dirty && !SH.busy ? '<button class="mbtn" data-act="sh-save">다시 저장</button>' : '') +
       '<button class="mbtn" data-act="sh-pull">새로 받기</button><button class="mbtn" data-act="sh-logout">로그아웃</button></div>' +
-      '<div class="shs">올린 자료(읽은 글자·주간 시세표 계산표·AI 결과)는 서버 데이터베이스에 저장돼 로그인한 사람이 같이 봅니다. 엑셀·사진 파일 자체는 저장하지 않습니다.</div>' +
+      '<div class="shs">올린 자료(읽은 글자·주간 시세표 계산표·AI 결과)는 서버 데이터베이스에 저장돼 로그인한 사람이 같이 봅니다. 엑셀·사진 원본도 6MB까지 보관해 [원본]으로 내려받을 수 있습니다.</div>' +
       '<details class="shd" id="sh-hist"' + (SH.histOpen ? ' open' : '') + '><summary>이전 저장본 (실수로 지웠을 때 되돌리기)</summary>' + (SH.histOpen ? hl : '') + '</details></div>';
   }
   el.innerHTML = h + msg;
@@ -3974,7 +4040,7 @@ function installPWA() {
   }
 }
 </script>
-<footer class="verline">화면 v397 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v398 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>

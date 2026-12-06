@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.8.1
+// server.js - 수안푸드 지육가 대시보드 v3.9.0
+// v3.9.0: 품목 전략 원본 파일 보관 — 올린 엑셀·사진 원본을 함께 보기 DB(team_files)에 보관, 로그인한 사람이 미리 보기·내려받기 (/api/files)
 // v3.8.1: Gemini 가 '사용량 폭주(503)'면 잠깐 기다렸다 다시, 사진 읽기는 가벼운 모델(flash-lite)까지 시도. 수입량 품목 이름 띄어쓰기 통일(냉장삼겹 = 냉장 삼겹)
 // v3.8.0: 월별 돈육 수입량 — 표 사진을 AI 가 읽고 사람이 확인해 저장(함께 보기 DB). 고른 품목 합계가 비교 기준(< >) 대비 ±10%면 ±1, ±20%면 ±2점으로 수입 타이밍 주 근거에 반영 (많으면 대기, 적으면 계약)
 // v3.7.2: 수입 타이밍 보조 근거 — 계절성·결제 시점 환율 전망·국내 도매가·EU 지육가·사료값(옥수수·대두)을 각 ±1점, 합계 ±2점 상한으로 판정에 반영. 항목별 점수를 세부 분석에 표시
@@ -39,7 +40,7 @@ const cheerio = require('cheerio');
 const app = express();
 app.use(cors());
 const jsonSmall = express.json({ limit: '2mb' });   // 품목 전략: 주간회의 텍스트 + 집계표 전송용 (기본 100kb 로는 부족)
-app.use((req, res, next) => (req.path === '/api/shared/items' ? next() : jsonSmall(req, res, next)));   // 함께 보기 저장은 따로 8MB
+app.use((req, res, next) => (req.path === '/api/shared/items' || req.path === '/api/files' ? next() : jsonSmall(req, res, next)));   // 함께 보기 저장(8MB)·원본 파일(9MB)은 따로
 // 로그인 잠금: TEAM_USERS 가 있으면 로그인한 사람만 /api 사용 (화면 파일·아이콘·/health 는 열림. 아래 '함께 보기' 참고)
 app.use((req, res, next) => {
   const p = String(req.path || '').toLowerCase();   // express 는 대소문자를 가리지 않고 주소를 맞추므로 소문자로 비교
@@ -1985,7 +1986,7 @@ app.get('/api/risk-news', async (_, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.8.1' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.9.0' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -2916,7 +2917,9 @@ function teamDb() {
   db.ready = pool.query(
     'CREATE TABLE IF NOT EXISTS team_shared (k text PRIMARY KEY, rev integer NOT NULL, body text NOT NULL, note text, by_name text, updated_at timestamptz NOT NULL DEFAULT now());' +
     'CREATE TABLE IF NOT EXISTS team_shared_hist (id bigserial PRIMARY KEY, k text NOT NULL, rev integer NOT NULL, body text NOT NULL, note text, by_name text, updated_at timestamptz NOT NULL, saved_at timestamptz NOT NULL DEFAULT now());' +
-    'CREATE INDEX IF NOT EXISTS team_shared_hist_k ON team_shared_hist (k, id DESC);'
+    'CREATE INDEX IF NOT EXISTS team_shared_hist_k ON team_shared_hist (k, id DESC);' +
+    'CREATE TABLE IF NOT EXISTS team_files (id bigserial PRIMARY KEY, k text NOT NULL, name text NOT NULL, ext text NOT NULL, mime text NOT NULL, size integer NOT NULL, sha256 text NOT NULL, data text NOT NULL, by_name text, created_at timestamptz NOT NULL DEFAULT now());' +
+    'CREATE INDEX IF NOT EXISTS team_files_sha ON team_files (k, sha256);'
   ).catch(e => {
     // 처음 연결 실패(주소 오타·DB 준비 중)는 다음 요청에서 다시 시도
     TEAM_DB = null; pool.end().catch(() => {});
@@ -3027,7 +3030,7 @@ app.put('/api/shared/items', teamJson, async (req, res) => {
         'RETURNING t.rev, t.note, t.by_name, t.updated_at', [TEAM_DOC, base, body, note, u.name])).rows[0];
       if (r) teamQ('DELETE FROM team_shared_hist WHERE k = $1 AND id NOT IN (SELECT id FROM team_shared_hist WHERE k = $1 ORDER BY id DESC LIMIT ' + TEAM_HIST_KEEP + ')', [TEAM_DOC]).catch(e => console.warn('[team] 이전 저장본 정리 실패:', e.message));
     }
-    if (r) return res.json(Object.assign({ ok: true }, teamDocOut(r, false)));
+    if (r) { filesGcSoon(); return res.json(Object.assign({ ok: true }, teamDocOut(r, false))); }
     const cur = (await teamQ('SELECT rev, body, note, by_name, updated_at FROM team_shared WHERE k = $1', [TEAM_DOC])).rows[0];
     res.status(409).json({ ok: false, code: 'conflict', error: '그 사이 다른 사람이 자료를 바꿨습니다', current: cur ? teamDocOut(cur, true) : { rev: 0, data: null } });
   } catch (e) { res.status(500).json(teamFailMsg(e)); }
@@ -3056,6 +3059,75 @@ app.post('/api/shared/items/restore', async (req, res) => {
     const cur = (await teamQ('SELECT rev, body, note, by_name, updated_at FROM team_shared WHERE k = $1', [TEAM_DOC])).rows[0];
     if (cur && cur.rev !== base) return res.status(409).json({ ok: false, code: 'conflict', error: '그 사이 다른 사람이 자료를 바꿨습니다', current: teamDocOut(cur, true) });
     res.status(404).json({ ok: false, error: '그 저장본을 찾지 못했습니다' });
+  } catch (e) { res.status(500).json(teamFailMsg(e)); }
+});
+
+// ── 품목 전략 원본 파일 보관 (v3.9.0) ─────────────────
+// 품목 전략에 올린 엑셀·사진 원본을 함께 보기 DB(team_files)에 보관해, 로그인한 사람이 미리 보고 내려받게 한다.
+// 원본은 base64 글자로 저장(6MB까지). 지금 자료나 이전 저장본 어디에서도 안 쓰는 원본은 하루 뒤 정리.
+const FILES = { maxBytes: 6 * 1024 * 1024, graceSec: 86400, gcEveryMs: 10 * 60000, lastGc: 0 };
+const FILE_TYPES = {
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xlsm: 'application/vnd.ms-excel.sheet.macroEnabled.12',
+  xls: 'application/vnd.ms-excel', csv: 'text/csv; charset=utf-8', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp',
+};
+function fileMagicOk(ext, b) {
+  if (ext === 'xlsx' || ext === 'xlsm') return b.length > 4 && b[0] === 0x50 && b[1] === 0x4B && b[2] === 0x03 && b[3] === 0x04;
+  if (ext === 'xls') return b.length > 8 && b.subarray(0, 4).toString('hex') === 'd0cf11e0';
+  if (ext === 'csv') return !b.subarray(0, 4096).includes(0);
+  if (ext === 'jpg' || ext === 'jpeg') return b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF;
+  if (ext === 'png') return b.subarray(0, 4).toString('hex') === '89504e47';
+  if (ext === 'webp') return b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP';
+  return false;
+}
+const fileName = v => String(v == null ? '' : v).replace(/[\r\n\t"\\\/<>:|?*\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+// 지금 자료·이전 저장본 어디에도 없는 원본 정리 (최대 10분에 한 번)
+function filesGcSoon() {
+  const now = Date.now();
+  if (now - FILES.lastGc < FILES.gcEveryMs) return;
+  FILES.lastGc = now;
+  teamQ("DELETE FROM team_files f WHERE f.k = 'items' AND f.created_at < now() - make_interval(secs => $1::int) " +
+    "AND NOT EXISTS (SELECT 1 FROM team_shared s WHERE s.k = 'items' AND position(('\"fileId\":\"' || f.id || '\"') in s.body) > 0) " +
+    "AND NOT EXISTS (SELECT 1 FROM team_shared_hist h WHERE h.k = 'items' AND position(('\"fileId\":\"' || f.id || '\"') in h.body) > 0)", [FILES.graceSec])
+    .then(r => { if (r.rowCount) console.log(`[team] 쓰지 않는 원본 ${r.rowCount}개 정리`); })
+    .catch(e => console.warn('[team] 원본 정리 실패:', e.message));
+}
+const fileJson = express.json({ limit: '9mb' });   // 6MB 원본 → base64 약 8MB
+app.post('/api/files', fileJson, async (req, res) => {
+  const u = teamAuth(req, res); if (!u) return;
+  if (!teamSameOrigin(req)) return res.status(403).json({ ok: false, error: '다른 사이트에서 온 요청은 받지 않습니다' });
+  const b = req.body || {}, name = fileName(b.name), m = /\.([a-z0-9]{2,5})$/i.exec(name), ext = m ? m[1].toLowerCase() : '';
+  const mime = FILE_TYPES[ext];
+  if (!name || !mime) return res.status(400).json({ ok: false, error: '엑셀(.xlsx .xlsm .xls .csv)이나 사진(.jpg .png .webp) 원본만 보관합니다' });
+  const data = String(b.data || '');
+  if (!data || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return res.status(400).json({ ok: false, error: '파일 내용이 비었거나 형식이 맞지 않습니다' });
+  const buf = Buffer.from(data, 'base64');
+  if (buf.length > FILES.maxBytes) return res.status(413).json({ ok: false, error: '원본이 6MB를 넘어 보관하지 않습니다 (읽은 내용은 그대로 씁니다)' });
+  if (!fileMagicOk(ext, buf)) return res.status(400).json({ ok: false, error: '파일 이름(.' + ext + ')과 실제 내용이 맞지 않습니다' });
+  const sha = crypto.createHash('sha256').update(buf).digest('hex');
+  try {
+    const hit = (await teamQ("SELECT id FROM team_files WHERE k = 'items' AND sha256 = $1 AND name = $2 ORDER BY id LIMIT 1", [sha, name])).rows[0];
+    if (hit) return res.json({ ok: true, id: String(hit.id), size: buf.length, same: true });
+    const r = (await teamQ("INSERT INTO team_files (k, name, ext, mime, size, sha256, data, by_name) VALUES ('items', $1, $2, $3, $4, $5, $6, $7) RETURNING id",
+      [name, ext, mime, buf.length, sha, buf.toString('base64'), u.name])).rows[0];
+    res.json({ ok: true, id: String(r.id), size: buf.length });
+  } catch (e) { res.status(500).json(teamFailMsg(e)); }
+});
+app.get('/api/files/:id', async (req, res) => {
+  if (!teamAuth(req, res)) return;
+  const id = String(req.params.id || '');
+  if (!/^\d{1,18}$/.test(id)) return res.status(400).json({ ok: false, error: '파일 번호가 맞지 않습니다' });
+  try {
+    const r = (await teamQ("SELECT name, ext, mime, size, data FROM team_files WHERE k = 'items' AND id = $1::bigint", [id])).rows[0];
+    if (!r) return res.status(404).json({ ok: false, error: '원본을 찾지 못했습니다 (지워졌거나 보관 전 파일)' });
+    const buf = Buffer.from(r.data, 'base64');
+    const inline = /^image\//.test(r.mime) && req.query.dl !== '1';
+    const ascii = r.name.replace(/[^\x20-\x7E]/g, '_') || 'file.' + r.ext;
+    res.setHeader('Content-Type', r.mime);
+    res.setHeader('Content-Length', buf.length);
+    res.setHeader('Content-Disposition', (inline ? 'inline' : 'attachment') + '; filename="' + ascii + '"; filename*=UTF-8\'\'' + encodeURIComponent(r.name));
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'no-store');   // 로그아웃하면 기기에 남지 않게
+    res.end(buf);
   } catch (e) { res.status(500).json(teamFailMsg(e)); }
 });
 
@@ -3166,7 +3238,7 @@ app.put('/api/imports', async (req, res) => {
       'h AS (INSERT INTO team_shared_hist (k, rev, body, note, by_name, updated_at) SELECT $1, rev, body, note, by_name, updated_at FROM old) ' +
       'UPDATE team_shared t SET rev = t.rev + 1, body = $3, note = $4, by_name = $5, updated_at = now() FROM old WHERE t.k = $1 AND t.rev = old.rev ' +
       'RETURNING t.rev, t.note, t.by_name, t.updated_at', [IMP_DOC, base, body, note, u.name])).rows[0];
-    if (r) return res.json(Object.assign({ ok: true }, teamDocOut(r, false)));
+    if (r) { filesGcSoon(); return res.json(Object.assign({ ok: true }, teamDocOut(r, false))); }
     res.status(409).json({ ok: false, code: 'conflict', error: '그 사이 다른 사람이 수입량 자료를 바꿨습니다', current: await impGetDoc() });
   } catch (e) { res.status(500).json(teamFailMsg(e)); }
 });
@@ -3218,7 +3290,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.8.1', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.9.0', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -3440,12 +3512,12 @@ module.exports = {
            getHistory, getCurrentPrices, analyzeImportTiming, buildTimingPrompt, buildPigPrompt, buildMarketPrompt,
            sanitizeItemsPayload, buildItemsPrompt, callGemini, histCache,
            teamParseUsers, teamToken, teamUserFrom, TEAM, TEAM_FAILS, teamValid, teamNote, teamLocked,
-           impNormTable, impChecks, impValidDoc, impSupply, IMP_PROMPT, impItem },
+           impNormTable, impChecks, impValidDoc, impSupply, IMP_PROMPT, impItem, FILES, filesGcSoon },
 };
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.8.1 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.9.0 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {
