@@ -4483,7 +4483,7 @@ function lcMainItems(rows) {
   for (const x of list) { if (out.length >= LC_MAIN_MAX || (out.length && acc / tot * 100 >= LC_MAIN_SHARE)) break; out.push(x); acc += x.kg; }
   return { keys: out.map(x => x.k), names: out.map(x => x.name), share: tot ? acc / tot * 100 : 0 };
 }
-// 대략 금액: 범위의 가운데를 억원(1억 이상) 또는 백만원으로
+// 금액 줄여 쓰기: 범위의 가운데를 억원(1억 이상) 또는 백만원으로
 function lcAbout(lo, hi) {
   const mid = (lo + hi) / 2;
   return Math.abs(mid) >= 1e8 ? lcFmt(mid / 1e8, 1) + '억원' : lcFmt(mid / 1e6, 0) + '백만원';
@@ -4623,7 +4623,7 @@ function lcMainHtml(d, rows) {
   const on = items.filter(x => sel.has(x.k)), onCalc = calc.filter(o => sel.has(lcNorm(baseOf(o.row.item))));
   const allA = lcAgg(calc), selA = lcAgg(onCalc);
   let h = '';
-  // 0) 맨 위: 엑셀이면 손익 합계·품목별·업체별, 아니면 대략 버는 돈 (주력 품목)
+  // 0) 맨 위: 엑셀이면 예상 손익 합계·품목별·업체별, 아니면 예상 매출이익 (주력 품목)
   h += fileMode ? lcFileHeadHtml(calc, allA, d, items, nowCalc, cfg) : lcHeadHtml(items.filter(x => sel.has(x.k)), selA, allA, SL.auto, main, calc);
   // 1) 계산 기준
   const rateTxt = c => { const x = LC.rates && LC.rates[c]; return x ? '<b>' + c + ' ' + lcFmt(x.rate, 2) + '</b><span class="lcsub"> ' + fxEsc(lcMd(x.date)) + '</span>' : '<b>' + c + '</b> <span class="lcneg">' + fxEsc((LC.ratesWhy && LC.ratesWhy[c]) || '확인 중') + '</span>'; };
@@ -4651,9 +4651,9 @@ function lcMainHtml(d, rows) {
   const saleCell = o => o.sale.v > 0 ? lcFmt(o.sale.v, 0) + '<div class="lcsub">' + lcSaleSrc(o.sale) + '</div>' : '<span class="lcsub">' + fxEsc(o.sale.why) + '</span>';
   const anyEta = rows.some(r => r.eta);
   const etaTxt = r => anyEta ? (r.eta ? (+r.eta.slice(5, 7)) + '월 ' + (+r.eta.slice(8, 10)) + '일' : '도착일 없음') : fxEsc(r.no || '') + (r.term ? '<div class="lcsub">' + fxEsc(r.term) + '</div>' : '');
-  h += '<details class="card lcdetail" data-lcopen="detail"' + (LC.open.detail ? ' open' : '') + '><summary class="ct">신용장별 자세히 <span class="lcsub">' + list.length + '줄' + (on.length < items.length ? ' · ' + fxEsc(on.map(x => x.name).join('·')) : '') + '</span></summary><div class="ch"><span class="ct"></span><span class="lcsub">판매가 = 직접 입력 → 판매가 규칙 → 주간 시세표(같은 품목·브랜드' + (stats ? ', ' + lcMd(stats.last) + ' 주까지' : '') + ') 순서</span></div>';
+  h += '<details class="card lcdetail" data-lcopen="detail"' + (LC.open.detail ? ' open' : '') + '><summary class="ct">신용장별 자세히 <span class="lcsub">' + list.length + '줄' + (on.length < items.length ? ' · ' + fxEsc(on.map(x => x.name).join('·')) : '') + '</span></summary><div class="ch"><span class="ct"></span><span class="lcsub">판매가 = 엑셀 판매가 → 직접 입력 → 판매가 규칙 → 주간 시세표(같은 품목·브랜드' + (stats ? ', ' + lcMd(stats.last) + ' 주까지' : '') + ') 순서</span></div>';
   if (list.length) {
-    h += '<div class="tscroll lctable"><table class="dt lctb"><thead><tr><th class="l">' + (anyEta ? '도착 예정' : '번호') + '</th><th class="l">품목 · 업체</th><th>수량</th><th>단가 /kg</th><th>원가 원/kg</th><th>판매가 원/kg</th><th>kg당 이익</th><th>마진율</th><th>이익 합계</th></tr></thead><tbody>' +
+    h += '<div class="tscroll lctable"><table class="dt lctb"><thead><tr><th class="l">' + (anyEta ? '도착 예정' : '번호') + '</th><th class="l">품목 · 업체</th><th>중량</th><th>단가 /kg</th><th>원가 원/kg</th><th>판매가 원/kg</th><th>kg당 손익</th><th>마진율</th><th>손익 합계</th></tr></thead><tbody>' +
       list.map(o => { const r = o.row;
         return '<tr class="lc-' + o.st + '"><td class="l">' + etaTxt(r) + '</td><td class="l"><b>' + fxEsc(r.item) + '</b>' + (r.brand ? ' · ' + fxEsc(r.brand) : '') + stTag(o) + '<div class="lcsub">' + [r.lc ? 'L/C ' + fxEsc(r.lc) : '', r.open ? '개설 ' + lcMd(r.open) : '', r.origin ? fxEsc(r.origin) : '', r.note ? fxEsc(r.note.slice(0, 60)) : ''].filter(Boolean).join(' · ') + '</div></td>' +
           '<td class="num">' + lcTon(r.kg) + '</td><td class="num">' + (r.price > 0 ? fxEsc(r.cur) + ' ' + lcFmt(r.price, r.price < 10 ? 2 : 0) : '—') + (r.fileRate ? '<div class="lcsub">엑셀 ' + lcFmt(r.fileRate, 0) + ' + ' + lcFmt(r.fileFee, 0) + '</div>' : '') + '</td>' +
@@ -4664,18 +4664,18 @@ function lcMainHtml(d, rows) {
       '</tbody></table></div>';
     h += '<ul class="lccards">' + list.map(o => { const r = o.row;
       return '<li class="lc-' + o.st + '"><div class="lcc-h"><b>' + fxEsc(r.item) + (r.brand ? ' · ' + fxEsc(r.brand) : '') + '</b><span class="' + (o.m ? (o.m.hi < 0 ? 'lcneg' : o.st === 'ok' ? 'lcpos' : 'lcthin') : 'lcsub') + '">' + (o.p ? lcRange(o.p.lo, o.p.hi, 1) + '%' : o.cost ? '판매가 없음' : '원가 없음') + '</span></div>' +
-        '<div class="lcsub">' + etaTxt(r) + ' 도착 · ' + lcTon(r.kg) + ' · ' + fxEsc(r.cur) + ' ' + lcFmt(r.price, r.price < 10 ? 2 : 0) + (o.m ? ' · 이익 ' + lcRange(o.profLo / 1e6, o.profHi / 1e6, 1) + '백만' : '') + '</div>' +
+        '<div class="lcsub">' + etaTxt(r) + ' 도착 · ' + lcTon(r.kg) + ' · ' + fxEsc(r.cur) + ' ' + lcFmt(r.price, r.price < 10 ? 2 : 0) + (o.m ? ' · 손익 ' + lcRange(o.profLo / 1e6, o.profHi / 1e6, 1) + '백만' : '') + '</div>' +
         '<div>' + stTag(o) + (o.cost ? ' 원가 ' + lcRange(o.cost.lo, o.cost.hi, 0) : ' ' + fxEsc(o.why)) + (o.sale.v > 0 ? ' → 판매 ' + lcFmt(o.sale.v, 0) : ' · ' + fxEsc(o.sale.why)) + '</div></li>'; }).join('') + '</ul>';
     const hid = calc.length - onCalc.length;
     if (hid) h += '<p class="lcsub" style="margin-top:8px">체크 안 한 품목 ' + hid + '건은 숨겼습니다. <button type="button" class="lclink" data-lcact="all">모두 보기</button></p>';
   } else h += '<p class="imp-s">체크한 품목의 신용장이 없습니다.</p>';
-  h += '<p class="lcsub" style="margin-top:8px">kg당 이익 = 판매가 − 원가, 이익 합계 = 수량 × kg당 이익, 마진율 = 이익 ÷ 판매가. 마진율이 ' + cfg.thin + '% 미만이면 마진 거의 없음, 결제 차이·환율에 따라 손실이 날 수 있으면 손실 가능, 범위 전체가 손실이면 손실 예상. 판매가는 지금 시세라 도착할 때 시세와 다를 수 있습니다.</p></details>';
+  h += '<p class="lcsub" style="margin-top:8px">kg당 손익 = 판매가 − 원가, 손익 합계 = 중량 × kg당 손익, 마진율 = kg당 손익 ÷ 판매가. 마진율이 ' + cfg.thin + '% 미만이면 마진 거의 없음, 결제 차이·환율에 따라 손실이 날 수 있으면 손실 가능, 범위 전체가 손실이면 손실 예상. ' + (fileMode ? '판매가는 엑셀에 적힌 값(예정 판매가)입니다.' : '판매가는 지금 기준이라 도착할 때 판매가와 다를 수 있습니다.') + '</p></details>';
   // 4) 월별 합계 + 확인할 것
   const byM = new Map();
   list.forEach(o => { const k = o.row.eta ? o.row.eta.slice(0, 7) : ''; if (!byM.has(k)) byM.set(k, []); byM.get(k).push(o); });
   const mk = Array.from(byM.keys()).sort((a, b) => (a || '9999') < (b || '9999') ? -1 : 1);
   h += '<div class="lclay">' + (!anyEta ? '' : '<div class="card"><div class="ch"><span class="ct">도착 예정 월별 합계' + (on.length < items.length ? ' <span class="lcsub">체크한 품목</span>' : '') + '</span><span class="lcsub">결제·입고가 몰리는 달을 미리 봅니다</span></div>' +
-    (mk.length ? '<div class="tscroll"><table class="dt lcmon"><thead><tr><th class="l">도착 달</th><th>건수</th><th>물량</th><th>드는 돈(원가 합계)</th><th>예상 이익</th><th>마진율</th></tr></thead><tbody>' +
+    (mk.length ? '<div class="tscroll"><table class="dt lcmon"><thead><tr><th class="l">도착 달</th><th>건수</th><th>물량</th><th>드는 돈(원가 합계)</th><th>예상 손익</th><th>마진율</th></tr></thead><tbody>' +
       mk.map(k => { const a = lcAgg(byM.get(k)); return '<tr><td class="l"><b>' + (k ? k.slice(0, 4) + '년 ' + (+k.slice(5, 7)) + '월' : '도착일 없음') + '</b></td><td>' + a.n + '건</td><td class="num">' + lcTon(a.kg) + '</td><td class="num">' + (a.nCost ? lcRange(a.costLo / 1e6, a.costHi / 1e6, 1) + '백만' : '—') + (a.nCost && a.nCost < a.n ? '<div class="lcsub">환율 있는 ' + a.nCost + '건</div>' : '') + '</td>' +
         '<td class="num ' + (a.nSale ? (a.profHi < 0 ? 'lcneg' : 'lcpos') : '') + '">' + (a.nSale ? lcRange(a.profLo / 1e6, a.profHi / 1e6, 1) + '백만' : '판매가 없음') + (a.nSale && a.nSale < a.n ? '<div class="lcsub">판매가 있는 ' + a.nSale + '건</div>' : '') + '</td><td class="num">' + (a.pLo != null ? lcRange(a.pLo, a.pHi, 1) + '%' : '—') + '</td></tr>'; }).join('') +
       '</tbody></table></div>' : '<p class="imp-s">체크한 품목이 없습니다.</p>') + '</div>');
@@ -4734,17 +4734,17 @@ function lcRulesHtml(calc, d, mainSet, fileMode) {
   return h + '</details>';
 }
 function lcRulesSave(d, msg) { d.rules = (d.rules || []).filter(r => r && lcText(r.item) && r.price > 0).map(r => ({ item: lcText(r.item).slice(0, 60), also: lcText(r.also).slice(0, 120), price: Math.round(r.price) })); return lcSave(d, msg); }
-// 맨 위: 대략 버는 돈 (계산할 품목 = 기본은 주력 품목). 가운데 값을 크게, 범위는 작게
+// 맨 위: 예상 매출이익 (계산할 품목 = 기본은 주력 품목). 가운데 값을 크게, 범위는 작게
 function lcHeadHtml(on, A, allA, auto, main, calc) {
   const pct = (a, b) => b ? lcFmt(a / b * 100, 0) + '%' : '—';
   const totKg = allA.kg;
   let h = '<div class="card lchead"><div class="lch-l"><div class="lcsub">' + (auto ? '주력 품목 ' + on.length + '개 기준 (전체 물량의 ' + pct(A.kg, totKg) + ')' : '고른 품목 ' + on.length + '개 기준 (전체 물량의 ' + pct(A.kg, totKg) + ')') + '</div>' +
-    '<div class="lch-t">대략 버는 돈</div>' +
+    '<div class="lch-t">예상 매출이익</div>' +
     '<div class="lch-big' + (A.nSale && A.profHi < 0 ? ' lcneg' : '') + '">' + (A.nSale ? '약 ' + lcAbout(A.profLo, A.profHi) : '판매가를 넣으면 계산') + '</div>' +
     (A.nSale ? '<div class="lch-s">범위 ' + lcRange(A.profLo / 1e6, A.profHi / 1e6, 0) + '백만원 · 마진율 ' + lcRange(A.pLo, A.pHi, 1) + '%</div>' : '') +
     '<div class="lcsub">' + (A.nSale < A.n ? '판매가가 있는 물량 ' + pct(A.kgSale, A.kg) + '(' + lcTon(A.kgSale) + ')로 계산했습니다. 나머지는 판매가 규칙에서 넣으면 더해집니다.' : '계산할 품목 모두 판매가가 있습니다.') + ' ' + (lcCfg().saleLo || lcCfg().saleHi ? '도착 때 판매가 변동 ' + lcCfg().saleLo + ' ~ ' + lcCfg().saleHi + '%를 넣어 계산했습니다.' : '판매가는 지금 기준이라 대략값입니다 (아래 계산 기준에서 도착 때 판매가 변동 %를 넣을 수 있음).') + '</div>' +
     (allA.nSale && (on.length || allA.nSale !== A.nSale) ? '<div class="lcsub">모든 품목(판매가 있는 ' + lcTon(allA.kgSale) + ')이면 약 ' + lcAbout(allA.profLo, allA.profHi) + '</div>' : '') +
-    '</div><div class="lch-r"><table class="dt lchtb"><thead><tr><th class="l">품목</th><th>물량</th><th>평균 판매가</th><th>마진율</th><th>대략 이익</th></tr></thead><tbody>' +
+    '</div><div class="lch-r"><table class="dt lchtb"><thead><tr><th class="l">품목</th><th>물량</th><th>평균 판매가</th><th>마진율</th><th>예상 매출이익</th></tr></thead><tbody>' +
     on.map(x => { const a = lcAgg(x.list);
       const br = new Map(); x.list.forEach(o => { const b = o.row.brand || ''; br.set(b, (br.get(b) || 0) + o.row.kg); });
       const top = Array.from(br.entries()).filter(e => e[0]).sort((p, q) => q[1] - p[1]).slice(0, 2).map(e => e[0]);
@@ -4766,8 +4766,8 @@ function lcFileHeadHtml(calc, A, d, items, nowCalc, cfg) {
   const mid = A.nSale ? (A.profLo + A.profHi) / 2 : null, ft = d.fileTotal;
   const plain = LC.mode === 'file' && !(cfg.saleLo || cfg.saleHi);
   const same = plain && ft && A.nSale && Math.abs(A.profLo - ft.value) <= Math.max(1, Math.abs(ft.value) * 1e-9);
-  let h = '<div class="card lchead lcfhead"><div class="lch-l"><div class="lcsub">' + (LC.mode === 'file' ? '엑셀의 판매가 − 예상단가, × 중량' : LC.mode === 'fc' ? '2~3개월 뒤 예상 환율로 다시 계산 (참고)' : '지금 환율로 다시 계산 (참고)') + (cfg.saleLo || cfg.saleHi ? ' · 판매가 변동 ' + cfg.saleLo + ' ~ ' + cfg.saleHi + '%' : '') + '</div>' +
-    '<div class="lch-t">손익 합계</div>' +
+  let h = '<div class="card lchead lcfhead"><div class="lch-l"><div class="lcsub">' + (LC.mode === 'file' ? '(판매가 − 예상단가) × 중량, 엑셀 값 그대로' : LC.mode === 'fc' ? '2~3개월 뒤 예상 환율로 다시 계산 (참고)' : '지금 환율로 다시 계산 (참고)') + (cfg.saleLo || cfg.saleHi ? ' · 판매가 변동 ' + cfg.saleLo + ' ~ ' + cfg.saleHi + '%' : '') + '</div>' +
+    '<div class="lch-t">예상 손익 합계</div>' +
     '<div class="lch-big' + (mid < 0 ? ' lcneg' : '') + '">' + (A.nSale ? lcWonKr(mid) : '판매가가 없음') + '</div>' +
     (A.nSale ? '<div class="lch-s">' + lcRange(A.profLo, A.profHi, 0) + '원 · 마진율 ' + lcRange(A.pLo, A.pHi, 1) + '%</div>' : '') +
     (ft ? (plain ? '<div class="' + (same ? 'lcok' : 'lcneg') + '">' + (same ? '엑셀 "' + fxEsc(ft.label) + '" 칸 ' + lcFmt(ft.value, 0) + '원과 같습니다' : '엑셀 "' + fxEsc(ft.label) + '" 칸 ' + lcFmt(ft.value, 0) + '원과 ' + lcFmt(A.profLo - ft.value, 0) + '원 다릅니다') + '</div>' : '<div class="lcsub">엑셀 "' + fxEsc(ft.label) + '" 칸: ' + lcFmt(ft.value, 0) + '원 (엑셀 그대로 기준)</div>') : '') +
@@ -4808,7 +4808,7 @@ function lcItemCard(x) {
   }).join('');
   return '<div class="lcit"><div class="lcit-h"><b>' + fxEsc(x.name) + '</b><span class="lcsub">' + a.n + '건 · ' + lcTon(a.kg) + '</span><span class="p' + (a.pLo == null ? ' lcsub' : a.profHi < 0 ? ' lcneg' : '') + '">' + (a.pLo != null ? lcRange(a.pLo, a.pHi, 1) + '%' : '판매가 없음') + '</span></div>' +
     '<div class="lcit-k"><span>평균 원가 <b>' + (a.nCost ? lcRange(a.avgCostLo, a.avgCostHi, 0) : '—') + '</b></span><span>평균 판매가 <b>' + (a.nSale ? lcFmt(a.avgSale, 0) : '—') + '</b></span>' +
-    '<span>예상 이익 <b class="' + (a.nSale ? (a.profHi < 0 ? 'lcneg' : 'lcpos') : '') + '">' + (a.nSale ? lcRange(a.profLo / 1e6, a.profHi / 1e6, 1) + '백만' : '—') + '</b></span><span>원가 합계 ' + (a.nCost ? lcRange(a.costLo / 1e6, a.costHi / 1e6, 1) + '백만' : '—') + '</span></div>' +
+    '<span>예상 손익 <b class="' + (a.nSale ? (a.profHi < 0 ? 'lcneg' : 'lcpos') : '') + '">' + (a.nSale ? lcRange(a.profLo / 1e6, a.profHi / 1e6, 1) + '백만' : '—') + '</b></span><span>원가 합계 ' + (a.nCost ? lcRange(a.costLo / 1e6, a.costHi / 1e6, 1) + '백만' : '—') + '</span></div>' +
     (a.nSale && a.nSale < a.n ? '<div class="lcsub">마진·이익은 판매가가 있는 ' + a.nSale + '건 기준</div>' : '') +
     '<div class="lcbrs">' + brands + '</div></div>';
 }
@@ -4826,7 +4826,7 @@ function lcChecksHtml(all, cfg, sel) {
   if (rest.length) {
     const c = k => rest.filter(o => o.st === k).length;
     const parts = [['손실 예상', c('loss')], ['손실 가능', c('risk')], ['마진 거의 없음', c('thin')], ['판매가 없음', c('nosale')]].filter(x => x[1]).map(x => x[0] + ' ' + x[1] + '줄');
-    if (parts.length) out.push(['info', '<b>그 밖의 품목 ' + rest.length + '줄</b>: ' + parts.join(', ') + ' (대략 계산에는 빠짐)']);
+    if (parts.length) out.push(['info', '<b>그 밖의 품목 ' + rest.length + '줄</b>: ' + parts.join(', ') + ' (예상 매출이익 계산에서 빠짐)']);
   }
   calc.filter(o => o.st === 'norate').forEach(o => out.push(['loss', nm(o) + '<br>원가 계산 안 됨: ' + fxEsc(o.why)]));
   if (!out.length) return '<div class="info">손실·저마진·판매가 없는 신용장이 없습니다.</div>';
@@ -5181,7 +5181,7 @@ function installPWA() {
   }
 }
 </script>
-<footer class="verline">화면 v405 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v406 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>
