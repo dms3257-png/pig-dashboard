@@ -663,6 +663,11 @@ html.gated body{overflow:hidden}
 @media (max-width:640px){.lcgtb th:nth-child(3),.lcgtb td:nth-child(3),.lcgtb th:nth-child(4),.lcgtb td:nth-child(4){display:none}.lcgtb{width:100%}.lcgtb td.l,.lcgtb td.l b,.lcgtb td .lcsub{white-space:normal}.lcgtb td.l{min-width:96px}.lcseg{flex-wrap:wrap}}
 .lcnow{margin-top:6px;padding:9px 11px;border-radius:8px;background:#0f172a;font-size:.8rem;line-height:1.55}
 @media (min-width:641px){.lcnow{background:#F3F5F7}}
+.lcfbox{display:flex;align-items:center;gap:12px;margin-top:12px;padding:12px 14px;border:1px solid #334155;border-radius:10px;flex-wrap:wrap}.lcf-l{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:3px}
+.lcf-name{font-size:1.05rem;font-weight:800;word-break:break-all}.lcf-old{font-size:.78rem;color:#fbbf24;margin-top:2px}
+.lcfhist{margin-top:8px}.lcfhist>summary{cursor:pointer;font-size:.82rem;font-weight:700;padding:6px 0}.lcfhist ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.lcfhist li{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:8px 10px;border-radius:8px;background:#0f172a;font-size:.84rem;flex-wrap:wrap}.lcfhist li>div{min-width:0;word-break:break-all}.lcfhist .mbtn{margin-top:0}
+@media (min-width:641px){.lcfbox{border-color:#E2E6EB}.lcf-old{color:#A9530A}.lcfhist li{background:#F3F5F7}}
 .lcfixbtn{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.lcfixbtn .mbtn{margin-top:0}.lconly{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;margin:4px 0 8px;min-height:32px}#page-trade .ct .lcsub{white-space:normal}
 .lcmon td.l{white-space:nowrap}
 .lcmsg{margin:0 0 12px}
@@ -4565,10 +4570,15 @@ async function lcLoadRates() {
   } else LC_CALC_CURS.forEach(c => { LC.fcWhy[c] = '수입 타이밍 계산을 받지 못함: ' + lcWhy(b); });
   LC.fc = fc;
 }
+// 이전에 올린 파일 목록 (실패해도 화면은 그대로, 목록 칸에 이유만)
+async function lcLoadHist() {
+  const r = await lcFetch('GET', '/api/lc/history');
+  LC.hist = r.j && r.j.ok ? r.j.list : null; LC.histWhy = r.j && r.j.ok ? '' : lcWhy(r);
+}
 async function lcLoad() {
   LC.inited = true;
   lcRender();
-  const [r] = await Promise.all([lcFetch('GET', '/api/lc'), lcLoadRates()]);
+  const [r] = await Promise.all([lcFetch('GET', '/api/lc'), lcLoadRates(), lcLoadHist()]);
   if (r.j && r.j.ok) { LC.off = ''; LC.rev = r.j.rev; LC.data = r.j.data; LC.by = r.j.by || ''; LC.at = r.j.at || ''; }
   else LC.off = r.s === 503 ? '함께 보기 데이터베이스가 설정돼야 신용장 자료를 저장할 수 있습니다.' : r.s === 401 ? '로그인이 필요합니다.' : '신용장 자료를 받지 못했습니다: ' + lcWhy(r);
   lcRender();
@@ -4601,16 +4611,34 @@ function lcRender() {
     '<label class="mbtn imp-pri' + (LC.busy ? ' dis' : '') + '">' + (LC.busy === 'read' ? '엑셀 읽는 중' : '신용장 엑셀 올리기') + '<input type="file" id="lc-file" accept=".xlsx,.xlsm,.xls,.csv" hidden' + (LC.busy ? ' disabled' : '') + '></label>' +
     '<span class="lchint">또는 엑셀 파일을 이 화면에 끌어다 놓기</span>' +
     (!LC.draft && !LC.busy ? '<button type="button" class="mbtn" data-lcact="manual">' + (rows.length ? '줄 고치기' : '표 직접 입력') + '</button>' : '') +
-    '<span class="lcfile">' + (d && d.file ? fxEsc(d.file.name) + (d.file.sheet ? ' (' + fxEsc(d.file.sheet) + ' 시트)' : '') + ' · ' : '') +
-    (rows.length ? fxEsc(LC.at) + ' 저장' + (LC.by ? ' · ' + fxEsc(LC.by) : '') : '아직 저장한 신용장이 없습니다') + '</span>' +
-    (d && d.file && d.file.fileId ? '<a class="mbtn lcdl" href="/api/files/' + encodeURIComponent(d.file.fileId) + '?dl=1" download="' + fxEsc(d.file.name) + '">원본 받기</a>' : d && d.file && d.file.origWhy ? '<span class="lcsub">' + fxEsc(d.file.origWhy) + '</span>' : '') +
-    '</div></div>';
+    '</div>' + lcFileBoxHtml(d, rows) + '</div>';
   if (LC.draft) h += lcDraftHtml();
   else if (rows.length) h += lcMainHtml(d, rows);
   else h += '<div class="card"><p class="imp-s">신용장개설현황 엑셀(.xlsx .xls .csv)을 올리면 품목·수량·단가·통화·도착일 칸을 찾아 표로 보여 줍니다. 확인하고 저장하면 신용장별 원가와 예상 마진을 계산합니다. 엑셀이 없으면 [표 직접 입력]으로 넣어도 됩니다.</p></div>';
   wrap.innerHTML = h;
 }
 
+// ── 지금 올라가 있는 파일 + 이전에 올린 파일 ──
+const lcSize = b => (b > 0 ? (b >= 1048576 ? lcFmt(b / 1048576, 1) + 'MB' : Math.max(1, Math.round(b / 1024)).toLocaleString('ko-KR') + 'KB') : '');
+function lcFileBoxHtml(d, rows) {
+  const f = d && d.file;
+  if (!rows.length && !f) return '<div class="lcsub" style="margin-top:10px">아직 올린 신용장 파일이 없습니다</div>';
+  const fileMode = rows.some(r => r.est > 0);
+  const dl = x => x && x.fileId ? '<a class="mbtn lcdl" href="/api/files/' + encodeURIComponent(x.fileId) + '?dl=1" download="' + fxEsc(x.name || '신용장.xlsx') + '">원본 받기</a>' : '';
+  let h = '<div class="lcfbox"><div class="lcf-l"><div class="lcsub">지금 올라가 있는 파일</div>' +
+    '<div class="lcf-name">' + (f ? fxEsc(f.name) : '직접 입력한 표') + '</div>' +
+    '<div class="lcsub">' + [f && f.sheet ? fxEsc(f.sheet) + ' 시트' : '', f && f.size ? lcSize(f.size) : '', rows.length + '줄', LC.at ? fxEsc(LC.at) + ' 저장' : '', LC.by ? fxEsc(LC.by) : ''].filter(Boolean).join(' · ') + '</div>' +
+    (f && !fileMode ? '<div class="lcf-old">엑셀의 예상단가·판매가 칸을 읽지 않은 자료입니다. 그런 칸이 있는 파일이면 다시 올리면 엑셀 값 그대로 계산합니다.</div>' : f && fileMode ? '<div class="lcsub">엑셀의 예상단가·판매가로 계산 중</div>' : '') +
+    (f && f.origWhy ? '<div class="lcsub">' + fxEsc(f.origWhy) + '</div>' : '') + '</div>' + (f ? dl(f) : '') + '</div>';
+  // 이전에 올린 파일: 저장본마다 기록되므로 같은 파일(원본 번호·이름)은 가장 최근 한 번만, 지금 파일은 뺌
+  if (LC.hist) {
+    const seen = new Set([f ? (f.fileId || 'n:' + f.name) : '']), list = [];
+    LC.hist.forEach(x => { if (!x.file) return; const k = x.file.fileId || 'n:' + x.file.name; if (seen.has(k)) return; seen.add(k); list.push(x); });
+    if (list.length) h += '<details class="lcfhist" data-lcopen="hist"' + (LC.open.hist ? ' open' : '') + '><summary>이전에 올린 파일 ' + list.length + '개</summary><ul>' +
+      list.slice(0, 10).map(x => '<li><div><b>' + fxEsc(x.file.name) + '</b><div class="lcsub">' + [x.file.sheet ? fxEsc(x.file.sheet) + ' 시트' : '', x.file.size ? lcSize(x.file.size) : '', x.n + '줄', fxEsc(x.at) + ' 저장', fxEsc(x.by)].filter(Boolean).join(' · ') + '</div></div>' + (dl(x.file) || '<span class="lcsub">원본 없음</span>') + '</li>').join('') + '</ul></details>';
+  } else if (LC.histWhy) h += '<div class="lcsub" style="margin-top:6px">이전에 올린 파일 목록을 받지 못했습니다: ' + fxEsc(LC.histWhy) + '</div>';
+  return h;
+}
 // ── 저장된 자료 화면 ──
 function lcMainHtml(d, rows) {
   // 엑셀에 예상단가(원가)가 있으면 '엑셀 그대로'가 기본. 지금 환율·예상 환율은 참고로 바꿔 보기
@@ -5032,7 +5060,7 @@ async function lcSave(doc, okMsg) {
   LC.busy = 'save'; lcRender();
   const r = await lcFetch('PUT', '/api/lc', { base: LC.rev, data: doc });
   LC.busy = '';
-  if (r.j && r.j.ok) { LC.rev = r.j.rev; LC.data = doc; LC.by = r.j.by || ''; LC.at = r.j.at || ''; LC.draft = null; lcSetMsg(okMsg, 'info'); return true; }
+  if (r.j && r.j.ok) { LC.rev = r.j.rev; LC.data = doc; LC.by = r.j.by || ''; LC.at = r.j.at || ''; LC.draft = null; lcSetMsg(okMsg, 'info'); lcLoadHist().then(lcRender); return true; }
   if (r.s === 409 && r.j && r.j.current) { LC.rev = r.j.current.rev; LC.data = r.j.current.data; LC.by = r.j.current.by || ''; LC.at = r.j.current.at || ''; const cm = '그 사이 ' + (r.j.current.by || '다른 사람') + ' 쪽에서 신용장 자료를 바꿔 최신 자료로 바꿨습니다. 다시 저장해 주세요.'; if (LC.draft) { lcSaveStop(cm); return false; } lcSetMsg(cm, 'warn'); return false; }
   if (LC.draft) { lcSaveStop('저장하지 못했습니다: ' + lcWhy(r)); return false; }
   lcSetMsg('저장하지 못했습니다: ' + lcWhy(r), 'bad'); return false;
@@ -5191,7 +5219,7 @@ function installPWA() {
   }
 }
 </script>
-<footer class="verline">화면 v408 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v409 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>

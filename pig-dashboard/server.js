@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.14.0
+// server.js - 수안푸드 지육가 대시보드 v3.15.0
+// v3.15.0: GET /api/lc/history — 이전에 올린 신용장 파일 목록(이름·시트·줄 수·원본 번호)
 // v3.14.0: 수출국 위험 뉴스 — Google 뉴스 503 대비 재시도·브라우저 요청 머리글, Bing 뉴스 RSS 도 함께 검색해 합침
 // v3.13.0: 무역 신용장 줄에 엑셀의 예상단가·판매가·손익총액·환율·부대비용·Term·번호, 파일 총계(fileTotal) 저장 허용
 // v3.12.0: 무역 계산 기준에 도착 때 판매가 변동(saleLo·saleHi, -50~50%) 허용
@@ -2017,7 +2018,7 @@ app.get('/api/risk-news', async (_, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.14.0' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.15.0' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -3401,6 +3402,16 @@ app.get('/api/lc', async (req, res) => {
   try { res.json(Object.assign({ ok: true }, await lcGetDoc())); }
   catch (e) { res.status(500).json(teamFailMsg(e)); }
 });
+// 이전에 올린 신용장 파일 (저장본마다 파일 이름·시트·줄 수·원본 번호만. 같은 파일은 화면에서 하나로 묶음)
+app.get('/api/lc/history', async (req, res) => {
+  if (!teamAuth(req, res)) return;
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const rows = (await teamQ("SELECT id, rev, by_name, updated_at, ((body::jsonb)->'file')::text AS file, jsonb_array_length((body::jsonb)->'rows') AS n FROM team_shared_hist WHERE k = $1 ORDER BY id DESC LIMIT " + TEAM_HIST_KEEP, [LC_DOC])).rows;
+    res.json({ ok: true, list: rows.map(r => { let f = null; try { f = r.file && r.file !== 'null' ? JSON.parse(r.file) : null; } catch (e) {}
+      return { rev: Number(r.rev), by: r.by_name || '', at: kstStamp(r.updated_at), n: Number(r.n) || 0, file: f && typeof f === 'object' ? { name: String(f.name || '').slice(0, 120), sheet: f.sheet ? String(f.sheet).slice(0, 60) : '', fileId: f.fileId ? String(f.fileId) : null, size: Number(f.size) || null } : null }; }) });
+  } catch (e) { res.status(500).json(teamFailMsg(e)); }
+});
 app.put('/api/lc', async (req, res) => {
   const u = teamAuth(req, res); if (!u) return;
   if (!teamSameOrigin(req)) return res.status(403).json({ ok: false, error: '다른 사이트에서 온 요청은 받지 않습니다' });
@@ -3453,7 +3464,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.14.0', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.15.0', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -3680,7 +3691,7 @@ module.exports = {
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.14.0 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.15.0 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {
