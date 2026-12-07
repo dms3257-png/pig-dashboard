@@ -915,7 +915,7 @@ html.gated body{overflow:hidden}
     <div class="ch"><span class="ct">수출국 위험 알림 — 질병·수입 금지·관세 보도</span><span class="tag tz" id="tag-risk">확인 중</span></div>
     <div id="risk-filter" class="rk-f"></div>
     <div id="risk-list"><div class="lding"><span class="spin" aria-hidden="true"></span> 뉴스 확인 중...</div></div>
-    <p class="fn" style="margin-top:8px">※ Google 뉴스 검색에서 제목에 <b>주요 수출국</b>과 <b>위험 주제(아프리카돼지열병·구제역·수입 금지·관세)</b>가 함께 들어간 기사만 모았습니다. 제목만 보여주며 내용·사실 여부는 원문과 공식 발표(<a href="https://www.qia.go.kr" target="_blank" rel="noopener noreferrer" style="color:#60a5fa">농림축산검역본부</a>, <a href="https://www.woah.org/en/disease/african-swine-fever/" target="_blank" rel="noopener noreferrer" style="color:#60a5fa">WOAH</a>)로 확인하세요.</p>
+    <p class="fn" style="margin-top:8px">※ Google·Bing 뉴스 검색에서 제목에 <b>주요 수출국</b>과 <b>위험 주제(아프리카돼지열병·구제역·수입 금지·관세)</b>가 함께 들어간 기사만 모았습니다. 제목만 보여주며 내용·사실 여부는 원문과 공식 발표(<a href="https://www.qia.go.kr" target="_blank" rel="noopener noreferrer" style="color:#60a5fa">농림축산검역본부</a>, <a href="https://www.woah.org/en/disease/african-swine-fever/" target="_blank" rel="noopener noreferrer" style="color:#60a5fa">WOAH</a>)로 확인하세요.</p>
   </div>
   <div class="card">
     <div class="ch"><span class="ct" style="font-size:.9rem">수입육 시장 AI 통합 분석</span><span class="amdl" id="m-market">—</span></div>
@@ -1617,7 +1617,7 @@ async function loadCustoms(cur) {
   wrap.innerHTML = h;
 }
 
-// ── 수출국 위험 알림 (서버 /api/risk-news — Google 뉴스 RSS, 제목·링크만) ──
+// ── 수출국 위험 알림 (서버 /api/risk-news — Google·Bing 뉴스 RSS, 제목·링크만) ──
 const RK_TOPIC_CLS = { '아프리카돼지열병': 'rk-ASF', '구제역': 'rk-FMD', '수입 금지·중단': 'rk-BAN', '관세': 'rk-TAR' };
 let riskData = null, riskSel = 'ALL', riskAll = false;
 const RK_SHOW = 10;   // 처음엔 최신 10건만, 나머지는 더보기
@@ -1633,6 +1633,7 @@ function renderRisk() {
     i.countries.map(c => '<span>' + fxEsc(c.name) + '</span>').join('') + i.topics.map(t => '<span class="rk-t ' + (RK_TOPIC_CLS[t] || '') + '">' + fxEsc(t) + '</span>').join('') + '</div></div>').join('') +
       (more > 0 ? '<button type="button" class="rk-more" data-rkmore="1" aria-expanded="false">더보기 (' + more + '건 더)</button>' : riskAll && items.length > RK_SHOW ? '<button type="button" class="rk-more" data-rkmore="0" aria-expanded="true">접기 (최신 ' + RK_SHOW + '건만 보기)</button>' : '')
     : '<p style="color:#94a3b8;font-size:.86rem;padding:12px 0">최근 30일 동안 조건에 맞는 보도가 없습니다.</p>';
+  if (d.errors && d.errors.length) list.innerHTML += '<p class="fn" style="color:#fbbf24;margin-top:6px">일부 검색은 받지 못했습니다 (' + d.errors.map(fxEsc).join(' / ') + '). ' + (d.sources && d.sources.length ? fxEsc(d.sources.join('·')) + ' 결과만 보여 줍니다.' : '') + '</p>';
 }
 async function loadRisk() {
   const tag = document.getElementById('tag-risk'), tagC = document.getElementById('tag-risk-cnt'), cnt = document.getElementById('risk-counts'), list = document.getElementById('risk-list');
@@ -1646,7 +1647,7 @@ async function loadRisk() {
   }
   riskData = j.data;
   const d = riskData;
-  tag.className = 'tag tg'; tag.textContent = d.items.length + '건 · ' + fxEsc(d.fetchedAt || '');
+  tag.className = 'tag tg'; tag.textContent = d.items.length + '건 · ' + (d.fetchedAt || '') + (d.sources && d.sources.length ? ' · ' + d.sources.map(x => x.replace(/ 뉴스$/, '')).join('·') : '');
   tagC.className = 'tag ' + (d.items.length ? 'to' : 'tg'); tagC.textContent = d.items.length ? '보도 있음' : '보도 없음';
   const codes = Object.keys(d.counts).sort((a, b) => d.counts[b].n - d.counts[a].n);
   const mx = Math.max(1, ...codes.map(c => d.counts[c].n));
@@ -5190,7 +5191,7 @@ function installPWA() {
   }
 }
 </script>
-<footer class="verline">화면 v407 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v408 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>

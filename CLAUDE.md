@@ -20,7 +20,7 @@
 
 - 앱 파일은 모두 `pig-dashboard/` 폴더에 있다(Render Root Directory). 저장소 맨 위 파일은 배포되지 않는다.
 - `pig-dashboard/server.js`: Express 서버 한 파일.
-  - 시세 수집: 네이버 환율, Yahoo 선물, KAMIS, EU 지육가, 관세청, 뉴스.
+  - 시세 수집: 네이버 환율, Yahoo 선물, KAMIS, EU 지육가, 관세청, 뉴스. 수출국 위험 뉴스는 Google·Bing 뉴스 RSS 를 같이 검색해 합친다(503 이면 한 번 더 시도).
   - 수입 타이밍 판정: `analyzeImportTiming`, 기준은 `TIMING_CFG`.
     - 주 근거: 원/달러·원/유로·CME 린호그·월별 돈육 수입량.
     - 보조 근거: 항목마다 ±1, 합계 ±2 상한.

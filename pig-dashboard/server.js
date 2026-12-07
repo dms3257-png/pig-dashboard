@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.13.0
+// server.js - 수안푸드 지육가 대시보드 v3.14.0
+// v3.14.0: 수출국 위험 뉴스 — Google 뉴스 503 대비 재시도·브라우저 요청 머리글, Bing 뉴스 RSS 도 함께 검색해 합침
 // v3.13.0: 무역 신용장 줄에 엑셀의 예상단가·판매가·손익총액·환율·부대비용·Term·번호, 파일 총계(fileTotal) 저장 허용
 // v3.12.0: 무역 계산 기준에 도착 때 판매가 변동(saleLo·saleHi, -50~50%) 허용
 // v3.11.0: 무역 판매가 규칙(rules: 품목 + 함께 있는 글자 → 판매가)과 줄 메모(note) 저장 허용
@@ -1810,10 +1811,26 @@ const RISK_TOPICS = [
   { key: 'BAN', name: '수입 금지·중단', re: /(수입|수출)[^.,·…\n]{0,8}(금지|중단|제한)|\bban(s|ned)?\b|suspend|halt/i },
   { key: 'TARIFF', name: '관세', re: /관세|tariff/i },
 ];
+// v3.14.0: Google 뉴스가 클라우드 서버 주소에 503 을 자주 줘서 Bing 뉴스 RSS 도 같이 검색해 합침 (둘 다 실제 기사 제목·링크)
+const RISK_Q = {
+  ko: '(아프리카돼지열병 OR 구제역 OR 돼지고기 수입금지 OR 돼지고기 관세) (' + RISK_COUNTRIES.map(c => c.ko[0]).join(' OR ') + ')',
+  en: '("African swine fever" OR "foot-and-mouth" OR "pork ban" OR "pork tariff") (' + RISK_COUNTRIES.map(c => c.en[0].includes(' ') ? '"' + c.en[0] + '"' : c.en[0]).join(' OR ') + ') pork',
+};
 const RISK_FEEDS = [
-  { lang: 'ko', url: 'https://news.google.com/rss/search?q=' + encodeURIComponent('(아프리카돼지열병 OR 구제역 OR 돼지고기 수입금지 OR 돼지고기 관세) (' + RISK_COUNTRIES.map(c => c.ko[0]).join(' OR ') + ') when:30d') + '&hl=ko&gl=KR&ceid=KR:ko' },
-  { lang: 'en', url: 'https://news.google.com/rss/search?q=' + encodeURIComponent('("African swine fever" OR "foot-and-mouth" OR "pork ban" OR "pork tariff") (' + RISK_COUNTRIES.map(c => c.en[0].includes(' ') ? '"' + c.en[0] + '"' : c.en[0]).join(' OR ') + ') pork when:30d') + '&hl=en-US&gl=US&ceid=US:en' },
+  { id: 'g-ko', name: 'Google 한국어 뉴스', lang: 'ko', url: 'https://news.google.com/rss/search?q=' + encodeURIComponent(RISK_Q.ko + ' when:30d') + '&hl=ko&gl=KR&ceid=KR:ko' },
+  { id: 'g-en', name: 'Google 영문 뉴스', lang: 'en', url: 'https://news.google.com/rss/search?q=' + encodeURIComponent(RISK_Q.en + ' when:30d') + '&hl=en-US&gl=US&ceid=US:en' },
+  { id: 'b-ko', name: 'Bing 한국어 뉴스', lang: 'ko', url: 'https://www.bing.com/news/search?q=' + encodeURIComponent(RISK_Q.ko) + '&format=rss&setlang=ko-KR&cc=KR&qft=sortbydate%3d%221%22' },
+  { id: 'b-en', name: 'Bing 영문 뉴스', lang: 'en', url: 'https://www.bing.com/news/search?q=' + encodeURIComponent(RISK_Q.en) + '&format=rss&setlang=en-US&cc=US&qft=sortbydate%3d%221%22' },
 ];
+const RISK_RETRY = { attempts: 2, waitMs: 2500 };   // 503·429·502·504 면 잠깐 기다려 한 번 더
+const RISK_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+// Bing 링크는 apiclick.aspx?...&url=원문 형태 → 원문 주소만 꺼냄
+function riskLink(link) {
+  const t = String(link || '').trim();
+  const m = /^https?:\/\/(?:www\.)?bing\.com\/news\/apiclick\.aspx\?[^#]*?[?&]url=([^&#]+)/i.exec(t);
+  if (m) { try { return decodeURIComponent(m[1]); } catch (e) { return ''; } }
+  return t;
+}
 function riskTag(title) {
   const t = String(title || '');
   const countries = RISK_COUNTRIES.filter(c => c.ko.some(k => t.includes(k)) || c.en.some(k => new RegExp('(^|[^A-Za-z])' + k.replace(/\./g, '\\.') + '([^A-Za-z]|$)').test(t)));
@@ -1833,7 +1850,7 @@ function parseRiskRss(xml, lang, nowMs) {
   const re = /<item[\s>][\s\S]*?<\/item>/gi; let m;
   while ((m = re.exec(String(xml || '')))) {
     const block = m[0];
-    const rawTitle = rssText(block, 'title'), link = rssText(block, 'link'), src = rssText(block, 'source');
+    const rawTitle = rssText(block, 'title'), link = riskLink(rssText(block, 'link')), src = rssText(block, 'source') || rssText(block, 'News:Source');
     const pub = Date.parse(rssText(block, 'pubDate'));
     if (!rawTitle || !/^https:\/\//.test(link) || !isFinite(pub)) continue;
     if (nowMs - pub > 31 * 86400000 || pub - nowMs > 86400000) continue;
@@ -1850,19 +1867,27 @@ async function fetchRiskNews() {
   const c = aCache.get('risk_news');
   if (c && Date.now() - c.ts < 3 * 3600000) return c.data;
   const ce = aCache.get('risk_news_err');
-  if (ce && Date.now() - ce.ts < 10 * 60000) throw new Error(ce.msg);
-  const now = Date.now(), errors = [];
+  if (ce && Date.now() - ce.ts < 5 * 60000) throw new Error(ce.msg);
+  const now = Date.now(), errors = [], ok = [];
   const lists = await Promise.all(RISK_FEEDS.map(async f => {
-    try {
-      const r = await fetch(f.url, { headers: { 'User-Agent': 'Mozilla/5.0 (suanfood-dashboard)', 'Accept': 'application/rss+xml, application/xml, text/xml' }, signal: AbortSignal.timeout(12000) });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const xml = await r.text();
-      if (!/<rss[\s>]/i.test(xml)) throw new Error('RSS 형식이 아님');
-      return parseRiskRss(xml, f.lang, now);
-    } catch (e) { errors.push((f.lang === 'ko' ? '한국어 뉴스' : '영문 뉴스') + ': ' + e.message); return null; }
+    let last = '', tries = 0;
+    for (let a = 1; a <= RISK_RETRY.attempts; a++) {
+      tries = a;
+      try {
+        const r = await fetch(f.url, { headers: { 'User-Agent': RISK_UA, 'Accept': 'application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8', 'Accept-Language': f.lang === 'ko' ? 'ko-KR,ko;q=0.9,en;q=0.5' : 'en-US,en;q=0.9' }, signal: AbortSignal.timeout(12000) });
+        if (!r.ok) { last = 'HTTP ' + r.status; if ([429, 502, 503, 504].includes(r.status) && a < RISK_RETRY.attempts) { await new Promise(z => setTimeout(z, RISK_RETRY.waitMs)); continue; } throw new Error(last); }
+        const xml = await r.text();
+        if (!/<rss[\s>]/i.test(xml)) throw new Error('RSS 형식이 아님');
+        ok.push(f.name);
+        return parseRiskRss(xml, f.lang, now);
+      } catch (e) { last = e.message; if (a >= RISK_RETRY.attempts || !/HTTP (429|50[234])|abort|timeout|fetch failed/i.test(last)) break; await new Promise(z => setTimeout(z, RISK_RETRY.waitMs)); }
+    }
+    errors.push(f.name + ': ' + last + (tries > 1 ? ' (다시 시도 후)' : ''));
+    return null;
   }));
   if (lists.every(l => l === null)) {
     const msg = '뉴스 검색을 받지 못했습니다 (' + errors.join(' / ') + ')';
+    console.warn('[risk-news] ' + msg);
     aCache.set('risk_news_err', { msg, ts: Date.now() });
     throw new Error(msg);
   }
@@ -1877,7 +1902,8 @@ async function fetchRiskNews() {
     e.n++; if (now - i.ts <= 14 * 86400000) e.recent14++;
     i.topics.forEach(t => { e.topics[t] = (e.topics[t] || 0) + 1; });
   }
-  const data = { items: items.slice(0, 40), total: items.length, counts, errors, fetchedAt: kstNow(), source: 'Google 뉴스 검색 (RSS)', windowDays: 30 };
+  const data = { items: items.slice(0, 40), total: items.length, counts, errors, fetchedAt: kstNow(), source: ok.join(' · ') + ' 검색 (RSS)', sources: ok, windowDays: 30 };
+  if (errors.length) console.log('[risk-news] 일부 검색 실패: ' + errors.join(' / ') + ' → ' + ok.join(', ') + ' 로 ' + items.length + '건');
   aCache.set('risk_news', { data, ts: Date.now() });
   return data;
 }
@@ -1991,7 +2017,7 @@ app.get('/api/risk-news', async (_, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.13.0' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.14.0' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -3427,7 +3453,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.13.0', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.14.0', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -3644,7 +3670,7 @@ app.use((err, req, res, next) => {
 // 테스트에서 불러다 쓸 수 있게 내보냄 (npm start → node server.js 일 때만 실제로 서버를 켬)
 module.exports = {
   app, aCache,
-  _test: { lcValidDoc, LC_MAX_ROWS, FILE_KS, prioHedge, HEDGE, IT_JOBS, geminiThinking, GEMINI_CHAINS, geminiChain, geminiAvailable, geminiPick, GEM_LIST, callGemini, parseNaverFxItems, fxPickBasis, naverFxLatest, naverFxHistoryCrawl, naverFxRowsSince, fetchNaverRaw, fetchNaverJson, FX_SOURCES, FX_RETRY, FX_DEBUG, FX_CFG, TIMING_CFG, fetchFxHistory, parseKamisCuts, getKamisCuts, kamisCutsState, kamisCutsText, KAMIS_CUTS, fetchEuPigPrices, parseEuPig, euYmd, euPrice, EU_PIG_ENDPOINTS, pdfTextItems, parseEuPdfPages, fetchEuPigFromPdf, EU_PDF_URL, ocrCalls, OCR_PROMPT, parseRiskRss, riskTag, fetchRiskNews, RISK_FEEDS, parseCustomsXml, fetchCustomsPork, customsText, ymShift, parseYahooIntraday, fxIntraday, fxRatesAll, naverBondLatest, fxBonds, parseNaverMainNews, parseNewsObjects, parseNewsAnchors, parseStockNaverNews, newsWhen, NEWS_SOURCES, fxNews, buildFxPrompt,
+  _test: { lcValidDoc, LC_MAX_ROWS, FILE_KS, prioHedge, HEDGE, IT_JOBS, geminiThinking, GEMINI_CHAINS, geminiChain, geminiAvailable, geminiPick, GEM_LIST, callGemini, parseNaverFxItems, fxPickBasis, naverFxLatest, naverFxHistoryCrawl, naverFxRowsSince, fetchNaverRaw, fetchNaverJson, FX_SOURCES, FX_RETRY, FX_DEBUG, FX_CFG, TIMING_CFG, fetchFxHistory, parseKamisCuts, getKamisCuts, kamisCutsState, kamisCutsText, KAMIS_CUTS, fetchEuPigPrices, parseEuPig, euYmd, euPrice, EU_PIG_ENDPOINTS, pdfTextItems, parseEuPdfPages, fetchEuPigFromPdf, EU_PDF_URL, ocrCalls, OCR_PROMPT, parseRiskRss, riskTag, riskLink, fetchRiskNews, RISK_FEEDS, RISK_RETRY, parseCustomsXml, fetchCustomsPork, customsText, ymShift, parseYahooIntraday, fxIntraday, fxRatesAll, naverBondLatest, fxBonds, parseNaverMainNews, parseNewsObjects, parseNewsAnchors, parseStockNaverNews, newsWhen, NEWS_SOURCES, fxNews, buildFxPrompt,
            naverFxDailySince, fxDailyProblems, fxMonthlyFromDaily, getFxMonthly,
            getHistory, getCurrentPrices, analyzeImportTiming, buildTimingPrompt, buildPigPrompt, buildMarketPrompt,
            sanitizeItemsPayload, buildItemsPrompt, callGemini, histCache,
@@ -3654,7 +3680,7 @@ module.exports = {
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.13.0 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.14.0 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {
