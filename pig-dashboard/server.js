@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.11.0
+// server.js - 수안푸드 지육가 대시보드 v3.12.0
+// v3.12.0: 무역 계산 기준에 도착 때 판매가 변동(saleLo·saleHi, -50~50%) 허용
 // v3.11.0: 무역 판매가 규칙(rules: 품목 + 함께 있는 글자 → 판매가)과 줄 메모(note) 저장 허용
 // v3.10.0: 무역 탭 — 신용장개설현황(화면에서 읽고 사람이 확인한 표)을 함께 보기 DB(k='lc')에 저장 (/api/lc), 원본 엑셀 보관(team_files k='lc')
 // v3.9.1: 품목 전략 AI 분석이 시장 동향의 월별 돈육 수입량(저장된 표, 최근 6개월)도 근거(E)로 참고. 어떤 달을 썼는지 결과에 표시
@@ -1989,7 +1990,7 @@ app.get('/api/risk-news', async (_, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.11.0' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.12.0' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -3345,6 +3346,7 @@ function lcValidDoc(d) {
     if (!lcFin(c.bankLo, -100, 100) || !lcFin(c.bankHi, -100, 100)) return '은행 결제 차이는 -100 ~ 100원 사이로 넣어 주세요';
     if (!lcFin(c.fee, 0, 5000)) return '부대비용은 0 ~ 5,000원/kg 사이로 넣어 주세요';
     if (!lcFin(c.thin, 0, 50)) return '마진 거의 없음 기준이 맞지 않습니다';
+    if (!(c.saleLo == null || lcFin(c.saleLo, -50, 50)) || !(c.saleHi == null || lcFin(c.saleHi, -50, 50))) return '판매가 변동은 -50 ~ 50% 사이로 넣어 주세요';
     if (!lcStrMap(c.cols, 30, v => lcStr(v, 120))) return '엑셀 칸 기억 형식이 맞지 않습니다';
   }
   if (d.rules != null) {
@@ -3419,7 +3421,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.11.0', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.12.0', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -3646,7 +3648,7 @@ module.exports = {
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.11.0 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.12.0 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {
