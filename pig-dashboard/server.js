@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.10.0
+// server.js - 수안푸드 지육가 대시보드 v3.11.0
+// v3.11.0: 무역 판매가 규칙(rules: 품목 + 함께 있는 글자 → 판매가)과 줄 메모(note) 저장 허용
 // v3.10.0: 무역 탭 — 신용장개설현황(화면에서 읽고 사람이 확인한 표)을 함께 보기 DB(k='lc')에 저장 (/api/lc), 원본 엑셀 보관(team_files k='lc')
 // v3.9.1: 품목 전략 AI 분석이 시장 동향의 월별 돈육 수입량(저장된 표, 최근 6개월)도 근거(E)로 참고. 어떤 달을 썼는지 결과에 표시
 // v3.9.0: 품목 전략 원본 파일 보관 — 올린 엑셀·사진 원본을 함께 보기 DB(team_files)에 보관, 로그인한 사람이 미리 보기·내려받기 (/api/files)
@@ -1988,7 +1989,7 @@ app.get('/api/risk-news', async (_, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.10.0' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.11.0' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -3332,7 +3333,7 @@ function lcValidDoc(d) {
     if (!lcStr(r.id, 40) || !r.id || ids.has(r.id)) return at + '줄 번호가 맞지 않습니다';
     ids.add(r.id);
     if (!lcStr(r.item, 60) || !r.item.trim()) return at + '품목이 없습니다';
-    if (!lcStr(r.brand, 60) || !lcStr(r.lc, 40) || !lcStr(r.origin, 40)) return at + '글자 칸 형식이 맞지 않습니다';
+    if (!lcStr(r.brand, 60) || !lcStr(r.lc, 40) || !lcStr(r.origin, 40) || !(r.note == null || lcStr(r.note, 300))) return at + '글자 칸 형식이 맞지 않습니다';
     if (!lcFin(r.kg, 0.001, 1e8)) return at + '수량(kg)이 맞지 않습니다';
     if (!lcFin(r.price, 0.0001, 1e5)) return at + 'kg당 단가가 맞지 않습니다';
     if (typeof r.cur !== 'string' || !/^[A-Z]{3}$/.test(r.cur)) return at + '통화가 맞지 않습니다';
@@ -3345,6 +3346,10 @@ function lcValidDoc(d) {
     if (!lcFin(c.fee, 0, 5000)) return '부대비용은 0 ~ 5,000원/kg 사이로 넣어 주세요';
     if (!lcFin(c.thin, 0, 50)) return '마진 거의 없음 기준이 맞지 않습니다';
     if (!lcStrMap(c.cols, 30, v => lcStr(v, 120))) return '엑셀 칸 기억 형식이 맞지 않습니다';
+  }
+  if (d.rules != null) {
+    if (!Array.isArray(d.rules) || d.rules.length > 200) return '판매가 규칙이 너무 많습니다 (200개까지)';
+    for (const ru of d.rules) if (!ru || typeof ru !== 'object' || !lcStr(ru.item, 60) || !ru.item.trim() || !lcStr(ru.also, 120) || !lcFin(ru.price, 1, 1e6)) return '판매가 규칙 형식이 맞지 않습니다 (품목·판매가 필요)';
   }
   if (!lcStrMap(d.px, 500, v => lcStr(v, 130))) return '시세표 연결 형식이 맞지 않습니다';
   if (!lcStrMap(d.sale, 500, v => lcFin(v, 1, 1e6))) return '직접 넣은 판매가 형식이 맞지 않습니다';
@@ -3414,7 +3419,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.10.0', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.11.0', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -3641,7 +3646,7 @@ module.exports = {
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.10.0 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.11.0 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {
