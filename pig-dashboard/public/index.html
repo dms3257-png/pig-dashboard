@@ -639,7 +639,7 @@ html.gated body{overflow:hidden}
 /* ── v400 무역 (신용장 원가·마진) — 휴대폰 어두운 바탕 기본, PC 흰 바탕은 아래 ── */
 #page-trade .card{margin-bottom:14px}
 #page-trade .ch{flex-wrap:wrap;gap:4px 12px;align-items:baseline}
-#page-trade .ct{white-space:nowrap}#page-trade .ct .lcsub{white-space:normal}
+#page-trade .ct{white-space:nowrap}.lcfixbtn{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.lcfixbtn .mbtn{margin-top:0}.lconly{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;margin:4px 0 8px;min-height:32px}#page-trade .ct .lcsub{white-space:normal}
 .lcmon td.l{white-space:nowrap}
 .lcmsg{margin:0 0 12px}
 .lcbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
@@ -4497,7 +4497,7 @@ function lcMainHtml(d, rows) {
   // 2) 품목별 보기
   h += '<div class="card"><div class="ch"><span class="ct">품목별 보기</span><span class="lcsub">체크한 품목만 아래 표와 월별 합계에 나옵니다. 체크는 이 기기에 저장됩니다.</span></div>' +
     '<div class="lcchips" role="group" aria-label="볼 품목">' + items.map(x => '<label class="lcchip' + (sel.has(x.k) ? ' on' : '') + '"><input type="checkbox" data-lcitem="' + fxEsc(x.k) + '"' + (sel.has(x.k) ? ' checked' : '') + '>' + fxEsc(x.name) + '<span>' + x.list.length + '건</span></label>').join('') +
-    (on.length < items.length ? '<button type="button" class="lclink" data-lcact="all">모두 보기</button>' : '') + '</div>';
+    (on.length < items.length ? '<button type="button" class="lclink" data-lcact="all">모두 보기</button>' : '') + (on.length ? '<button type="button" class="lclink" data-lcact="none">모두 해제</button>' : '') + '</div>';
   if (!on.length) h += '<p class="imp-s" style="margin-top:10px">체크한 품목이 없습니다. 위에서 품목을 골라 주세요.</p>';
   else {
     h += '<div class="lcgrid">' + on.map(x => lcItemCard(x)).join('') +
@@ -4634,12 +4634,15 @@ function lcDraftHtml() {
   const errRows = rows.filter(r => lcRowErrors(r).length).length, warnRows = rows.filter(r => notesOf(r).length).length;
   const notes = [];
   if (D.sheets) notes.push('읽은 줄 ' + rows.length + '개' + (D.skipped && D.skipped.length ? ' · 건너뛴 줄 ' + D.skipped.length + '개 (' + D.skipped.slice(0, 6).map(s => (s.i + 1) + '행 ' + s.why + (s.text ? ' "' + s.text.slice(0, 12) + '"' : '')).join(', ') + (D.skipped.length > 6 ? ' 외' : '') + ')' : '') + (D.filled ? ' · 빈 칸 ' + D.filled + '개는 위 줄 값을 이어 씀 (같은 신용장의 둘째 품목 줄)' : ''));
-  if (errRows) notes.push('빈 값이 있는 줄 ' + errRows + '개 — 채우거나 지워야 저장됩니다');
-  if (warnRows) notes.push('확인할 줄 ' + warnRows + '개 — 오른쪽 확인 칸을 보고 단위·숫자를 확인해 주세요');
-  if (notes.length) h += '<div class="' + (errRows ? 'itwarn' : 'itnote') + '" style="margin:8px 0">' + notes.map(fxEsc).join('<br>') + '</div>';
+  if (warnRows) notes.push('확인할 줄 ' + warnRows + '개 — 오른쪽 확인 칸에서 단위·숫자를 확인해 주세요 (저장은 됩니다)');
+  if (notes.length) h += '<div class="itnote" style="margin:8px 0">' + notes.map(fxEsc).join('<br>') + '</div>';
+  const fix = lcFixHtml(rows, errRows);
+  h += fix;
+  if (errRows || warnRows) h += '<label class="lconly"><input type="checkbox" id="lcd-only"' + (D.onlyBad ? ' checked' : '') + '> 빈 값·확인할 줄만 보기 (' + rows.filter(r => lcRowErrors(r).length || notesOf(r).length).length + '줄)</label>';
   const cur = v => ['USD', 'EUR'].concat(v && !['USD', 'EUR'].includes(v) ? [v] : []).map(c => '<option' + (c === v ? ' selected' : '') + '>' + c + '</option>').join('');
   h += '<div class="tscroll"><table class="dt imptb lcdtb"><thead><tr><th class="l">도착 예정</th><th class="l">L/C 번호</th><th class="l">품목</th><th class="l">브랜드</th><th>수량 kg</th><th>통화</th><th>단가 /kg</th><th class="l">확인</th><th></th></tr></thead><tbody>' +
     rows.map((r, i) => { const e = lcRowErrors(r), nt = notesOf(r);
+      if (D.onlyBad && !e.length && !nt.length) return '';
       return '<tr' + (e.length ? ' class="lc-loss"' : nt.length ? ' class="lc-thin"' : '') + '><td class="l"><input type="date" data-lcd="eta" data-i="' + i + '" value="' + (r.eta || '') + '"></td>' +
         '<td class="l"><input type="text" data-lcd="lc" data-i="' + i + '" value="' + fxEsc(r.lc || '') + '" maxlength="40"></td>' +
         '<td class="l"><input type="text" data-lcd="item" data-i="' + i + '" value="' + fxEsc(r.item || '') + '" maxlength="60"></td>' +
@@ -4650,9 +4653,25 @@ function lcDraftHtml() {
         '<td class="l lcsub">' + (e.length ? '<b class="lcneg">' + e.join('·') + ' 없음</b> ' : '') + fxEsc(nt.join(' / ')) + (r.line ? ' <span>(' + r.line + '행)</span>' : '') + '</td>' +
         '<td><button type="button" class="mbtn" data-lcact="del" data-i="' + i + '" aria-label="' + (i + 1) + '번째 줄 지우기">지우기</button></td></tr>'; }).join('') +
     '</tbody></table></div>';
+  h += fix + (D.saveMsg ? '<div class="itwarn lcsavemsg" role="alert" style="margin:10px 0 0">' + fxEsc(D.saveMsg) + '</div>' : '');
   h += '<div class="impbar" style="margin-top:10px"><button type="button" class="mbtn" data-lcact="add">줄 추가</button><button type="button" class="mbtn imp-pri" data-lcact="save"' + (LC.busy ? ' disabled' : '') + '>' + (LC.busy === 'save' ? '저장 중' : '확인했고 저장') + '</button><button type="button" class="mbtn" data-lcact="cancel">취소</button>' +
     '<span class="imp-s">저장하면 지금 저장된 신용장 목록을 이 표로 바꿉니다 (판매가 연결·직접 넣은 판매가·계산 기준은 그대로).</span></div></div>';
   return h;
+}
+// 빈 값이 있는 줄: 종류별 개수와 한 번에 처리하는 버튼 (표 위와 저장 버튼 위에 같이 보여 줌)
+function lcFixHtml(rows, errRows) {
+  if (!errRows) return '';
+  const cnt = { 품목: 0, 수량: 0, 단가: 0, 통화: 0 };
+  rows.forEach(r => lcRowErrors(r).forEach(k => { cnt[k]++; }));
+  const ok = rows.length - errRows;
+  const parts = Object.keys(cnt).filter(k => cnt[k]).map(k => k + ' 없음 ' + cnt[k] + '줄');
+  const most = errRows > rows.length / 2 && (cnt.수량 > rows.length / 2 || cnt.단가 > rows.length / 2 || cnt.품목 > rows.length / 2);
+  return '<div class="itwarn lcfix" style="margin:8px 0"><b>빈 값이 있는 줄 ' + errRows + '개</b> (' + parts.join(', ') + '). 이 줄들은 그대로는 저장할 수 없습니다.' +
+    (most ? '<br>대부분의 줄에 값이 없으면 엑셀 칸을 잘못 잡았을 수 있습니다. 위의 엑셀 칸 연결을 열어 수량·단가 칸을 확인해 주세요.' : '') +
+    '<div class="lcfixbtn">' +
+    (cnt.통화 ? '<button type="button" class="mbtn" data-lcact="curall" data-cur="USD">통화 없는 ' + cnt.통화 + '줄 모두 USD</button><button type="button" class="mbtn" data-lcact="curall" data-cur="EUR">모두 EUR</button>' : '') +
+    (ok ? '<button type="button" class="mbtn imp-pri" data-lcact="saveok">빈 값 있는 줄 빼고 ' + ok + '줄 저장</button>' : '') +
+    '<button type="button" class="mbtn" data-lcact="delbad">빈 값 있는 줄 ' + errRows + '개 지우기</button></div></div>';
 }
 async function lcReadFile(file) {
   if (!file) return;
@@ -4693,15 +4712,21 @@ async function lcSave(doc, okMsg) {
   const r = await lcFetch('PUT', '/api/lc', { base: LC.rev, data: doc });
   LC.busy = '';
   if (r.j && r.j.ok) { LC.rev = r.j.rev; LC.data = doc; LC.by = r.j.by || ''; LC.at = r.j.at || ''; LC.draft = null; lcSetMsg(okMsg, 'info'); return true; }
-  if (r.s === 409 && r.j && r.j.current) { LC.rev = r.j.current.rev; LC.data = r.j.current.data; LC.by = r.j.current.by || ''; LC.at = r.j.current.at || ''; lcSetMsg('그 사이 ' + (r.j.current.by || '다른 사람') + ' 쪽에서 신용장 자료를 바꿔 최신 자료로 바꿨습니다. 다시 해 주세요.', 'warn'); return false; }
+  if (r.s === 409 && r.j && r.j.current) { LC.rev = r.j.current.rev; LC.data = r.j.current.data; LC.by = r.j.current.by || ''; LC.at = r.j.current.at || ''; const cm = '그 사이 ' + (r.j.current.by || '다른 사람') + ' 쪽에서 신용장 자료를 바꿔 최신 자료로 바꿨습니다. 다시 저장해 주세요.'; if (LC.draft) { lcSaveStop(cm); return false; } lcSetMsg(cm, 'warn'); return false; }
+  if (LC.draft) { lcSaveStop('저장하지 못했습니다: ' + lcWhy(r)); return false; }
   lcSetMsg('저장하지 못했습니다: ' + lcWhy(r), 'bad'); return false;
 }
-async function lcSaveDraft() {
+// 저장을 못 하는 이유는 저장 버튼 바로 위에 보여 준다 (표가 길면 맨 위 알림은 안 보임)
+function lcSaveStop(text) { const D = LC.draft; if (D) D.saveMsg = text; lcRender(); const el = document.querySelector('.lcsavemsg'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' }); }
+async function lcSaveDraft(skipBad) {
   const D = LC.draft; if (!D) return;
-  const rows = (D.rows || []).filter(r => lcText(r.item) || r.kg > 0 || r.price > 0);
-  if (!rows.length) { lcSetMsg('저장할 줄이 없습니다.', 'warn'); return; }
-  const bad = rows.map((r, i) => [i, lcRowErrors(r)]).filter(x => x[1].length);
-  if (bad.length) { lcSetMsg('빈 값이 있는 줄이 ' + bad.length + '개 있습니다: ' + bad.slice(0, 5).map(x => (x[0] + 1) + '번째 줄 ' + x[1].join('·')).join(', ') + ' — 채우거나 지워 주세요.', 'warn'); return; }
+  D.saveMsg = '';
+  let rows = (D.rows || []).filter(r => lcText(r.item) || r.kg > 0 || r.price > 0);
+  const bad = rows.filter(r => lcRowErrors(r).length);
+  let dropped = '';
+  if (bad.length && skipBad) { dropped = bad.map(r => r.line ? r.line + '행' : '').filter(Boolean).slice(0, 12).join(', '); rows = rows.filter(r => !lcRowErrors(r).length); dropped = ' 빈 값이 있어 뺀 줄 ' + bad.length + '개' + (dropped ? ' (' + dropped + (bad.length > 12 ? ' 외' : '') + ')' : '') + '.'; }
+  else if (bad.length) { lcSaveStop('저장하지 않았습니다: 빈 값이 있는 줄이 ' + bad.length + '개 있습니다. 위의 버튼으로 한 번에 처리하거나(빈 값 있는 줄 빼고 저장 / 통화 채우기), 빨간 줄을 채워 주세요.'); return; }
+  if (!rows.length) { lcSaveStop('저장하지 않았습니다: 저장할 줄이 없습니다.'); return; }
   const old = LC.data && LC.data.rows ? LC.data.rows.length : 0;
   if (D.sheets && old && !confirm('저장된 신용장 ' + old + '줄을 이 파일의 ' + rows.length + '줄로 바꿀까요?')) return;
   const doc = lcDoc();
@@ -4721,7 +4746,7 @@ async function lcSaveDraft() {
       } catch (e) { doc.file.origWhy = '원본 보관 실패: 파일을 읽지 못함'; }
     } else if (D.file) doc.file.origWhy = '원본이 6MB를 넘어 보관하지 않음';
   }
-  await lcSave(doc, '신용장 ' + doc.rows.length + '줄을 저장했습니다.');
+  await lcSave(doc, '신용장 ' + doc.rows.length + '줄을 저장했습니다.' + dropped);
 }
 function lcCfgChanged() {
   const blo = Number(document.getElementById('lc-blo').value), bhi = Number(document.getElementById('lc-bhi').value), fee = Number(document.getElementById('lc-fee').value);
@@ -4748,6 +4773,7 @@ document.addEventListener('change', e => {
   const D = LC.draft; if (!D) return;
   if (el.dataset.lcd) {
     const r = D.rows[+el.dataset.i]; if (!r) return;
+    D.saveMsg = '';
     const f = el.dataset.lcd;
     if (f === 'kg' || f === 'price') { const v = el.value === '' ? null : Number(el.value); r[f] = v != null && Number.isFinite(v) && v > 0 ? v : null; }
     else if (f === 'eta') r.eta = /^\d{4}-\d{2}-\d{2}$/.test(el.value) ? el.value : null;
@@ -4758,6 +4784,7 @@ document.addEventListener('change', e => {
   if (el.dataset.lcrole) { D.cols[el.dataset.lcrole] = +el.value; LC_ROLES.forEach(rl => { if (rl.k !== el.dataset.lcrole && D.cols[rl.k] === +el.value && +el.value >= 0) D.cols[rl.k] = -1; }); D.ok = ['item', 'qty', 'price'].every(k => D.cols[k] >= 0); lcDraftRebuild(); lcRender(); return; }
   if (el.id === 'lcd-si') { D.si = +el.value; const f = lcFindHeader(D.sheets[D.si].aoa, lcCfg().cols); D.hr = f.hr; D.pair = f.pair; D.cols = f.cols; D.ok = f.ok; lcDraftRebuild(); lcRender(); return; }
   if (el.id === 'lcd-hr') { const v = Math.max(1, Math.min(D.sheets[D.si].aoa.length, Math.round(+el.value || 1))) - 1; D.hr = v; const a = D.sheets[D.si].aoa, w = Math.max((a[v] || []).length, D.pair ? (a[v + 1] || []).length : 0); D.cols = lcAssign(Array.from({ length: w }, (_, c) => lcHdr(lcText((a[v] || [])[c]) + (D.pair ? ' ' + lcText((a[v + 1] || [])[c]) : ''))), lcCfg().cols); D.ok = ['item', 'qty', 'price'].every(k => D.cols[k] >= 0); lcDraftRebuild(); lcRender(); return; }
+  if (el.id === 'lcd-only') { D.onlyBad = el.checked; lcRender(); return; }
   if (el.id === 'lcd-pair') { D.pair = el.checked; lcDraftRebuild(); lcRender(); return; }
   if (el.id === 'lcd-qu') { D.qtyUnit = el.value; lcDraftRebuild(); LC.msg = null; lcRender(); return; }
   if (el.id === 'lcd-pu') { D.priceUnit = el.value; lcDraftRebuild(); lcRender(); return; }
@@ -4773,7 +4800,11 @@ document.addEventListener('click', e => {
   else if (act === 'cancel') { LC.draft = null; lcSetMsg('', 'info'); }
   else if (act === 'add' && D) { D.rows = D.rows || []; D.rows.push({ id: 'r' + (D.rows.length + 1), lc: '', item: '', brand: '', origin: '', kg: null, cur: D.cur0 || '', price: null, eta: null, open: null, etd: null, pflags: [] }); lcRender(); }
   else if (act === 'del' && D) { D.rows.splice(+b.dataset.i, 1); lcRender(); }
-  else if (act === 'save' && D) lcSaveDraft();
+  else if (act === 'save' && D) lcSaveDraft(false);
+  else if (act === 'saveok' && D) lcSaveDraft(true);
+  else if (act === 'delbad' && D) { D.rows = D.rows.filter(r => !lcRowErrors(r).length); D.saveMsg = ''; lcRender(); }
+  else if (act === 'curall' && D) { const c = b.dataset.cur === 'EUR' ? 'EUR' : 'USD'; D.rows.forEach(r => { if (!r.cur) r.cur = c; }); D.cur0 = c; D.saveMsg = ''; lcRender(); }
+  else if (act === 'none') { lcSelSave(new Set()); lcRender(); }
 });
 </script>
 <script>
@@ -4809,7 +4840,7 @@ function installPWA() {
   }
 }
 </script>
-<footer class="verline">화면 v400 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v401 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>
