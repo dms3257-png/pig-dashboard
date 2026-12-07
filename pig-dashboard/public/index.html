@@ -639,7 +639,11 @@ html.gated body{overflow:hidden}
 /* ── v400 무역 (신용장 원가·마진) — 휴대폰 어두운 바탕 기본, PC 흰 바탕은 아래 ── */
 #page-trade .card{margin-bottom:14px}
 #page-trade .ch{flex-wrap:wrap;gap:4px 12px;align-items:baseline}
-#page-trade .ct{white-space:nowrap}.lcfixbtn{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.lcfixbtn .mbtn{margin-top:0}.lconly{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;margin:4px 0 8px;min-height:32px}#page-trade .ct .lcsub{white-space:normal}
+#page-trade .ct{white-space:nowrap}.lchint{font-size:.76rem;color:#94a3b8}
+#page-trade.lcover .lcup{outline:2px dashed #C08A45;outline-offset:3px}
+#page-trade.lcover::after{content:'여기에 놓으면 신용장 엑셀을 읽습니다';position:fixed;inset:12px;border:3px dashed #C08A45;border-radius:16px;background:rgba(192,138,69,.10);display:flex;align-items:center;justify-content:center;font-size:1.25rem;font-weight:800;color:#C08A45;pointer-events:none;z-index:60}
+@media (max-width:640px){.lchint{display:none}}
+@media (min-width:641px){.lchint{color:#5E6873}#page-trade.lcover::after{color:#8A5A1F;background:rgba(176,122,53,.08);border-color:#B07A35}}.lcfixbtn{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.lcfixbtn .mbtn{margin-top:0}.lconly{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;margin:4px 0 8px;min-height:32px}#page-trade .ct .lcsub{white-space:normal}
 .lcmon td.l{white-space:nowrap}
 .lcmsg{margin:0 0 12px}
 .lcbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
@@ -4454,8 +4458,9 @@ function lcRender() {
   if (!LC.data && !LC.off && LC.rev === 0 && !LC.draft && LC.rates == null) { wrap.innerHTML = '<div class="lding"><span class="spin" aria-hidden="true"></span> 확인 중...</div>'; return; }
   if (LC.off) { wrap.innerHTML = msg + '<div class="itwarn" style="margin:0">' + fxEsc(LC.off) + '</div>'; return; }
   const d = LC.data, rows = d && Array.isArray(d.rows) ? d.rows : [];
-  let h = msg + '<div class="card"><div class="lcbar">' +
+  let h = msg + '<div class="card lcup"><div class="lcbar">' +
     '<label class="mbtn imp-pri' + (LC.busy ? ' dis' : '') + '">' + (LC.busy === 'read' ? '엑셀 읽는 중' : '신용장 엑셀 올리기') + '<input type="file" id="lc-file" accept=".xlsx,.xlsm,.xls,.csv" hidden' + (LC.busy ? ' disabled' : '') + '></label>' +
+    '<span class="lchint">또는 엑셀 파일을 이 화면에 끌어다 놓기</span>' +
     (!LC.draft && !LC.busy ? '<button type="button" class="mbtn" data-lcact="manual">' + (rows.length ? '줄 고치기' : '표 직접 입력') + '</button>' : '') +
     '<span class="lcfile">' + (d && d.file ? fxEsc(d.file.name) + (d.file.sheet ? ' (' + fxEsc(d.file.sheet) + ' 시트)' : '') + ' · ' : '') +
     (rows.length ? fxEsc(LC.at) + ' 저장' + (LC.by ? ' · ' + fxEsc(LC.by) : '') : '아직 저장한 신용장이 없습니다') + '</span>' +
@@ -4673,6 +4678,32 @@ function lcFixHtml(rows, errRows) {
     (ok ? '<button type="button" class="mbtn imp-pri" data-lcact="saveok">빈 값 있는 줄 빼고 ' + ok + '줄 저장</button>' : '') +
     '<button type="button" class="mbtn" data-lcact="delbad">빈 값 있는 줄 ' + errRows + '개 지우기</button></div></div>';
 }
+// 끌어다 놓기: 무역 화면 어디에 놓아도 읽음 (#lc-wrap 은 다시 그려지므로 바깥 #page-trade 에 붙임)
+function lcSetupDrop() {
+  const page = document.getElementById('page-trade'); if (!page || page.dataset.lcdrop) return;
+  page.dataset.lcdrop = '1';
+  const isFile = e => !!(e.dataTransfer && Array.from(e.dataTransfer.types || []).indexOf('Files') >= 0);
+  const active = () => page.classList.contains('active');
+  let depth = 0;
+  const off = () => { depth = 0; page.classList.remove('lcover'); };
+  page.addEventListener('dragenter', e => { if (!isFile(e)) return; e.preventDefault(); depth++; if (!LC.busy) page.classList.add('lcover'); });
+  page.addEventListener('dragover', e => { if (!isFile(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = LC.busy ? 'none' : 'copy'; });
+  page.addEventListener('dragleave', e => { if (!isFile(e)) return; if (--depth <= 0) off(); });
+  page.addEventListener('drop', e => {
+    if (!isFile(e)) return;
+    e.preventDefault(); e.stopPropagation(); off();
+    if (LC.busy) { lcSetMsg('엑셀을 읽거나 저장하는 중입니다. 끝난 뒤 다시 놓아 주세요.', 'warn'); return; }
+    const fs = Array.from(e.dataTransfer.files || []);
+    const xl = fs.filter(f => /\.(xlsx|xlsm|xls|csv)$/i.test(f.name));
+    if (!xl.length) { lcSetMsg('엑셀(.xlsx .xlsm .xls .csv)만 올릴 수 있습니다' + (fs.length ? ': ' + fs.map(f => f.name).join(', ') : ''), 'warn'); return; }
+    lcReadFile(xl[0]).then(() => { if (fs.length > 1 && LC.draft) lcSetMsg('한 번에 파일 하나만 읽습니다. ' + xl[0].name + ' 을(를) 읽었습니다.', 'warn'); });
+  });
+  // 무역 화면에서 놓을 곳을 빗나가도 브라우저가 파일을 열어 버리지 않게
+  window.addEventListener('dragover', e => { if (active() && isFile(e)) e.preventDefault(); });
+  window.addEventListener('drop', e => { if (active() && isFile(e)) { e.preventDefault(); off(); } });
+  window.addEventListener('dragend', off);
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', lcSetupDrop); else lcSetupDrop();
 async function lcReadFile(file) {
   if (!file) return;
   if (!/\.(xlsx|xlsm|xls|csv)$/i.test(file.name)) { lcSetMsg('엑셀(.xlsx .xlsm .xls .csv)만 올릴 수 있습니다: ' + file.name, 'warn'); return; }
@@ -4840,7 +4871,7 @@ function installPWA() {
   }
 }
 </script>
-<footer class="verline">화면 v401 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v402 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>
