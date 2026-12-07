@@ -26,10 +26,13 @@
     - 보조 근거: 항목마다 ±1, 합계 ±2 상한.
   - Gemini AI: 모델 순서는 `GEMINI_CHAINS`.
   - 로그인 잠금: `TEAM_USERS`가 있으면 `/api/*` 전체가 로그인 필요.
-  - 함께 보기 DB: Postgres `team_shared` 표. `k='items'`는 품목 전략 주간회의 자료, `k='imports'`는 월별 수입량. 이전 저장본은 `team_shared_hist`에 보관.
+  - 함께 보기 DB: Postgres `team_shared` 표. `k='items'`는 품목 전략 주간회의 자료, `k='imports'`는 월별 수입량, `k='lc'`는 무역 탭 신용장개설현황(`/api/lc`). 이전 저장본은 `team_shared_hist`에 보관.
+  - 원본 파일: `team_files` 표, `k`는 `'items'`(품목 전략) 또는 `'lc'`(신용장 엑셀).
 - `pig-dashboard/public/index.html`: 화면 전체(한 파일).
   - PC(641px 이상)는 흰 바탕, 휴대폰은 어두운 바탕.
   - 첫 화면은 로그인 화면이다. 마지막에 본 탭을 기억한다.
+  - 무역 탭: 엑셀 읽기·원가·마진 계산은 화면에서 한다(`LC-PURE-START`~`LC-PURE-END` 구간, 시험에서 떼어 돌림). 원가 = 단가(외화/kg) × (매매기준율 + 은행 결제 차이) + 부대비용. 판매가는 품목 전략 주간 시세표.
+  - 무역 계산을 바꾸면 세 가지로 확인한다: 단위 시험, 따로 만든 Python 계산과 글자 비교, 실제 화면 숫자와 Python 비교.
 - `pig-dashboard/public/sw.js`·manifest·icons: 설치형 앱(PWA). `package.json`의 dependencies에 `pg`가 필요하다.
 - **판 번호**: 바꿀 때마다 올린다.
   - 서버: 첫 줄 `// server.js - 수안푸드 지육가 대시보드 vX.Y.Z`와 바뀐 점 한 줄, `/health`·`/api/version`의 version, 실행 로그를 모두 같은 번호로.
