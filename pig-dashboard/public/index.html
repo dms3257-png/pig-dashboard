@@ -674,8 +674,11 @@ html.gated body{overflow:hidden}
 .lcdsum{display:flex;flex-direction:column;gap:4px;margin:8px 0;padding:12px 14px;border-radius:10px;background:#0f172a;font-size:.85rem}.lcdsum b{font-size:1.4rem;margin-left:8px;font-variant-numeric:tabular-nums}.lcok{color:#4ade80;font-weight:700}
 .lcdtbox{margin:8px 0}.lcdtbox>summary{cursor:pointer;font-size:.85rem;font-weight:700;padding:6px 0}
 @media (min-width:641px){.lcdsum{background:#F3F5F7}.lcok{color:#0E7A5C}}
-.lcfhead .lch-r{display:flex;flex-direction:column;gap:14px}.lcgtb td,.lcgtb th{white-space:nowrap}
-@media (max-width:640px){.lcgtb th:nth-child(3),.lcgtb td:nth-child(3),.lcgtb th:nth-child(4),.lcgtb td:nth-child(4){display:none}.lcgtb{width:100%}.lcgtb td.l,.lcgtb td.l b,.lcgtb td .lcsub{white-space:normal}.lcgtb td.l{min-width:96px}}
+.lcfhead .lch-r{display:flex;flex-direction:column;gap:14px}.lcgtb td,.lcgtb th{white-space:nowrap}.lcgtb th .lcsub{font-weight:400;font-size:.68rem}
+.lcgtb td.lcpart{color:#fbbf24}.lcgtb td.lcpart .lcsub{color:#fbbf24}.lcgnote{margin:6px 0 0;line-height:1.5}
+@media (min-width:641px){.lcgtb td.lcpart,.lcgtb td.lcpart .lcsub{color:#B54708}}
+.lcmob{display:none}
+@media (max-width:640px){.lcmob{display:inline}.lcgtb th:nth-child(2),.lcgtb td:nth-child(2),.lcgtb th:nth-child(4),.lcgtb td:nth-child(4),.lcgtb th:nth-child(5),.lcgtb td:nth-child(5){display:none}.lcgtb td.lcpart .lcsub,.lcgtb td .lcsub{white-space:normal}.lcgtb{width:100%}.lcgtb td.l,.lcgtb td.l b,.lcgtb td .lcsub{white-space:normal}.lcgtb td.l{min-width:96px}}
 .lcnow{margin-top:6px;padding:9px 11px;border-radius:8px;background:#0f172a;font-size:.8rem;line-height:1.55}
 @media (min-width:641px){.lcnow{background:#F3F5F7}}
 .lcfbox{display:flex;align-items:center;gap:12px;margin-top:12px;padding:12px 14px;border:1px solid #334155;border-radius:10px;flex-wrap:wrap}.lcf-l{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:3px}
@@ -5109,14 +5112,27 @@ function lcFileHeadHtml(calc, A, d, items, nowCalc, cfg, basis) {
   return h;
 }
 // 묶음별 손익 표 (물량 큰 순서 10개 + 그 밖의 묶음)
+// v420: 한 줄 안의 숫자가 모두 같은 물량(판매가가 있는 줄 = 손익 계산 물량) 기준이 되게.
+//   평균 판매가 = 도착 때 판매가 변동을 반영한 값(범위의 가운데) → 평균 판매가 − 평균 원가 = kg당 손익, kg당 손익 × 손익 계산 물량 = 손익 합계
+function lcGroupRow(list) {
+  const a = lcAgg(list), k = a.kgSale;
+  return { a: a, kg: a.kg, kgSale: k, share: a.kg ? k / a.kg * 100 : 0,
+    cost: a.nSale ? (a.costSaleLo + a.costSaleHi) / 2 / k : null,
+    sale: a.nSale ? (a.saleAmtLo + a.saleAmtHi) / 2 / k : null,
+    pk: a.nSale ? (a.profLo + a.profHi) / 2 / k : null,
+    tot: a.nSale ? (a.profLo + a.profHi) / 2 : null };
+}
 function lcGroupTable(title, groups) {
+  const cfg = lcCfg(), vary = !!(cfg.saleLo || cfg.saleHi);
   const top = groups.slice(0, 10), rest = groups.slice(10);
-  const row = (name, list, sub) => { const a = lcAgg(list), pk = a.kgSale ? (a.profLo + a.profHi) / 2 / a.kgSale : null, tot = a.nSale ? (a.profLo + a.profHi) / 2 : null;
-    return '<tr' + (tot < 0 ? ' class="lc-loss"' : '') + '><td class="l"><b>' + fxEsc(name) + '</b>' + (sub ? '<div class="lcsub">' + sub + '</div>' : '') + '</td><td class="num">' + lcTon(a.kg) + '</td>' +
-      '<td class="num">' + (a.nSale ? lcFmt((a.costSaleLo + a.costSaleHi) / 2 / a.kgSale, 0) : '—') + '</td><td class="num">' + (a.nSale ? lcFmt(a.avgSale, 0) : '<span class="lcsub">없음</span>') + '</td>' +
-      '<td class="num ' + (pk < 0 ? 'lcneg' : pk > 0 ? 'lcpos' : '') + '">' + (pk != null ? lcFmt(pk, 0) : '—') + '</td><td class="num ' + (tot < 0 ? 'lcneg' : tot > 0 ? 'lcpos' : '') + '"><b>' + (tot != null ? lcWonKr(tot) : '—') + '</b>' + (a.nSale && a.nSale < a.n ? '<div class="lcsub">판매가 있는 ' + lcTon(a.kgSale) + '</div>' : '') + '</td></tr>'; };
-  return '<table class="dt lchtb lcgtb"><thead><tr><th class="l">' + title + '</th><th>물량</th><th>평균 원가</th><th>평균 판매가</th><th>kg당 손익</th><th>손익 합계</th></tr></thead><tbody>' +
-    top.map(g => row(g.name, g.list, '')).join('') + (rest.length ? row('그 밖의 ' + rest.length + '개', [].concat(...rest.map(g => g.list)), rest.slice(0, 4).map(g => fxEsc(g.name)).join(', ') + (rest.length > 4 ? ' 외' : '')) : '') + '</tbody></table>';
+  const row = (name, list, sub) => { const g = lcGroupRow(list), part = g.kgSale > 0 && g.kgSale < g.kg - 0.5;
+    return '<tr' + (g.tot < 0 ? ' class="lc-loss"' : '') + '><td class="l"><b>' + fxEsc(name) + '</b>' + (sub ? '<div class="lcsub">' + sub + '</div>' : '') + '</td><td class="num">' + lcTon(g.kg) + '</td>' +
+      '<td class="num' + (part ? ' lcpart' : '') + '">' + (g.kgSale > 0 ? lcTon(g.kgSale) + (part ? '<div class="lcsub">전체의 ' + lcFmt(g.share, 0) + '%<span class="lcmob"> · 전체 ' + lcTon(g.kg) + '</span></div>' : '') : '<span class="lcsub">판매가 없음<span class="lcmob"> · 전체 ' + lcTon(g.kg) + '</span></span>') + '</td>' +
+      '<td class="num">' + (g.cost != null ? lcFmt(g.cost, 0) : '—') + '</td><td class="num">' + (g.sale != null ? lcFmt(g.sale, 0) : '—') + '</td>' +
+      '<td class="num ' + (g.pk < 0 ? 'lcneg' : g.pk > 0 ? 'lcpos' : '') + '">' + (g.pk != null ? lcFmt(g.pk, 0) : '—') + '</td><td class="num ' + (g.tot < 0 ? 'lcneg' : g.tot > 0 ? 'lcpos' : '') + '"><b>' + (g.tot != null ? lcWonKr(g.tot) : '—') + '</b></td></tr>'; };
+  return '<div class="lcgwrap"><table class="dt lchtb lcgtb"><thead><tr><th class="l">' + title + '</th><th>전체 물량</th><th>손익 계산 물량<div class="lcsub">판매가 있는 줄</div></th><th>평균 원가</th><th>평균 판매가' + (vary ? '<div class="lcsub">도착 변동 ' + cfg.saleLo + '~' + cfg.saleHi + '% 반영</div>' : '') + '</th><th>kg당 손익</th><th>손익 합계</th></tr></thead><tbody>' +
+    top.map(g => row(g.name, g.list, '')).join('') + (rest.length ? row('그 밖의 ' + rest.length + '개', [].concat(...rest.map(g => g.list)), rest.slice(0, 4).map(g => fxEsc(g.name)).join(', ') + (rest.length > 4 ? ' 외' : '')) : '') + '</tbody></table>' +
+    '<p class="lcsub lcgnote">손익 합계 = kg당 손익 × 손익 계산 물량 (평균 판매가 − 평균 원가 = kg당 손익). 판매가가 없는 물량은 손익에 들어가지 않습니다 — 엑셀에 판매가를 적거나 판매가 규칙을 넣으면 들어갑니다.</p></div>';
 }
 function lcItemCard(x) {
   const a = lcAgg(x.list);
@@ -5546,7 +5562,7 @@ function installPWA() {
   }
 }
 </script>
-<footer class="verline">화면 v419 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v420 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>
