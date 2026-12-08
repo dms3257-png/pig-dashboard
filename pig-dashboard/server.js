@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.16.0
+// server.js - 수안푸드 지육가 대시보드 v3.17.0
+// v3.17.0: 수입량 '보는 품목'(cfg.hide) — 숨긴 품목(예: 냉장)은 AI 분석에 보내지 않음, 저장된 숫자는 그대로
 // v3.16.0: 무역 신용장 파일 제거(빈 자료로 저장, 이전 저장본에 남음)·POST /api/lc/restore 로 이전 파일 되돌리기(계산 기준·규칙은 지금 것 유지)
 // v3.15.0: GET /api/lc/history — 이전에 올린 신용장 파일 목록(이름·시트·줄 수·원본 번호)
 // v3.14.0: 수출국 위험 뉴스 — Google 뉴스 503 대비 재시도·브라우저 요청 머리글, Bing 뉴스 RSS 도 함께 검색해 합침
@@ -2019,7 +2020,7 @@ app.get('/api/risk-news', async (_, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.16.0' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.17.0' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -2648,17 +2649,20 @@ function impPromptText(doc) {
   if (!d || !d.months || !Object.keys(d.months).length) return null;
   const yms = Object.keys(d.months).sort().slice(-6);
   const pct = (t, a) => (t != null && a > 0 ? ((t / a - 1) * 100).toFixed(1) : null);
+  const hide = new Set(((d.cfg && d.cfg.hide) || []).map(impItem)), hidden = new Set();   // 회사가 다루지 않는 품목(화면에서 뺀 것)은 AI 에 보내지 않음
   const out = [];
   yms.forEach(ym => {
     const m = d.months[ym];
     out.push(`[${ym}${m.source ? ' · ' + m.source : ''} · 단위 ${m.unit || '톤'}${m.avgNote ? ' · 비교 기준: ' + m.avgNote : ''}]`);
     out.push('| 품목 | 이번 달 | 비교 기준 | 차이 | 주요 나라(물량) |', '|---|---|---|---|---|');
     m.items.forEach(it => {
+      if (hide.has(impItem(it.name))) { hidden.add(impItem(it.name)); return; }
       const p = pct(it.total, it.avg), cs = (it.countries || []).filter(c => c.t != null).slice(0, 5);
       out.push(`| ${it.name} | ${it.total == null ? '자료 없음' : it.total} | ${it.avg == null ? '-' : it.avg} | ${p == null ? '-' : (p > 0 ? '+' : '') + p + '%'} | ${cs.map(c => c.name + ' ' + c.t).join(', ') || '-'} |`);
     });
     (m.extra || []).forEach(x => out.push(`- 별도: ${x.name} ${x.total}${x.avg != null ? ` (비교 기준 ${x.avg})` : ''}`));
   });
+  if (hidden.size) out.push(`(회사가 다루지 않아 뺀 품목: ${[...hidden].join(', ')})`);
   return { text: out.join('\n'), months: yms, source: d.months[yms[yms.length - 1]].source || null };
 }
 function buildItemsPrompt({ price, meeting, fx, cur, timing, today, ctx }) {
@@ -3263,6 +3267,7 @@ function impValidDoc(d) {
   }
   const c = d.cfg;
   if (c != null && (typeof c !== 'object' || !Array.isArray(c.items) || c.items.length > 40 || c.items.some(x => typeof x !== 'string') || !(c.pct >= 5 && c.pct <= 50))) return '판정 설정 형식이 맞지 않습니다';
+  if (c != null && !(c.hide == null || (Array.isArray(c.hide) && c.hide.length <= 40 && c.hide.every(x => typeof x === 'string' && x.length <= 30)))) return '숨긴 품목 형식이 맞지 않습니다';
   return '';
 }
 async function impGetDoc() {
@@ -3492,7 +3497,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.16.0', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.17.0', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -3719,7 +3724,7 @@ module.exports = {
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.16.0 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.17.0 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {
