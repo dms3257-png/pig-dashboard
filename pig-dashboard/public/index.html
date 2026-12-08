@@ -649,6 +649,9 @@ html.gated body{overflow:hidden}
 #page-trade.lcover .lcup{outline:2px dashed #C08A45;outline-offset:3px}
 #page-trade.lcover::after{content:'여기에 놓으면 신용장 엑셀을 읽습니다';position:fixed;inset:12px;border:3px dashed #C08A45;border-radius:16px;background:rgba(192,138,69,.10);display:flex;align-items:center;justify-content:center;font-size:1.25rem;font-weight:800;color:#C08A45;pointer-events:none;z-index:60}
 @media (max-width:640px){.lchint{display:none}}
+#page-market.impover #imp-card{outline:2px dashed #C08A45;outline-offset:3px}
+#page-market.impover::after{content:'여기에 놓으면 수입량 표 사진을 읽습니다';position:fixed;inset:12px;border:3px dashed #C08A45;border-radius:16px;background:rgba(2,6,23,.86);display:flex;align-items:center;justify-content:center;font-size:1.25rem;font-weight:800;color:#C08A45;pointer-events:none;z-index:50}
+@media (min-width:641px){#page-market.impover::after{color:#8A5A1F;background:rgba(255,255,255,.88);border-color:#B07A35}}
 @media (min-width:641px){.lchint{color:#5E6873}#page-trade.lcover::after{color:#8A5A1F;background:rgba(176,122,53,.08);border-color:#B07A35}}.lcrt{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}.lcrt textarea{flex:1 1 420px;min-height:52px;background:#020617;border:1px solid #334155;border-radius:8px;color:#e2e8f0;padding:8px 10px;font:inherit;font-size:.85rem}.lcrt .mbtn{margin-top:0}
 .lcrprev{margin:10px 0}.lcrprev ul{margin:6px 0;padding-left:18px;line-height:1.7}
 .lcrtb input[type=text]{width:180px}.lcrtb input[type=number]{width:100px}
@@ -4070,7 +4073,7 @@ function impRender() {
   let h = msg + '<div class="impbar"><label class="mbtn imp-up' + (IMP.busy ? ' dis' : '') + '">' + (IMP.busy === 'read' ? prog : '표 사진 올리기 (여러 장 가능)') +
     '<input type="file" id="imp-file" accept="image/jpeg,image/png,image/webp" multiple hidden' + (IMP.busy ? ' disabled' : '') + '></label>' +
     (!IMP.drafts.some(d => d.table) && !IMP.busy ? '<button type="button" class="mbtn" data-impact="manual">표 직접 입력</button>' : '') +
-    '<span class="imp-s">달마다 받는 돈육 수입량 표 사진을 한 번에 여러 장 올릴 수 있습니다. 표에 연도가 없으면 파일 이름의 연도(예: 2026년 3월, 26년 3월, 2026-03)를 씁니다. 확인 후 저장하면 수입 타이밍 판정에 바로 반영됩니다.</span></div>';
+    '<span class="imp-s">달마다 받는 돈육 수입량 표 사진을 한 번에 여러 장 올릴 수 있습니다 (시장 동향 화면에 끌어다 놓아도 됩니다). 표에 연도가 없으면 파일 이름의 연도(예: 2026년 3월, 26년 3월, 2026-03)를 씁니다. 확인 후 저장하면 수입 타이밍 판정에 바로 반영됩니다.</span></div>';
   if (IMP.drafts.length) h += impDraftsHtml();
   else if (months.length) h += impSavedHtml(months);
   else h += '<p class="imp-s" style="margin-top:12px">아직 올린 수입량 표가 없습니다. 판정에서는 이 근거를 빼고 계산합니다.</p>';
@@ -4233,6 +4236,33 @@ document.addEventListener('change', e => {
     impSave(d, d.cfg.items.length ? '판정에 쓰는 품목: ' + d.cfg.items.join(', ') : '판정에 쓰는 품목이 없어 수입량은 판정에서 빠집니다.');
   }
 });
+// 끌어다 놓기: 시장 동향 화면 어디에 놓아도 수입량 표 사진으로 읽음 (무역 탭과 같은 방식)
+function impSetupDrop() {
+  const page = document.getElementById('page-market'); if (!page || page.dataset.impdrop) return;
+  page.dataset.impdrop = '1';
+  const isFile = e => !!(e.dataTransfer && Array.from(e.dataTransfer.types || []).indexOf('Files') >= 0);
+  const active = () => page.classList.contains('active');
+  let depth = 0;
+  const off = () => { depth = 0; page.classList.remove('impover'); };
+  page.addEventListener('dragenter', e => { if (!isFile(e)) return; e.preventDefault(); depth++; if (!IMP.busy && !IMP.off) page.classList.add('impover'); });
+  page.addEventListener('dragover', e => { if (!isFile(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = IMP.busy || IMP.off ? 'none' : 'copy'; });
+  page.addEventListener('dragleave', e => { if (!isFile(e)) return; if (--depth <= 0) off(); });
+  page.addEventListener('drop', e => {
+    if (!isFile(e)) return;
+    e.preventDefault(); e.stopPropagation(); off();
+    const card = document.getElementById('imp-card'); if (card) card.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    if (IMP.off) { impRender(); return; }
+    if (IMP.busy) { impSetMsg('사진을 읽거나 저장하는 중입니다. 끝난 뒤 다시 놓아 주세요.', 'warn'); return; }
+    const fs = Array.from(e.dataTransfer.files || []);
+    if (!fs.some(f => /^image\/(jpeg|png|webp)$/.test(f.type))) { impSetMsg('JPG·PNG·WEBP 사진만 읽을 수 있습니다' + (fs.length ? ': ' + fs.map(f => f.name).join(', ') : ''), 'warn'); return; }
+    impReadFiles(fs);
+  });
+  // 시장 동향 화면에서 놓을 곳을 빗나가도 브라우저가 사진을 열어 버리지 않게
+  window.addEventListener('dragover', e => { if (active() && isFile(e)) e.preventDefault(); });
+  window.addEventListener('drop', e => { if (active() && isFile(e)) { e.preventDefault(); off(); } });
+  window.addEventListener('dragend', off);
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', impSetupDrop); else impSetupDrop();
 // 펼침·접힘을 기억 (다시 그려도 그대로)
 document.addEventListener('toggle', e => { const d = e.target; if (d && d.classList && d.classList.contains('impd') && d.dataset.dk != null) { if (d.open) IMP.dOpen.add(+d.dataset.dk); else IMP.dOpen.delete(+d.dataset.dk); } }, true);
 document.addEventListener('click', e => {
@@ -5461,7 +5491,7 @@ function installPWA() {
   }
 }
 </script>
-<footer class="verline">화면 v413 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v414 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>
