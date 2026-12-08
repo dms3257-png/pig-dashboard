@@ -21,6 +21,10 @@
 </script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/marked@9.1.6/marked.min.js"></script>
+<script>
+// AI 분석 글의 '0~12%', '2~3개월' 같은 범위 물결표가 취소선으로 바뀌지 않게: 물결표는 늘 글자 그대로
+if (window.marked) marked.use({ tokenizer: { del(src) { const m = /^~+/.exec(src); return m ? { type: 'text', raw: m[0], text: m[0] } : false; } } });
+</script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;background:#0f172a;color:#e2e8f0;font-family:'Segoe UI','Apple SD Gothic Neo',system-ui,sans-serif;font-size:14px}
@@ -5542,7 +5546,7 @@ function installPWA() {
   }
 }
 </script>
-<footer class="verline">화면 v417 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v418 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>
