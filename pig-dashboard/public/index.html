@@ -4639,8 +4639,9 @@ function lcSelSave(set) { try { if (set === 'auto') localStorage.removeItem(LC_L
 document.addEventListener('input', e => { if (e.target && e.target.id === 'lc-rtext') LC.rtext = e.target.value; });
 function lcRender() {
   const wrap = document.getElementById('lc-wrap'); if (!wrap) return;
-  // 판매가 문장 칸: 다시 그려도 쓰던 글자·커서를 그대로 둠
-  const ta0 = document.getElementById('lc-rtext'), taFocus = ta0 && document.activeElement === ta0 ? [ta0.selectionStart, ta0.selectionEnd] : null;
+  // 다시 그려도 쓰던 칸·글자·커서를 그대로 둠 (id 가 있는 칸)
+  const ae = document.activeElement, keep = ae && ae.id && wrap.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) ? { id: ae.id, v: ae.value, sel: null } : null;
+  if (keep) { try { keep.sel = [ae.selectionStart, ae.selectionEnd]; } catch (e) {} }
   LC.rendering = true;
   try { lcRenderInner(wrap); } finally { LC.rendering = false; }
   // 계산 기준을 바꾼 뒤: 결과 숫자를 잠깐 강조하고 화면 읽기 프로그램에 새 값을 알림
@@ -4659,8 +4660,22 @@ function lcRender() {
       live.textContent = (t ? t.textContent + ' ' : '') + big.textContent;
     }
   }
-  if (taFocus) { const ta = document.getElementById('lc-rtext'); if (ta) { ta.focus(); try { ta.setSelectionRange(taFocus[0], taFocus[1]); } catch (e) {} } }
+  if (keep) {
+    const el = document.getElementById(keep.id);
+    if (el && wrap.contains(el) && el.type !== 'file') {
+      // 저장되기 전에 쓰던 값이 있으면 되살리고, 칸을 떠날 때 저장되게 표시
+      if (el.value !== keep.v && el.tagName !== 'SELECT') { el.value = keep.v; el.dataset.lcDirty = '1'; }
+      el.focus({ preventScroll: true });
+      if (keep.sel && keep.sel[0] != null) { try { el.setSelectionRange(keep.sel[0], keep.sel[1]); } catch (e) {} }
+    }
+  }
 }
+// 되살린 값은 브라우저가 '바뀜'으로 치지 않으므로, 칸을 떠날 때 직접 알림 (브라우저가 먼저 알리면 표시만 지움)
+document.addEventListener('change', e => { if (e.target && e.target.dataset && e.target.dataset.lcDirty) delete e.target.dataset.lcDirty; }, true);
+document.addEventListener('focusout', e => {
+  const t = e.target; if (!t || !t.dataset || !t.dataset.lcDirty || !t.isConnected) return;
+  delete t.dataset.lcDirty; t.dispatchEvent(new Event('change', { bubbles: true }));
+});
 function lcRenderInner(wrap) {
   const msg = LC.msg ? '<div class="' + (LC.msg.level === 'bad' ? 'itwarn itbad' : LC.msg.level === 'warn' ? 'itwarn' : 'itnote') + ' lcmsg">' + fxEsc(LC.msg.text) + '</div>' : '';
   if (!LC.data && !LC.off && LC.rev === 0 && !LC.draft && LC.rates == null) { wrap.innerHTML = '<div class="lding"><span class="spin" aria-hidden="true"></span> 확인 중...</div>'; return; }
@@ -5234,7 +5249,8 @@ document.addEventListener('change', e => {
   if (['lc-blo', 'lc-bhi', 'lc-fee', 'lc-slo', 'lc-shi'].includes(el.id)) {
     // 화면을 다시 그리는 중에 칸이 사라지며 생긴 change 는 그리기가 끝난 뒤 처리 (값은 이벤트의 칸에서 받음)
     const o = {}; o[el.id] = el.value;
-    if (LC.rendering) setTimeout(() => lcCfgChanged(o), 0); else lcCfgChanged(o);
+    // 늘 한 박자 뒤에: Tab·터치로 다음 칸에 커서가 옮겨 간 다음 저장·다시 그리기 (커서를 그 칸에 되돌림)
+    setTimeout(() => lcCfgChanged(o), 0);
     return;
   }
   if (el.dataset.lcitem != null) {
