@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192x192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192x192.png">
   <link rel="icon" type="image/png" sizes="512x512" href="/icons/icon-512x512.png">
-<title>SUAN FOOD 수입 시황</title>
+<title>SUAN FOOD</title>
 <script>
   const _B='REPLACE_BUILD_ID';
   (()=>{const s=sessionStorage.getItem('_b');if(s&&s!==_B){sessionStorage.setItem('_b',_B);location.replace(location.pathname+'?v='+_B);}else sessionStorage.setItem('_b',_B);})();
@@ -799,8 +799,7 @@ html.gated body{overflow:hidden}
 <body>
 <div id="gate" class="gate" hidden role="dialog" aria-modal="true" aria-labelledby="gate-t">
   <div class="gate-box">
-    <div class="gate-brand">SUAN FOOD</div>
-    <h1 id="gate-t">수입 시황</h1>
+    <h1 id="gate-t">SUAN FOOD</h1>
     <p class="gate-s" id="gate-s">로그인 확인 중</p>
     <form id="gate-f" hidden autocomplete="on">
       <input id="gate-pw" name="password" type="password" autocomplete="current-password" placeholder="비밀번호" aria-label="비밀번호">
@@ -5543,7 +5542,7 @@ function installPWA() {
   }
 }
 </script>
-<footer class="verline">화면 v416 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v417 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>

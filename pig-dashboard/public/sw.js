@@ -1,7 +1,7 @@
 // sw.js - 수안푸드 지육가 대시보드 (홈 화면 설치용)
 // 화면(/pig)·API 는 항상 서버에서 새로 받음 → 코드를 고쳐 올리면 새로고침만으로 반영
 // 인터넷이 끊겼을 때만 마지막으로 본 화면을 보여줌 (시세 숫자는 새로 받지 못하므로 화면의 수집 시각을 확인)
-const CACHE_NAME = 'pig-shell-v1';
+const CACHE_NAME = 'pig-shell-v2';   // v417 앱 이름 SUAN FOOD
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
