@@ -3040,6 +3040,15 @@ function itPriceForAI(st, cap) {
     L.push('', '[이번 주 변동] ' + m0.to + ' 주, ' + (m0.days === 7 ? '지난주' : m0.days + '일 전 주') + '(' + m0.from + ') 대비 · 두 주 모두 시세가 있는 같은 브랜드끼리 비교 · 연속 = 같은 방향이 이어진 주 수');
     mvs.forEach(it => L.push('- ' + it.item + ': ' + f(it.move.pct) + ' (' + (it.move.won > 0 ? '+' : '') + w(it.move.won) + '원/kg, ' + it.move.n + '개 브랜드, ' + (it.move.dir ? it.move.streak + '주째 ' + (it.move.dir > 0 ? '상승' : '하락') : '보합') + ')'));
   }
+  // v416 도착 시기 계절성: 지금 계약하면 2~3개월 뒤 도착 — 지금 달과 도착 달의 계절지수 (계절지수 = 그 달 평균 ÷ 연평균 × 100, 2년 이상 자료가 있는 달만)
+  {
+    const m0 = +new Date(Date.now() + 9 * 3600000).toISOString().slice(5, 7), mo = k => ((m0 - 1 + k) % 12) + 1, sx = (it, m) => it.season && it.season[m - 1] != null ? it.season[m - 1] : '-';
+    const ss = st.items.filter(it => it.season && it.season.some(x => x != null));
+    if (ss.length) {
+      L.push('', '[도착 시기 계절성] 지금 ' + m0 + '월에 계약 → ' + mo(2) + '~' + mo(3) + '월 도착·결제 (계절지수, 100 = 연평균, - = 자료 부족)');
+      ss.forEach(it => L.push('- ' + it.item + ': 지금 ' + m0 + '월 ' + sx(it, m0) + ' → 도착 ' + mo(2) + '월 ' + sx(it, mo(2)) + ' · ' + mo(3) + '월 ' + sx(it, mo(3)) + ' · ' + mo(4) + '월 ' + sx(it, mo(4))));
+    }
+  }
   const nas = st.items.filter(it => it.na12 && it.na12.weeks.some(x => x.out));
   if (nas.length) {
     const ws = nas[0].na12.weeks;
@@ -3297,15 +3306,29 @@ async function itImageToJpegB64(file) {
   }
   throw new Error('사진을 충분히 줄이지 못했습니다 (더 작은 사진으로 올려 주세요)');
 }
-async function itReadImageText(file) {
-  const data = await itImageToJpegB64(file);
-  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 110000);
-  let r, j;
+// 오래 걸리는 AI 작업 (사진 읽기·분석): 시간 제한 없이 서버 작업 번호로 진행 확인. onTick(초) 로 경과 시간, signal 로 사람이 멈춤
+async function aiJobFetch(url, body, onTick, signal) {
+  const t0 = Date.now();
+  const sleep = ms => new Promise((ok, no) => { const w = setTimeout(ok, ms); if (signal) signal.addEventListener('abort', () => { clearTimeout(w); const e = new Error('abort'); e.name = 'AbortError'; no(e); }, { once: true }); });
+  const getJ = async r => { const t = await r.text(); try { return JSON.parse(t); } catch (e) { return null; } };
+  let r, j, fails = 0;
   try {
-    r = await fetch('/api/items/ocr', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mime: 'image/jpeg', data: data }), signal: ctl.signal });
-    j = await r.json().catch(() => null);
-  } catch (e) { throw new Error(e && e.name === 'AbortError' ? '사진 읽기 시간이 초과됐습니다' : '서버에 연결하지 못했습니다'); }
-  finally { clearTimeout(tm); }
+    r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({}, body, { async: true })), signal: signal });
+    j = await getJ(r);
+    const id = j && j.ok && j.status === 'running' && j.job;
+    while (id) {
+      await sleep(window.AIJOB_POLL_MS || 3000);
+      if (onTick) onTick(Math.round((Date.now() - t0) / 1000));
+      try { r = await fetch('/api/ai-job/' + encodeURIComponent(id), { signal: signal }); j = await getJ(r); fails = 0; }
+      catch (e) { if (e && e.name === 'AbortError') throw e; if (++fails >= 20) throw e; continue; }   // 잠깐 끊겨도 계속 확인
+      if (!(r.ok && j && j.ok && j.status === 'running')) break;
+    }
+  } catch (e) { if (e && e.name === 'AbortError') throw e; throw new Error('서버에 연결하지 못했습니다'); }
+  return { r: r, j: j };
+}
+async function itReadImageText(file, onTick) {
+  const data = await itImageToJpegB64(file);
+  const { r, j } = await aiJobFetch('/api/items/ocr', { mime: 'image/jpeg', data: data }, onTick);
   if (!r.ok || !j || !j.ok) throw new Error((j && j.error) || ('사진 읽기 실패 (HTTP ' + r.status + ')'));
   return j;
 }
@@ -3356,8 +3379,9 @@ async function itHandleFiles(fileList) {
   const errs = [], notes = [], origs = [];
   let added = 0;
   for (let i = 0; i < imgs.length; i++) {
-    itSetMsg('사진 글자를 읽는 중입니다 (' + (i + 1) + '/' + imgs.length + ') — 한 장에 10~30초 걸릴 수 있습니다…', 'info');
-    try { itAddImage(await itReadImageText(imgs[i]), imgs[i]); added++; origs.push([IT.meeting[IT.meeting.length - 1], imgs[i]]); } catch (e) { errs.push(imgs[i].name + ': ' + (e && e.message || e)); }
+    const lab = '사진 글자를 읽는 중입니다 (' + (i + 1) + '/' + imgs.length + ')';
+    itSetMsg(lab + ' — 시간 제한 없이 끝까지 읽습니다. AI가 몰리면 몇 분 걸릴 수 있습니다…', 'info');
+    try { itAddImage(await itReadImageText(imgs[i], sec => itSetMsg(lab + ' — ' + sec + '초 지남. 시간 제한 없이 끝까지 읽습니다…', 'info')), imgs[i]); added++; origs.push([IT.meeting[IT.meeting.length - 1], imgs[i]]); } catch (e) { errs.push(imgs[i].name + ': ' + (e && e.message || e)); }
   }
   for (const f of good) {
     try {
@@ -3765,30 +3789,21 @@ async function itRunAI(force) {
   itEl('it-ai-box').innerHTML = '<p class="aph">Gemini AI가 분석 중입니다. 관세청 통계·위험 보도·환율도 함께 확인하느라 시간이 걸릴 수 있습니다…</p>';
   itRenderAi();
   const sig = itSig(pk.payload);
-  const ctrl = new AbortController();
-  const to = setTimeout(() => ctrl.abort(), 300000);   // 작업 방식: 5분까지 진행 확인
+  const ctrl = new AbortController(); IT.aiCtl = ctrl;
   try {
-    const t0 = Date.now();
-    let r = await fetch('/api/analysis/items', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({}, pk.payload, { force: !!force, async: true })), signal: ctrl.signal });
-    let t = await r.text();
-    let j = null; try { j = JSON.parse(t); } catch (e) {}
-    // 서버가 작업 번호를 주면 3초마다 진행 확인 (한 요청을 몇 분씩 붙잡지 않음)
-    const jobId = j && j.ok && j.status === 'running' && j.job;
-    while (jobId) {
-      await new Promise((ok, no) => { const w = setTimeout(ok, IT.pollMs || 3000); ctrl.signal.addEventListener('abort', () => { clearTimeout(w); const e = new Error('abort'); e.name = 'AbortError'; no(e); }, { once: true }); });
-      const sec = Math.round((Date.now() - t0) / 1000), box = itEl('it-ai-box');
-      if (box) box.innerHTML = '<p class="aph">Gemini AI가 분석 중입니다 — ' + sec + '초 지남 (보통 1~3분). 이 화면을 닫지 마세요.</p>';
-      r = await fetch('/api/analysis/items/job/' + encodeURIComponent(jobId), { signal: ctrl.signal });
-      t = await r.text(); j = null; try { j = JSON.parse(t); } catch (e) {}
-      if (!(r.ok && j && j.ok && j.status === 'running')) break;
-    }
+    // 시간 제한 없음: 서버 작업 번호로 3초마다 진행 확인. 깊게 생각하는 모델이라 몇 분 걸릴 수 있음 ([분석 멈추기]로 그만둘 수 있음)
+    if (IT.pollMs) window.AIJOB_POLL_MS = IT.pollMs;
+    const { r, j } = await aiJobFetch('/api/analysis/items', Object.assign({}, pk.payload, { force: !!force }), sec => {
+      const box = itEl('it-ai-box');
+      if (box) box.innerHTML = '<p class="aph">Gemini AI가 자료를 깊게 따져 보는 중입니다 — ' + Math.floor(sec / 60) + '분 ' + (sec % 60) + '초 지남 (보통 2~6분, 시간 제한 없음). 다른 탭을 봐도 되지만 이 창은 닫지 마세요.</p><button type="button" class="mbtn" data-act="ai-stop">분석 멈추기</button>';
+    }, ctrl.signal);
     if (!r.ok || !j || !j.ok) throw new Error((j && j.error) || ('서버 응답 오류 (HTTP ' + r.status + ')'));
     IT.ai = { text: j.analysis, model: j.model, cached: !!j.cached, at: j.generatedAt || '', sig: sig, refs: j.refs || null };
     itSave();
   } catch (e) {
-    IT.aiErr = e.name === 'AbortError' ? '응답이 너무 오래 걸립니다. 잠시 후 다시 시도해 주세요.' : (/^AI 분석 실패/.test(e.message) ? e.message : 'AI 분석 실패: ' + e.message);
+    IT.aiErr = e.name === 'AbortError' ? '분석을 멈췄습니다. 다시 실행하면 처음부터 분석합니다.' : (/^AI 분석 실패/.test(e.message) ? e.message : 'AI 분석 실패: ' + e.message);
   } finally {
-    clearTimeout(to); IT.aiBusy = false; itRenderAi();
+    IT.aiCtl = null; IT.aiBusy = false; itRenderAi();
   }
 }
 
@@ -3815,6 +3830,7 @@ function itOnClick(e) {
   else if (act === 'rm-price') { IT.price = null; IT.pxSel = null; itAfterChange(); }
   else if (act === 'px-close') { IT.pxSel = null; itRenderPrice(); }
   else if (act === 'ck-open') { e.preventDefault(); const d = itEl('it-px-ck'); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); } }
+  else if (act === 'ai-stop') { if (IT.aiCtl) IT.aiCtl.abort(); }
   else if (act === 'ai-run') itRunAI(!!(IT.ai && IT.ai.sig === itSig(itAiPayload().payload)));
   else if (act === 'clear-all') {
     if (!confirm('올린 자료와 AI 분석 결과를 모두 지울까요?' + (SH.st === 'on' ? '\n\n함께 보는 사람 화면에서도 지워집니다. 잘못 지웠으면 "이전 저장본"에서 되돌릴 수 있습니다.' : ''))) return;
@@ -4076,11 +4092,12 @@ function impRender() {
   if (tag) { tag.className = 'tag ' + (months.length ? 'tg' : 'tz'); tag.textContent = IMP.off ? '저장 불가' : months.length ? months[months.length - 1] + ' 자료' : '올리지 않음'; }
   const msg = IMP.msg ? '<div class="' + (IMP.msg.level === 'bad' ? 'itwarn itbad' : IMP.msg.level === 'warn' ? 'itwarn' : 'itnote') + '" style="margin:0 0 10px">' + fxEsc(IMP.msg.text) + '</div>' : '';
   if (IMP.off) { wrap.innerHTML = msg + '<div class="itwarn" style="margin:0">' + fxEsc(IMP.off) + '</div>'; return; }
-  const prog = IMP.busy === 'read' && IMP.prog ? '사진 읽는 중 ' + IMP.prog.i + '/' + IMP.prog.n + ' (장마다 최대 1분)' : '사진 읽는 중 (최대 1분)';
+  const prog = IMP.busy === 'read' && IMP.prog ? impProgTxt() : '사진 읽는 중';
   let h = msg + '<div class="impbar"><label class="mbtn imp-up' + (IMP.busy ? ' dis' : '') + '">' + (IMP.busy === 'read' ? prog : '표 사진 올리기 (여러 장 가능)') +
     '<input type="file" id="imp-file" accept="image/jpeg,image/png,image/webp" multiple hidden' + (IMP.busy ? ' disabled' : '') + '></label>' +
+    (IMP.busy === 'read' ? '<button type="button" class="mbtn" data-impact="stop"' + (IMP.stopReq ? ' disabled' : '') + '>' + (IMP.stopReq ? '멈추는 중' : '읽기 멈추기') + '</button>' : '') +
     (!IMP.drafts.some(d => d.table) && !IMP.busy ? '<button type="button" class="mbtn" data-impact="manual">표 직접 입력</button>' : '') +
-    '<span class="imp-s">달마다 받는 돈육 수입량 표 사진을 한 번에 여러 장 올릴 수 있습니다 (시장 동향 화면에 끌어다 놓아도 됩니다). 표에 연도가 없으면 파일 이름의 연도(예: 2026년 3월, 26년 3월, 2026-03)를 씁니다. 확인 후 저장하면 수입 타이밍 판정에 바로 반영됩니다.</span></div>';
+    '<span class="imp-s">달마다 받는 돈육 수입량 표 사진을 개수 제한 없이 한 번에 올릴 수 있습니다 (시장 동향 화면에 끌어다 놓아도 됩니다). 한 장씩 시간 제한 없이 끝까지 읽습니다. 표에 연도가 없으면 파일 이름의 연도(예: 2026년 3월, 26년 3월, 2026-03)를 씁니다. 확인 후 저장하면 수입 타이밍 판정에 바로 반영됩니다.</span></div>';
   if (IMP.drafts.length) h += impDraftsHtml();
   else if (months.length) h += impSavedHtml(months);
   else h += '<p class="imp-s" style="margin-top:12px">아직 올린 수입량 표가 없습니다. 판정에서는 이 근거를 빼고 계산합니다.</p>';
@@ -4186,24 +4203,23 @@ async function impSave(doc, okMsg) {
   impSetMsg('저장하지 못했습니다: ' + ((r.j && r.j.error) || (r.s === 0 ? '서버에 연결하지 못함' : 'HTTP ' + r.s)), 'bad'); return false;
 }
 function impDoc() { const d = IMP.data ? JSON.parse(JSON.stringify(IMP.data)) : { v: 1, months: {} }; if (!d.cfg) d.cfg = Object.assign({}, IMP.defaults); return d; }
-const IMP_MAX_FILES = 12;   // 한 번에 읽는 사진 수 (서버 사진 읽기는 1시간에 30장까지)
+// 사진 한 장 읽기: 시간 제한 없음 (서버 작업 번호로 진행 확인). [읽기 멈추기]로 사람이 멈출 수 있음
 async function impReadOne(file) {
   const data = await itImageToJpegB64(file);
-  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 110000);
-  let r, j;
-  try { r = await fetch('/api/imports/read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mime: 'image/jpeg', data: data }), signal: ctl.signal }); j = await r.json().catch(() => null); }
-  catch (e) { throw new Error(e && e.name === 'AbortError' ? '사진 읽기 시간이 초과됐습니다' : '서버에 연결하지 못했습니다'); }
-  finally { clearTimeout(tm); }
-  if (!r.ok || !j || !j.ok) throw new Error((j && j.error) || ('사진 읽기 실패 (HTTP ' + r.status + ')'));
-  return j;
+  IMP.ctl = new AbortController();
+  try {
+    const { r, j } = await aiJobFetch('/api/imports/read', { mime: 'image/jpeg', data: data }, sec => { if (IMP.prog) { IMP.prog.sec = sec; const lb = document.querySelector('#imp-wrap .imp-up'); if (lb && lb.firstChild) lb.firstChild.nodeValue = impProgTxt(); } }, IMP.ctl.signal);
+    if (!r.ok || !j || !j.ok) throw new Error((j && j.error) || ('사진 읽기 실패 (HTTP ' + r.status + ')'));
+    return j;
+  } finally { IMP.ctl = null; }
 }
+const impProgTxt = () => '사진 읽는 중 ' + IMP.prog.i + '/' + IMP.prog.n + (IMP.prog.sec ? ' · ' + IMP.prog.sec + '초' : '');
 // 사진 여러 장: 한 장씩 차례로 읽어 확인 목록에 넣음. 실패한 장은 이유와 [다시 읽기]
 async function impReadFiles(files, retryIdx) {
   let list = Array.from(files || []).filter(f => f && /^image\/(jpeg|png|webp)$/.test(f.type));
   const skipped = (files ? files.length : 0) - list.length;
   if (!list.length) { if (skipped) impSetMsg('JPG·PNG·WEBP 사진만 읽을 수 있습니다.', 'warn'); return; }
-  let over = 0;
-  if (retryIdx == null && list.length > IMP_MAX_FILES) { over = list.length - IMP_MAX_FILES; list = list.slice(0, IMP_MAX_FILES); }
+  IMP.stopReq = false;
   // 파일 이름 순서(1월, 2월 …)로
   if (retryIdx == null) list.sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true }));
   IMP.busy = 'read'; IMP.msg = null;
@@ -4211,19 +4227,20 @@ async function impReadFiles(files, retryIdx) {
   let busyHit = false;
   for (let n = 0; n < slots.length; n++) {
     const k = slots[n], d = IMP.drafts[k], f = retryIdx != null ? d.file : list[n];
-    IMP.prog = { i: n + 1, n: slots.length }; d.err = ''; impRender();
+    if (IMP.stopReq) { d.table = null; d.err = '읽기를 멈춰 읽지 않았습니다'; continue; }
+    IMP.prog = { i: n + 1, n: slots.length, sec: 0 }; d.err = ''; impRender();
     try {
       const j = await impReadOne(f), t = j.table, pk = impPickYm(t, f.name);
       Object.assign(d, { table: t, checks: j.checks || [], ym: pk.ym, ymFrom: pk.from, ymNotes: pk.notes });
     } catch (e) {
-      d.table = null; d.err = String(e && e.message || e).slice(0, 300);
+      d.table = null; d.err = e && e.name === 'AbortError' ? '읽기를 멈췄습니다' : String(e && e.message || e).slice(0, 300);
       if (/high demand|overloaded|몰렸|UNAVAILABLE|503/i.test(d.err)) busyHit = true;
     }
   }
   IMP.busy = ''; IMP.prog = null;
   const ok = IMP.drafts.filter(d => d.table).length, bad = IMP.drafts.filter(d => !d.table && d.err).length;
   const notes = [];
-  if (over) notes.push('한 번에 ' + IMP_MAX_FILES + '장까지 읽어 나머지 ' + over + '장은 읽지 않았습니다. 저장한 뒤 다시 올려 주세요.');
+  if (IMP.stopReq) notes.push('읽기를 멈췄습니다. 읽지 못한 사진은 [다시 읽기]로 이어서 읽을 수 있습니다.');
   if (skipped) notes.push('사진이 아닌 파일 ' + skipped + '개는 뺐습니다.');
   if (bad) notes.push('읽지 못한 사진 ' + bad + '장은 아래에서 [다시 읽기]를 누르거나 빼고 저장하세요.' + (busyHit ? ' AI(Google Gemini) 쪽에 사용자가 몰려 읽지 못했습니다. 보통 몇 분 안에 풀립니다. 다 실패했으면 [표 직접 입력]으로 계·비교 숫자만 넣어도 판정에 쓸 수 있습니다.' : ''));
   // 처음 펼칠 표: 확인이 필요한 표(자료 달 없음·같은 달·표와 파일 이름이 다름)는 모두, 없으면 첫 표
@@ -4231,7 +4248,8 @@ async function impReadFiles(files, retryIdx) {
   const need = IMP.drafts.map((d, k) => d.table && (!d.ym || cnt[d.ym] > 1 || (d.ymNotes || []).length) ? k : -1).filter(k => k >= 0);
   const f0 = IMP.drafts.findIndex(d => d.table);
   IMP.dOpen = new Set(need.length ? need : f0 >= 0 ? [f0] : []);
-  impSetMsg(notes.join(' '), bad ? (busyHit ? 'warn' : 'bad') : over || skipped ? 'warn' : 'info');
+  impSetMsg(notes.join(' '), bad ? (busyHit || IMP.stopReq ? 'warn' : 'bad') : skipped ? 'warn' : 'info');
+  IMP.stopReq = false;
 }
 document.addEventListener('change', e => {
   const el = e.target; if (!el || !el.closest || !el.closest('#imp-wrap')) return;
@@ -4294,6 +4312,7 @@ document.addEventListener('toggle', e => { const d = e.target; if (d && d.classL
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-impact]'); if (!b || !b.closest('#imp-wrap')) return;
   const act = b.dataset.impact;
+  if (act === 'stop') { IMP.stopReq = true; if (IMP.ctl) IMP.ctl.abort(); impRender(); return; }
   if (act === 'cancel') { IMP.drafts = []; impSetMsg('', 'info'); }
   else if (act === 'hidechill') {
     const d = impDoc(), hide = new Set((d.cfg.hide || []).map(impItem)), add = impAllNames().filter(n => /^냉장/.test(n) && !hide.has(n));
@@ -5524,7 +5543,7 @@ function installPWA() {
   }
 }
 </script>
-<footer class="verline">화면 v415 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v416 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>
