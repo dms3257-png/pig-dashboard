@@ -28,6 +28,7 @@
   - 로그인 잠금: `TEAM_USERS`가 있으면 `/api/*` 전체가 로그인 필요.
   - 함께 보기 DB: Postgres `team_shared` 표. `k='items'`는 품목 전략 주간회의 자료, `k='imports'`는 월별 수입량, `k='lc'`는 무역 탭 신용장개설현황(`/api/lc`). 이전 저장본은 `team_shared_hist`에 보관.
   - 원본 파일: `team_files` 표, `k`는 `'items'`(품목 전략) 또는 `'lc'`(신용장 엑셀).
+  - 신용장 파일 제거·되돌리기: 제거는 줄·파일 정보만 비워 저장(계산 기준·판매가 규칙은 남김). 이전 저장본은 `GET /api/lc/history`, 되돌리기는 `POST /api/lc/restore {id, base}`(그 저장본의 줄·파일만 가져오고 지금 계산 기준·규칙은 유지). 원본 파일은 이전 저장본이 가리키는 동안 지우지 않는다.
 - `pig-dashboard/public/index.html`: 화면 전체(한 파일).
   - PC(641px 이상)는 흰 바탕, 휴대폰은 어두운 바탕.
   - 첫 화면은 로그인 화면이다. 마지막에 본 탭을 기억한다.

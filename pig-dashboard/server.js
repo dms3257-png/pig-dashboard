@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.15.0
+// server.js - 수안푸드 지육가 대시보드 v3.16.0
+// v3.16.0: 무역 신용장 파일 제거(빈 자료로 저장, 이전 저장본에 남음)·POST /api/lc/restore 로 이전 파일 되돌리기(계산 기준·규칙은 지금 것 유지)
 // v3.15.0: GET /api/lc/history — 이전에 올린 신용장 파일 목록(이름·시트·줄 수·원본 번호)
 // v3.14.0: 수출국 위험 뉴스 — Google 뉴스 503 대비 재시도·브라우저 요청 머리글, Bing 뉴스 RSS 도 함께 검색해 합침
 // v3.13.0: 무역 신용장 줄에 엑셀의 예상단가·판매가·손익총액·환율·부대비용·Term·번호, 파일 총계(fileTotal) 저장 허용
@@ -2018,7 +2019,7 @@ app.get('/api/risk-news', async (_, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.15.0' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.16.0' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -3409,7 +3410,7 @@ app.get('/api/lc/history', async (req, res) => {
   try {
     const rows = (await teamQ("SELECT id, rev, by_name, updated_at, ((body::jsonb)->'file')::text AS file, jsonb_array_length((body::jsonb)->'rows') AS n FROM team_shared_hist WHERE k = $1 ORDER BY id DESC LIMIT " + TEAM_HIST_KEEP, [LC_DOC])).rows;
     res.json({ ok: true, list: rows.map(r => { let f = null; try { f = r.file && r.file !== 'null' ? JSON.parse(r.file) : null; } catch (e) {}
-      return { rev: Number(r.rev), by: r.by_name || '', at: kstStamp(r.updated_at), n: Number(r.n) || 0, file: f && typeof f === 'object' ? { name: String(f.name || '').slice(0, 120), sheet: f.sheet ? String(f.sheet).slice(0, 60) : '', fileId: f.fileId ? String(f.fileId) : null, size: Number(f.size) || null } : null }; }) });
+      return { id: String(r.id), rev: Number(r.rev), by: r.by_name || '', at: kstStamp(r.updated_at), n: Number(r.n) || 0, file: f && typeof f === 'object' ? { name: String(f.name || '').slice(0, 120), sheet: f.sheet ? String(f.sheet).slice(0, 60) : '', fileId: f.fileId ? String(f.fileId) : null, size: Number(f.size) || null } : null }; }) });
   } catch (e) { res.status(500).json(teamFailMsg(e)); }
 });
 app.put('/api/lc', async (req, res) => {
@@ -3420,8 +3421,16 @@ app.put('/api/lc', async (req, res) => {
   const bad = lcValidDoc(d); if (bad) return res.status(400).json({ ok: false, error: bad });
   const body = JSON.stringify(d);
   if (Buffer.byteLength(body) > 1024 * 1024) return res.status(413).json({ ok: false, error: '자료가 너무 큽니다' });
-  const note = '신용장 ' + d.rows.length + '줄' + (d.file && d.file.name ? ' · ' + String(d.file.name).slice(0, 60) : '');
   try {
+    const r = await lcWrite(base, d, body, u);
+    if (r) { filesGcSoon(); return res.json(Object.assign({ ok: true }, teamDocOut(r, false))); }
+    res.status(409).json({ ok: false, code: 'conflict', error: '그 사이 다른 사람이 신용장 자료를 바꿨습니다', current: await lcGetDoc() });
+  } catch (e) { res.status(500).json(teamFailMsg(e)); }
+});
+// 저장 (판 번호 base 가 지금 판과 같을 때만). 이전 판은 team_shared_hist 로. 성공하면 새 판, 충돌이면 null
+async function lcWrite(base, d, body, u) {
+  const note = d.rows.length ? '신용장 ' + d.rows.length + '줄' + (d.file && d.file.name ? ' · ' + String(d.file.name).slice(0, 60) : '') : '신용장 파일 제거';
+  {
     let r;
     if (base === 0) r = (await teamQ('INSERT INTO team_shared (k, rev, body, note, by_name) VALUES ($1, 1, $2, $3, $4) ON CONFLICT (k) DO NOTHING RETURNING rev, note, by_name, updated_at', [LC_DOC, body, note, u.name])).rows[0];
     else {
@@ -3432,8 +3441,27 @@ app.put('/api/lc', async (req, res) => {
         'RETURNING t.rev, t.note, t.by_name, t.updated_at', [LC_DOC, base, body, note, u.name])).rows[0];
       if (r) teamQ('DELETE FROM team_shared_hist WHERE k = $1 AND id NOT IN (SELECT id FROM team_shared_hist WHERE k = $1 ORDER BY id DESC LIMIT ' + TEAM_HIST_KEEP + ')', [LC_DOC]).catch(e => console.warn('[team] 이전 저장본 정리 실패:', e.message));
     }
-    if (r) { filesGcSoon(); return res.json(Object.assign({ ok: true }, teamDocOut(r, false))); }
-    res.status(409).json({ ok: false, code: 'conflict', error: '그 사이 다른 사람이 신용장 자료를 바꿨습니다', current: await lcGetDoc() });
+    return r || null;
+  }
+}
+// 이전에 올린 파일로 되돌리기: 그 저장본의 신용장 줄·파일 정보·엑셀 총계만 가져오고, 계산 기준·판매가 규칙 등은 지금 것을 그대로 둠
+app.post('/api/lc/restore', async (req, res) => {
+  const u = teamAuth(req, res); if (!u) return;
+  if (!teamSameOrigin(req)) return res.status(403).json({ ok: false, error: '다른 사이트에서 온 요청은 받지 않습니다' });
+  const id = String((req.body && req.body.id) || ''), base = parseInt(req.body && req.body.base, 10);
+  if (!/^\d{1,18}$/.test(id) || !(base >= 0)) return res.status(400).json({ ok: false, error: '되돌릴 저장본 번호가 맞지 않습니다' });
+  try {
+    const src = (await teamQ('SELECT body FROM team_shared_hist WHERE k = $1 AND id = $2::bigint', [LC_DOC, id])).rows[0];
+    if (!src) return res.status(404).json({ ok: false, error: '그 저장본을 찾지 못했습니다 (오래되어 정리됐을 수 있음)' });
+    const old = JSON.parse(src.body), cur = await lcGetDoc();
+    if (cur.rev !== base) return res.status(409).json({ ok: false, code: 'conflict', error: '그 사이 다른 사람이 신용장 자료를 바꿨습니다', current: cur });
+    const d = Object.assign({ v: 1 }, cur.data || {}, { rows: Array.isArray(old.rows) ? old.rows : [], file: old.file || null, fileTotal: old.fileTotal || null });
+    if (!(cur.data && cur.data.cfg) && old.cfg) d.cfg = old.cfg;
+    const bad = lcValidDoc(d); if (bad) return res.status(400).json({ ok: false, error: '그 저장본을 되돌릴 수 없습니다: ' + bad });
+    const r = await lcWrite(base, d, JSON.stringify(d), u);
+    if (!r) return res.status(409).json({ ok: false, code: 'conflict', error: '그 사이 다른 사람이 신용장 자료를 바꿨습니다', current: await lcGetDoc() });
+    filesGcSoon();
+    res.json(Object.assign({ ok: true, data: d }, teamDocOut(r, false)));
   } catch (e) { res.status(500).json(teamFailMsg(e)); }
 });
 
@@ -3464,7 +3492,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.15.0', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.16.0', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -3691,7 +3719,7 @@ module.exports = {
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.15.0 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.16.0 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {

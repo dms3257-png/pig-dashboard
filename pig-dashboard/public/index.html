@@ -668,6 +668,8 @@ html.gated body{overflow:hidden}
 .lcfhist{margin-top:8px}.lcfhist>summary{cursor:pointer;font-size:.82rem;font-weight:700;padding:6px 0}.lcfhist ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .lcfhist li{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:8px 10px;border-radius:8px;background:#0f172a;font-size:.84rem;flex-wrap:wrap}.lcfhist li>div{min-width:0;word-break:break-all}.lcfhist .mbtn{margin-top:0}
 @media (min-width:641px){.lcfbox{border-color:#E2E6EB}.lcf-old{color:#A9530A}.lcfhist li{background:#F3F5F7}}
+.lcf-btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.lcf-btns .mbtn{margin-top:0}.lcfdel{color:#fca5a5;border-color:#7f1d1d}
+@media (min-width:641px){.lcfdel{color:#B42318;border-color:#F3C4C0;background:#FFFFFF}}
 .lcfixbtn{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.lcfixbtn .mbtn{margin-top:0}.lconly{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;margin:4px 0 8px;min-height:32px}#page-trade .ct .lcsub{white-space:normal}
 .lcmon td.l{white-space:nowrap}
 .lcmsg{margin:0 0 12px}
@@ -4601,8 +4603,15 @@ function lcSelLoad(main) {
 }
 function lcSelSave(set) { try { if (set === 'auto') localStorage.removeItem(LC_LS_SEL); else localStorage.setItem(LC_LS_SEL, JSON.stringify({ items: Array.from(set) })); } catch (e) {} }
 
+document.addEventListener('input', e => { if (e.target && e.target.id === 'lc-rtext') LC.rtext = e.target.value; });
 function lcRender() {
   const wrap = document.getElementById('lc-wrap'); if (!wrap) return;
+  // 판매가 문장 칸: 다시 그려도 쓰던 글자·커서를 그대로 둠
+  const ta0 = document.getElementById('lc-rtext'), taFocus = ta0 && document.activeElement === ta0 ? [ta0.selectionStart, ta0.selectionEnd] : null;
+  lcRenderInner(wrap);
+  if (taFocus) { const ta = document.getElementById('lc-rtext'); if (ta) { ta.focus(); try { ta.setSelectionRange(taFocus[0], taFocus[1]); } catch (e) {} } }
+}
+function lcRenderInner(wrap) {
   const msg = LC.msg ? '<div class="' + (LC.msg.level === 'bad' ? 'itwarn itbad' : LC.msg.level === 'warn' ? 'itwarn' : 'itnote') + ' lcmsg">' + fxEsc(LC.msg.text) + '</div>' : '';
   if (!LC.data && !LC.off && LC.rev === 0 && !LC.draft && LC.rates == null) { wrap.innerHTML = '<div class="lding"><span class="spin" aria-hidden="true"></span> 확인 중...</div>'; return; }
   if (LC.off) { wrap.innerHTML = msg + '<div class="itwarn" style="margin:0">' + fxEsc(LC.off) + '</div>'; return; }
@@ -4622,20 +4631,22 @@ function lcRender() {
 const lcSize = b => (b > 0 ? (b >= 1048576 ? lcFmt(b / 1048576, 1) + 'MB' : Math.max(1, Math.round(b / 1024)).toLocaleString('ko-KR') + 'KB') : '');
 function lcFileBoxHtml(d, rows) {
   const f = d && d.file;
-  if (!rows.length && !f) return '<div class="lcsub" style="margin-top:10px">아직 올린 신용장 파일이 없습니다</div>';
+  const empty = !rows.length && !f;
   const fileMode = rows.some(r => r.est > 0);
   const dl = x => x && x.fileId ? '<a class="mbtn lcdl" href="/api/files/' + encodeURIComponent(x.fileId) + '?dl=1" download="' + fxEsc(x.name || '신용장.xlsx') + '">원본 받기</a>' : '';
-  let h = '<div class="lcfbox"><div class="lcf-l"><div class="lcsub">지금 올라가 있는 파일</div>' +
+  let h = empty ? '<div class="lcsub" style="margin-top:10px">지금 올라가 있는 신용장 파일이 없습니다</div>' : '<div class="lcfbox"><div class="lcf-l"><div class="lcsub">지금 올라가 있는 파일</div>' +
     '<div class="lcf-name">' + (f ? fxEsc(f.name) : '직접 입력한 표') + '</div>' +
     '<div class="lcsub">' + [f && f.sheet ? fxEsc(f.sheet) + ' 시트' : '', f && f.size ? lcSize(f.size) : '', rows.length + '줄', LC.at ? fxEsc(LC.at) + ' 저장' : '', LC.by ? fxEsc(LC.by) : ''].filter(Boolean).join(' · ') + '</div>' +
     (f && !fileMode ? '<div class="lcf-old">엑셀의 예상단가·판매가 칸을 읽지 않은 자료입니다. 그런 칸이 있는 파일이면 다시 올리면 엑셀 값 그대로 계산합니다.</div>' : f && fileMode ? '<div class="lcsub">엑셀의 예상단가·판매가로 계산 중</div>' : '') +
-    (f && f.origWhy ? '<div class="lcsub">' + fxEsc(f.origWhy) + '</div>' : '') + '</div>' + (f ? dl(f) : '') + '</div>';
+    (f && f.origWhy ? '<div class="lcsub">' + fxEsc(f.origWhy) + '</div>' : '') + '</div><div class="lcf-btns">' + (f ? dl(f) : '') +
+    (!LC.draft && !LC.busy ? '<button type="button" class="mbtn lcfdel" data-lcact="fdel">' + (f ? '파일 제거' : '표 제거') + '</button>' : '') + '</div></div>';
   // 이전에 올린 파일: 저장본마다 기록되므로 같은 파일(원본 번호·이름)은 가장 최근 한 번만, 지금 파일은 뺌
   if (LC.hist) {
     const seen = new Set([f ? (f.fileId || 'n:' + f.name) : '']), list = [];
     LC.hist.forEach(x => { if (!x.file) return; const k = x.file.fileId || 'n:' + x.file.name; if (seen.has(k)) return; seen.add(k); list.push(x); });
     if (list.length) h += '<details class="lcfhist" data-lcopen="hist"' + (LC.open.hist ? ' open' : '') + '><summary>이전에 올린 파일 ' + list.length + '개</summary><ul>' +
-      list.slice(0, 10).map(x => '<li><div><b>' + fxEsc(x.file.name) + '</b><div class="lcsub">' + [x.file.sheet ? fxEsc(x.file.sheet) + ' 시트' : '', x.file.size ? lcSize(x.file.size) : '', x.n + '줄', fxEsc(x.at) + ' 저장', fxEsc(x.by)].filter(Boolean).join(' · ') + '</div></div>' + (dl(x.file) || '<span class="lcsub">원본 없음</span>') + '</li>').join('') + '</ul></details>';
+      list.slice(0, 10).map(x => '<li><div><b>' + fxEsc(x.file.name) + '</b><div class="lcsub">' + [x.file.sheet ? fxEsc(x.file.sheet) + ' 시트' : '', x.file.size ? lcSize(x.file.size) : '', x.n + '줄', fxEsc(x.at) + ' 저장', fxEsc(x.by)].filter(Boolean).join(' · ') + '</div></div><div class="lcf-btns">' + (dl(x.file) || '<span class="lcsub">원본 없음</span>') +
+        (x.id && x.n > 0 && !LC.draft && !LC.busy ? '<button type="button" class="mbtn" data-lcact="frestore" data-id="' + fxEsc(x.id) + '" data-name="' + fxEsc(x.file.name) + '">되돌리기</button>' : '') + '</div></li>').join('') + '</ul></details>';
   } else if (LC.histWhy) h += '<div class="lcsub" style="margin-top:6px">이전에 올린 파일 목록을 받지 못했습니다: ' + fxEsc(LC.histWhy) + '</div>';
   return h;
 }
@@ -5067,6 +5078,26 @@ async function lcSave(doc, okMsg) {
 }
 // 저장을 못 하는 이유는 저장 버튼 바로 위에 보여 준다 (표가 길면 맨 위 알림은 안 보임)
 function lcSaveStop(text) { const D = LC.draft; if (D) D.saveMsg = text; lcRender(); const el = document.querySelector('.lcsavemsg'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' }); }
+// 지금 파일 제거: 신용장 줄·파일 정보를 비워 저장 (계산 기준·판매가 규칙은 남김). 이전 저장본에 남아 되돌릴 수 있음
+async function lcRemoveFile() {
+  const d0 = LC.data || {}, f = d0.file, n = (d0.rows || []).length;
+  if (!n && !f) return;
+  if (!confirm((f ? "지금 올라가 있는 '" + f.name + "'" : '지금 표') + '(' + n + '줄)를 제거할까요?\n이전에 올린 파일 목록에 남아 [되돌리기]로 다시 쓸 수 있습니다.')) return;
+  const d = lcDoc(); d.rows = []; d.file = null; d.fileTotal = null;
+  LC.draft = null;
+  await lcSave(d, (f ? "'" + f.name + "'" : '표') + '를 제거했습니다. 되돌리려면 이전에 올린 파일에서 [되돌리기]를 누르세요.');
+}
+// 이전 파일로 되돌리기 (서버가 그 저장본의 줄·파일 정보만 가져옴)
+async function lcRestoreFile(id, name) {
+  const f = LC.data && LC.data.file, n = LC.data && LC.data.rows ? LC.data.rows.length : 0;
+  if (!confirm((n ? "지금 파일 '" + (f ? f.name : '직접 입력한 표') + "'를 " : '') + "'" + name + "'로 되돌릴까요?" + (n ? '\n지금 파일은 이전에 올린 파일 목록에 남습니다.' : ''))) return;
+  LC.busy = 'save'; lcRender();
+  const r = await lcFetch('POST', '/api/lc/restore', { id: id, base: LC.rev });
+  LC.busy = '';
+  if (r.j && r.j.ok) { LC.rev = r.j.rev; LC.data = r.j.data; LC.by = r.j.by || ''; LC.at = r.j.at || ''; LC.modeSet = false; await lcLoadHist(); lcSetMsg("'" + name + "'로 되돌렸습니다.", 'info'); return; }
+  if (r.s === 409 && r.j && r.j.current) { LC.rev = r.j.current.rev; LC.data = r.j.current.data; LC.by = r.j.current.by || ''; LC.at = r.j.current.at || ''; await lcLoadHist(); lcSetMsg('그 사이 다른 사람이 신용장 자료를 바꿔 최신 자료로 바꿨습니다. 다시 해 주세요.', 'warn'); return; }
+  lcSetMsg('되돌리지 못했습니다: ' + lcWhy(r), 'bad');
+}
 async function lcSaveDraft(skipBad) {
   const D = LC.draft; if (!D) return;
   D.saveMsg = '';
@@ -5172,6 +5203,8 @@ document.addEventListener('click', e => {
   else if (act === 'delbad' && D) { D.rows = D.rows.filter(r => !lcRowErrors(r).length); D.saveMsg = ''; lcRender(); }
   else if (act === 'curall' && D) { const c = b.dataset.cur === 'EUR' ? 'EUR' : 'USD'; D.rows.forEach(r => { if (!r.cur) r.cur = c; }); D.cur0 = c; D.saveMsg = ''; lcRender(); }
   else if (act === 'none') { lcSelSave(new Set()); lcRender(); }
+  else if (act === 'fdel') lcRemoveFile();
+  else if (act === 'frestore') lcRestoreFile(b.dataset.id, b.dataset.name);
   else if (act === 'auto') { lcSelSave('auto'); lcRender(); }
   else if (act === 'rparse') {
     const ta = document.getElementById('lc-rtext'); LC.rtext = ta ? ta.value : '';
@@ -5219,7 +5252,7 @@ function installPWA() {
   }
 }
 </script>
-<footer class="verline">화면 v409 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v410 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>
