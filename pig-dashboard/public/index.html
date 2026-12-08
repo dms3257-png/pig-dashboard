@@ -2562,15 +2562,16 @@ function itPxSheetYm(name) {
   return { y: y, m: +m[2] };
 }
 // 한 시트 → { ym, weeks:[{key,col}], rows:[{item,brand,v:{key:{avg,low,high,na}}}] } (시세표가 아니면 null)
-function itPriceSheetParse(aoa, sheetName, ymOver) {
+function itPriceSheetParse(aoa, sheetName, ymOver, why) {
+  why = why || {};
   const ym = ymOver || itPxSheetYm(sheetName);
-  if (!ym || !Array.isArray(aoa)) return null;
+  if (!ym || !Array.isArray(aoa)) { why.r = '시트 이름에서 연·월을 읽지 못함'; return null; }
   let h = -1;
   for (let i = 0; i < Math.min(aoa.length, 15); i++) {
     const r = aoa[i] || [];
     if (String(r[0] || '').trim() === '품목' && String(r[1] || '').trim() === '브랜드') { h = i; break; }
   }
-  if (h < 0) return null;
+  if (h < 0) { why.r = "위 15줄 안에 머리글(A칸 '품목', B칸 '브랜드')이 없음"; return null; }
   const hdr = aoa[h];
   const cand = [];
   for (let c = 2; c < hdr.length; c++) {
@@ -2578,11 +2579,20 @@ function itPriceSheetParse(aoa, sheetName, ymOver) {
     if (!/주/.test(lab) || !/\d\s*월/.test(lab)) continue;
     const mm = lab.match(/(\d{1,2})\s*[\/.]\s*(\d{1,2})\s*[~\-–]/);          // '(9/21~9/25)' 의 시작일
     let key = null;
+    const yOf = mo => (ym.m <= 2 && mo >= 11) ? ym.y - 1 : (ym.m >= 11 && mo <= 2) ? ym.y + 1 : ym.y;
     if (mm) {
       const mo = +mm[1], dd = +mm[2];
-      let y = ym.y;
-      if (ym.m <= 2 && mo >= 11) y -= 1; else if (ym.m >= 11 && mo <= 2) y += 1;
-      key = itPxDate(y, mo, dd);
+      key = itPxDate(yOf(mo), mo, dd);
+    } else {
+      // v412 '11월 1째주 2-6' 처럼 날짜에 월이 없는 제목: 같은 제목의 'N월'이 그 날짜의 월 (1째주가 '30-4' 처럼 지난달 말에서 시작하면 지난달)
+      const md = lab.match(/(\d{1,2})\s*월\s*0?(\d)\s*[째쨰]\s*주?[^\d]*?(\d{1,2})\s*[~\-–]\s*(\d{1,2})/);
+      if (md) {
+        let mo = +md[1];
+        const ord = +md[2], dd = +md[3], de = +md[4];
+        if (ord === 1 && dd > de) mo = mo === 1 ? 12 : mo - 1;
+        const y = yOf(mo), t = new Date(Date.UTC(y, mo - 1, dd));
+        if (mo >= 1 && mo <= 12 && t.getUTCMonth() === mo - 1 && t.getUTCDate() === dd) key = itPxDate(y, mo, dd);
+      }
     }
     const mw = lab.match(/(\d{1,2})\s*월\s*0?(\d)\s*[째쨰]/);
     cand.push({ col: c, lab: lab, key: key, mo: mw ? +mw[1] : null, ord: mw ? +mw[2] : null });
@@ -2623,11 +2633,11 @@ function itPriceSheetParse(aoa, sheetName, ymOver) {
     const w0 = weeks.shift();
     fixes.push({ label: w0.lab.replace(/\s+/g, ' ').trim(), written: w0.key, used: null, why: '다음 칸과 ' + itPxDays(w0.key, weeks[0].key) + '일 차이', i: h, c: w0.col, val: String(hdr[w0.col] == null ? '' : hdr[w0.col]).trim() });
   }
-  if (weeks.length < 2) return null;
+  if (weeks.length < 2) { why.r = '주차 제목에서 날짜를 읽은 주가 ' + weeks.length + '개뿐' + (cand.length ? " (예: '" + String(cand[cand.length - 1].lab).replace(/\s+/g, ' ').trim().slice(0, 30) + "')" : ' (주차 제목 없음)'); return null; }
   // 저가·고가·평균가 열 위치 확인 (제목 아래 2~3줄 안에 '저가'가 있어야 함)
   let sub = -1;
   for (let i = h + 1; i <= h + 4 && i < aoa.length; i++) if (String((aoa[i] || [])[weeks[0].col] || '').trim() === '저가') { sub = i; break; }
-  if (sub < 0) return null;
+  if (sub < 0) { why.r = "주차 제목 아래 4줄 안에 '저가' 칸이 없음"; return null; }
   // v376 재고없음 = '재고없음' 글자 또는 #VALUE! (다른 엑셀 오류 #REF! 등은 수식이 깨진 칸 → 재고없음으로 세지 않고 점검 목록에 올림)
   const rows = [], issues = [];
   let item = '';
@@ -2759,12 +2769,15 @@ function itPriceBook(sheets, todayYmd) {
     if (yms[i] || m == null || !pv) continue;
     yms[i] = { y: m > pv.m ? pv.y : pv.y + 1, m: m, guess: true };
   }
+  const skipped = [];   // 연·월이 있는 시트인데 읽지 못한 것 (이유와 함께 화면에 보여 줌 — 조용히 빠지지 않게)
   (sheets || []).forEach((sh, si) => {
-    const p = itPriceSheetParse(sh.aoa, sh.name, yms[si]);
+    const why = {};
+    const p = itPriceSheetParse(sh.aoa, sh.name, yms[si], why);
     if (p && yms[si] && yms[si].guess) inferred.push(sh.name.trim() + '→' + yms[si].y + '년');
     if (p) { p.name = sh.name; monthly.push(p); return; }
     const d = itPxDataSheetParse(sh.aoa);
-    if (d) data.push(Object.assign({ name: sh.name }, d));
+    if (d) { data.push(Object.assign({ name: sh.name }, d)); return; }
+    if (yms[si]) skipped.push({ sheet: String(sh.name).trim(), why: why.r || '시세표 모양이 아님', ym: yms[si].y * 100 + yms[si].m, guess: !!yms[si].guess });
   });
   if (!monthly.length && !data.length) return null;
   monthly.sort((p, q) => (p.ym.y * 12 + p.ym.m) - (q.ym.y * 12 + q.ym.m));
@@ -2815,7 +2828,7 @@ function itPriceBook(sheets, todayYmd) {
   monthly.forEach(p => (p.fixes || []).forEach(f => fixList.push(Object.assign({ sheet: p.name }, f))));
   const issueList = [];
   monthly.forEach(p => (p.issues || []).forEach(x => issueList.push(Object.assign({ sheet: p.name }, x))));
-  const check = { issues: issueList, firstMonthly: monthly.length ? itPxWeekMon(monthly[0].weeks[0].key) : null, inferredYears: inferred, dateFixes: fixList, data: !!data.length, monthlySheets: monthly.length, compared: 0, equal: 0, rate: null, lastYear: null, approxWeeks: 0, yearBasis: null };
+  const check = { skipped: skipped, issues: issueList, firstMonthly: monthly.length ? itPxWeekMon(monthly[0].weeks[0].key) : null, inferredYears: inferred, dateFixes: fixList, data: !!data.length, monthlySheets: monthly.length, compared: 0, equal: 0, rate: null, lastYear: null, approxWeeks: 0, yearBasis: null };
   const mVal = {};
   ser.forEach((e, k) => { mVal[k] = Object.assign({}, e.v); });
   const ty = +(todayYmd || '2026-01-01').slice(0, 4);
@@ -3589,7 +3602,12 @@ function itRenderPrice() {
       br.map(r => '<tr' + (r.stale ? ' class="stale"' : '') + '><td class="l">' + itEsc(r.brand) + '</td><td class="num">' + itW(r.last) + ' <span class="fn">' + itEsc(r.lastKey) + (r.soldOut ? ' · <b style="color:#fbbf24">재고없음</b> (' + itEsc(r.soldOut.slice(5).replace('-', '/')) + ' 주부터)' : r.stale ? ' · 최근 시세 없음' : '') + '</span></td><td>' + itPc(r.chg4) + '</td><td>' + itPc(r.chg12) + '</td><td>' + itPc(r.yoy) + '</td><td class="num">' + itW(r.min52) + ' ~ ' + itW(r.max52) + (r.full52 ? '' : ' <span class="fn">(' + Math.round(r.hist / 7 + 1) + '주치)</span>') + '</td><td class="pxpos">' + itPosBar(r.pos52, r.min52, r.max52, r) + '</td><td' + (r.full3 ? '' : ' title="시세표에 나온 지 3년이 안 돼 계산하지 않았습니다"') + '>' + itPc(r.dev3) + '</td></tr>').join('') +
       '</tbody></table></div><div class="cw" style="height:260px;margin-top:10px"><canvas id="it-px-ch"></canvas></div>' + season + '</div>';
   }
-  box.innerHTML = '<div class="card" id="it-px-card"><div class="ch"><span class="ct">주간 시세표 분석 — ' + itEsc(px.name) + '</span><span class="tag tg">최신 ' + itEsc(st.last) + '</span></div>' +
+  // 읽지 못한 월별 시트: 이름에 연도가 있거나 읽은 기간 안의 시트는 눈에 띄게, 연도 없는 옛 형식 시트(분석 기간 전)는 한 줄로
+  const skp = Array.isArray(ck.skipped) ? ck.skipped : [], fm = ck.firstMonthly ? +ck.firstMonthly.slice(0, 4) * 100 + +ck.firstMonthly.slice(5, 7) : 0;
+  const skImp = skp.filter(x => !x.guess || x.ym >= fm), skOld = skp.filter(x => !skImp.includes(x));
+  const skpH = (skImp.length ? '<div class="itwarn" id="it-px-skip" style="margin:0 0 8px">읽지 못한 월별 시트 ' + skImp.length + '장 — 이 시트의 시세는 분석에 들어가지 않았습니다: ' + skImp.map(x => '<b>' + itEsc(x.sheet) + '</b> (' + itEsc(x.why) + ')').join(', ') + '. 엑셀에서 고쳐 다시 올려 주세요.</div>' : '') +
+    (skOld.length ? '<div class="fn" id="it-px-skip-old" style="margin:0 0 8px">분석 기간 전, 연도 없는 옛 형식 시트 ' + skOld.length + '장은 읽지 않았습니다 (' + itEsc(skOld.map(x => x.sheet).join(', ')) + ' — ' + itEsc(skOld[0].why) + ').</div>' : '');
+  box.innerHTML = '<div class="card" id="it-px-card"><div class="ch"><span class="ct">주간 시세표 분석 — ' + itEsc(px.name) + '</span><span class="tag tg">최신 ' + itEsc(st.last) + '</span></div>' + skpH +
     '<div class="fn" style="margin:0 0 8px;line-height:1.7">' + itEsc(src.join(' + ')) + '으로 ' + itEsc(st.first) + ' ~ ' + itEsc(st.last) + ' (' + px.book.weeks.length + '주)를 읽었습니다. ' + chk + '<br>품목을 누르면 브랜드별 표와 추이 그래프가 열립니다. <b>평균 시세</b>는 기준주(그 품목의 최신 주)에 시세가 있는 브랜드의 평균, <b>변화율·52주 위치·3년평균比</b>는 최근 3주 안에 시세가 있는 브랜드 값의 평균입니다.' + (ck.mergedWeeks ? ' 달이 바뀌는 주를 두 칸에 나눠 적은 곳 등은 그 주(월요일 기준) 하나로 합쳤습니다.' : '') + '</div>' +
     pxNav(ck) + '<div class="pxl"><div class="pxl-m">' + itMoveBox(st, mvOpen) + itTrendBox(st) + '<div class="tscroll" id="it-tb"><table class="dt pxmain"><thead><tr><th class="l">품목</th><th>브랜드 수<br><span class="fn">시세 있음 / 전체</span></th><th>평균 시세<br><span class="fn">원/kg</span></th><th>4주</th><th>12주</th><th>전년비</th><th>52주 위치</th><th>3년평균比</th><th class="l">최저 ~ 최고 브랜드<br><span class="fn">원/kg · 같은 주끼리 비교</span></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
     '<details class="xn"><summary>표 보는 법</summary><p class="fn" style="line-height:1.7"><b>재고없음</b> = 시세표에 재고없음 또는 #VALUE! 로 적힌 주 (값을 매길 수 없어 계산에서 뺌) · <b>브랜드 수</b> = 최근 3주 안에 시세가 있는 브랜드 / 시세표에 한 번이라도 나온 브랜드 · <b>최저~최고 브랜드</b> = 그 품목의 가장 최근 주에 시세가 있는 브랜드끼리 비교(같은 값이면 모두 표시) · <b>52주 위치</b> = 0~20% 저점권 · 20~40% 낮은 편 · 40~60% 중간 · 60~80% 높은 편 · 80~100% 고점권 (품목은 브랜드 위치의 평균)<br>4주·12주 = 그 기간 전 같은 브랜드 값 대비 · 전년비 = 약 52주 전(±10일) 대비 · 52주 위치 = 최근 52주 최저(0%)~최고(100%) 중 현재 · 3년평균比 = 최근 3년 평균 대비 (52주 위치·3년평균比는 그만큼 자료가 쌓인 브랜드만 계산, 짧으면 - 또는 N주치로 표시). 값은 엑셀 숫자로 계산했고 고정값·추정값은 쓰지 않았습니다.</p></details></div><aside class="pxl-s" aria-label="공급 신호와 자료 점검">' + itNaBox(st, naOpen) + itCheckSum(ck) + '</aside></div>' + itCheckBox(ck, ckOpen) + '</div>' + detail;
@@ -5361,7 +5379,7 @@ function installPWA() {
   }
 }
 </script>
-<footer class="verline">화면 v411 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v412 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>
