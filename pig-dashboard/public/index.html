@@ -4899,7 +4899,7 @@ async function lcLoadHist() {
 async function lcLoad() {
   LC.inited = true;
   lcRender();
-  const [r] = await Promise.all([lcFetch('GET', '/api/lc'), lcLoadRates(), lcLoadHist()]);
+  const [r] = await Promise.all([lcFetch('GET', '/api/lc'), lcLoadRates()]);
   if (r.j && r.j.ok) { LC.off = ''; LC.rev = r.j.rev; LC.data = r.j.data; LC.by = r.j.by || ''; LC.at = r.j.at || ''; }
   else LC.off = r.s === 503 ? '함께 보기 데이터베이스가 설정돼야 신용장 자료를 저장할 수 있습니다.' : r.s === 401 ? '로그인이 필요합니다.' : '신용장 자료를 받지 못했습니다: ' + lcWhy(r);
   lcRender();
@@ -4991,14 +4991,7 @@ function lcFileBoxHtml(d, rows) {
     (f && !fileMode ? '<div class="lcf-old">엑셀의 예상단가·판매가 칸을 읽지 않은 자료입니다. 그런 칸이 있는 파일이면 다시 올리면 엑셀 값 그대로 계산합니다.</div>' : f && fileMode ? '<div class="lcsub">엑셀의 예상단가·판매가로 계산 중</div>' : '') +
     (f && f.origWhy ? '<div class="lcsub">' + fxEsc(f.origWhy) + '</div>' : '') + '</div><div class="lcf-btns">' + (f ? dl(f) : '') +
     (!LC.draft && !LC.busy ? '<button type="button" class="mbtn lcfdel" data-lcact="fdel">' + (f ? '파일 제거' : '표 제거') + '</button>' : '') + '</div></div>';
-  // 이전에 올린 파일: 저장본마다 기록되므로 같은 파일(원본 번호·이름)은 가장 최근 한 번만, 지금 파일은 뺌
-  if (LC.hist) {
-    const seen = new Set([f ? (f.fileId || 'n:' + f.name) : '']), list = [];
-    LC.hist.forEach(x => { if (!x.file) return; const k = x.file.fileId || 'n:' + x.file.name; if (seen.has(k)) return; seen.add(k); list.push(x); });
-    if (list.length) h += '<details class="lcfhist" data-lcopen="hist"' + (LC.open.hist ? ' open' : '') + '><summary>이전에 올린 파일 ' + list.length + '개</summary><ul>' +
-      list.slice(0, 10).map(x => '<li><div><b>' + fxEsc(x.file.name) + '</b><div class="lcsub">' + [x.file.sheet ? fxEsc(x.file.sheet) + ' 시트' : '', x.file.size ? lcSize(x.file.size) : '', x.n + '줄', fxEsc(x.at) + ' 저장', fxEsc(x.by)].filter(Boolean).join(' · ') + '</div></div><div class="lcf-btns">' + (dl(x.file) || '<span class="lcsub">원본 없음</span>') +
-        (x.id && x.n > 0 && !LC.draft && !LC.busy ? '<button type="button" class="mbtn" data-lcact="frestore" data-id="' + fxEsc(x.id) + '" data-name="' + fxEsc(x.file.name) + '">되돌리기</button>' : '') + '</div></li>').join('') + '</ul></details>';
-  } else if (LC.histWhy) h += '<div class="lcsub" style="margin-top:6px">이전에 올린 파일 목록을 받지 못했습니다: ' + fxEsc(LC.histWhy) + '</div>';
+  // v428 '이전에 올린 파일' 목록은 없앰 (서버의 이전 저장본은 그대로 보관)
   return h;
 }
 // ── 저장된 자료 화면 ──
@@ -5530,7 +5523,7 @@ async function lcSave(doc, okMsg) {
   LC.busy = 'save'; lcRender();
   const r = await lcFetch('PUT', '/api/lc', { base: LC.rev, data: doc });
   LC.busy = '';
-  if (r.j && r.j.ok) { LC.rev = r.j.rev; LC.data = doc; LC.by = r.j.by || ''; LC.at = r.j.at || ''; LC.draft = null; lcSetMsg(okMsg, 'info'); lcLoadHist().then(lcRender); return true; }
+  if (r.j && r.j.ok) { LC.rev = r.j.rev; LC.data = doc; LC.by = r.j.by || ''; LC.at = r.j.at || ''; LC.draft = null; lcSetMsg(okMsg, 'info'); return true; }
   if (r.s === 409 && r.j && r.j.current) { LC.rev = r.j.current.rev; LC.data = r.j.current.data; LC.by = r.j.current.by || ''; LC.at = r.j.current.at || ''; const cm = '그 사이 ' + (r.j.current.by || '다른 사람') + ' 쪽에서 신용장 자료를 바꿔 최신 자료로 바꿨습니다. 다시 저장해 주세요.'; if (LC.draft) { lcSaveStop(cm); return false; } lcSetMsg(cm, 'warn'); return false; }
   if (LC.draft) { lcSaveStop('저장하지 못했습니다: ' + lcWhy(r)); return false; }
   lcSetMsg('저장하지 못했습니다: ' + lcWhy(r), 'bad'); return false;
@@ -5541,10 +5534,10 @@ function lcSaveStop(text) { const D = LC.draft; if (D) D.saveMsg = text; lcRende
 async function lcRemoveFile() {
   const d0 = LC.data || {}, f = d0.file, n = (d0.rows || []).length;
   if (!n && !f) return;
-  if (!confirm((f ? "지금 올라가 있는 '" + f.name + "'" : '지금 표') + '(' + n + '줄)를 제거할까요?\n이전에 올린 파일 목록에 남아 [되돌리기]로 다시 쓸 수 있습니다.')) return;
+  if (!confirm((f ? "지금 올라가 있는 '" + f.name + "'" : '지금 표') + '(' + n + '줄)를 제거할까요?')) return;
   const d = lcDoc(); d.rows = []; d.file = null; d.fileTotal = null;
   LC.draft = null;
-  await lcSave(d, (f ? "'" + f.name + "'" : '표') + '를 제거했습니다. 되돌리려면 이전에 올린 파일에서 [되돌리기]를 누르세요.');
+  await lcSave(d, (f ? "'" + f.name + "'" : '표') + '를 제거했습니다.');
 }
 // 이전 파일로 되돌리기 (서버가 그 저장본의 줄·파일 정보만 가져옴)
 async function lcRestoreFile(id, name) {
@@ -5737,7 +5730,7 @@ function installPWA() {
   }
 }
 </script>
-<footer class="verline">화면 v427 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v428 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>
