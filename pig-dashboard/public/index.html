@@ -4392,7 +4392,7 @@ const LC_ROLES = [
   { k: 'qty', label: '수량', need: true, kw: [['순중량', 6], ['netweight', 6], ['중량', 5], ['weight', 5], ['물량', 4], ['kg', 4], ['수량', 3], ['quantity', 3], ['qty', 3], ['톤', 3], ['ton', 3]], exc: ['box', 'ctn', 'carton', '박스', '단가', 'price', '금액', 'amount', '포장', 'pkg'] },
   { k: 'price', label: '단가 (외화/kg)', need: true, kw: [['단가', 6], ['unitprice', 6], ['u/p', 5], ['price', 4], ['가격', 3]], exc: ['금액', 'amount', 'total', '합계', '판매', '예상', '원가', '(원)', '원)', 'krw'] },
   { k: 'est', label: '예상단가 (원/kg, 엑셀 원가)', kw: [['예상단가', 7], ['예상원가', 7], ['원화단가', 5], ['수입원가', 5]], exc: ['판매', '손익'] },
-  { k: 'sale', label: '판매가 (원/kg)', kw: [['판매가', 7], ['판매단가', 7], ['판가', 5], ['sellingprice', 5]], exc: ['손익', '예상', '총액'] },
+  { k: 'sale', label: '판매가 (원/kg)', kw: [['판매가', 7], ['판매단가', 7], ['판가', 5], ['sellingprice', 5], ['salesprice', 5], ['saleprice', 5], ['판매', 4]], exc: ['손익', '예상', '총액', '금액', '수량', '물량', '중량', '일자', '처', '업체', '합계'] },
   { k: 'pnlKg', label: '손익 (원/kg)', kw: [['손익', 5], ['kg당이익', 5]], exc: ['총액', '합계', '총'] },
   { k: 'pnlTot', label: '손익총액 (원)', kw: [['손익총액', 8], ['총손익', 7], ['손익합계', 7], ['이익금액', 5]], exc: [] },
   { k: 'term', label: '조건 (Term)', kw: [['term', 5], ['인코텀즈', 5], ['incoterms', 5], ['가격조건', 5]], exc: [] },
@@ -4445,6 +4445,30 @@ function lcFindHeader(aoa, mem) {
   }
   best.ok = !!best.cols && ['item', 'qty', 'price'].every(k => best.cols[k] >= 0);
   return best;
+}
+// v425 판매가 칸 찾기 (머리글 줄에서 못 찾았을 때): ① 아래 줄 어디든(묶음마다 머리글 반복 포함) '판매가' 같은 제목이 있는 칸
+// ② 그래도 없으면 제목이 빈 칸 중, 예상단가가 있는 줄의 숫자가 예상단가의 0.4~3배(원/kg)인 줄이 가장 많은 칸 — 화면에 '숫자로 찾음'으로 알려 사람이 확인
+function lcFindSaleCol(aoa, hr, cols, hid) {
+  if (cols.sale >= 0) return { col: cols.sale, how: 'head' };
+  const used = new Set(Object.keys(cols).map(k => cols[k]).filter(c => c >= 0)), skip = new Set(hid || []);
+  const cnt = new Map();
+  for (let i = hr; i < aoa.length; i++) (aoa[i] || []).forEach((x, c) => { if (used.has(c)) return; const h = lcHdr(lcText(x)); if (h && h.length <= 20 && lcRoleScore(LC_ROLE.sale, h) >= 4) cnt.set(c, (cnt.get(c) || 0) + 1); });
+  if (cnt.size) { const c = Array.from(cnt.entries()).sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0]; const at = aoa.findIndex((r, i) => i >= hr && lcRoleScore(LC_ROLE.sale, lcHdr(lcText((r || [])[c]))) >= 4); return { col: c, how: 'title', row: at, title: lcText(aoa[at][c]) }; }
+  if (cols.est < 0) return { col: -1, how: '' };
+  const w = Math.max(...aoa.slice(hr, hr + 50).map(r => (r || []).length), 0), head = aoa[hr] || [];
+  let best = null;
+  for (let c = 0; c < w; c++) {
+    if (used.has(c) || lcText(head[c])) continue;
+    let n = 0, hit = 0; const ex = [];
+    for (let i = hr + 1; i < aoa.length; i++) {
+      if (skip.has(i)) continue;
+      const r = aoa[i] || [], est = lcNum(r[cols.est]); if (!(est > 0) || !lcText(r[cols.item])) continue;
+      n++; const v = r[c]; if (typeof v !== 'number' && !(typeof v === 'string' && /^[\d,.\s]+$/.test(v))) continue;
+      const x = lcNum(v); if (x >= 100 && x >= est * 0.4 && x <= est * 3 && Math.abs(x - est) > 0.5) { hit++; if (ex.length < 3) ex.push(x); }
+    }
+    if (n && hit >= 5 && hit >= n * 0.3 && (!best || hit > best.hit)) best = { col: c, how: 'data', hit: hit, n: n, ex: ex };
+  }
+  return best || { col: -1, how: '' };
 }
 // 숫자 읽기: 1,234.5 / 4,60(소수점 쉼표) / 'EUR 4.60' / '24,000 KG'. 못 읽으면 null (지어내지 않음)
 function lcNum(v) {
@@ -4536,14 +4560,14 @@ function lcBuildRows(aoa, hr, pair, cols, opt) {
   const curOfHdr = (a, b) => ['price', 'amt'].map(k => (cols[k] >= 0 ? lcCur(lcText((a || [])[cols[k]]) + ' ' + lcText((b || [])[cols[k]])) : '')).find(Boolean) || '';
   let hdrCur = curOfHdr(aoa[hr], pair ? aoa[hr + 1] : null);
   const firstCur = hdrCur;
-  const hdrSet = new Set((aoa[hr] || []).map(x => lcHdr(lcText(x))).filter(Boolean));
+  const hdrSet = new Set((aoa[hr] || []).concat(pair ? aoa[hr + 1] || [] : []).map(x => lcHdr(lcText(x))).filter(Boolean));   // v425 머리글이 두 줄이면 두 줄 다 (반복 머리글 찾기용)
   const mapped = new Set(Object.keys(cols).map(k => cols[k]).filter(c => c >= 0));
   // v422 엑셀에서 숨긴 줄(opt.hid: aoa 줄 번호)은 읽지 않음 — 위 줄 이어 쓰기(업체·L/C 번호 등)에는 씀. opt.hidAll 이면 숨긴 줄도 읽음
   const hid = opt.hid && !opt.hidAll ? new Set(opt.hid) : null;
   let hidN = 0, capped = 0, lbN = 0;
   // 중량 단위가 파운드인 묶음 (머리글 '중량(LB)') — 묶음마다 머리글을 다시 봄
   const lbOf = a => cols.qty >= 0 && /(^|[^a-z])lbs?([^a-z]|$)|파운드/i.test(lcText((a || [])[cols.qty]));
-  let blockLb = lbOf(aoa[hr]);
+  let blockLb = lbOf(aoa[hr]) || (pair && lbOf(aoa[hr + 1]));
   // 업체 칸의 메모(숫자, 괄호 글자, 품목 이름)는 업체로 보지 않음 — 같은 묶음의 위 업체를 이어 씀
   const itemNames = new Set();
   if (cols.item >= 0) for (let i = start; i < aoa.length; i++) { const t = lcText((aoa[i] || [])[cols.item]); if (t) itemNames.add(lcNorm(lcBase(t) || t)); }
@@ -5285,6 +5309,11 @@ function lcDraftRebuild() {
   const b = lcBuildRows(sh.aoa, D.hr, D.pair, D.cols, { qtyUnit: D.qtyUnit, priceUnit: D.priceUnit, cur0: D.cur0, today: lcToday(), fmt: sh.fmt, z: sh.z, f: sh.f, hid: sh.hid, hidAll: D.hidAll });
   D.rows = b.rows; D.skipped = b.skipped; D.filled = b.filled; D.hdrCur = b.hdrCur; D.fileTotal = b.fileTotal; D.hidN = b.hidN; D.capped = b.capped; D.lbN = b.lbN;
 }
+// 판매가 칸이 머리글 줄에 없으면 찾아서 붙이고, 어떻게 찾았는지 남김 (확인 화면에 보여 줌)
+function lcSaleColFix(D) {
+  const sh = D.sheets[D.si], f = lcFindSaleCol(sh.aoa, D.hr + (D.pair ? 1 : 0), D.cols, sh.hid);
+  D.saleHow = f; if (f.col >= 0 && D.cols.sale < 0) D.cols.sale = f.col;
+}
 function lcColLetter(c) { let s = ''; c++; while (c > 0) { const m = (c - 1) % 26; s = String.fromCharCode(65 + m) + s; c = Math.floor((c - 1) / 26); } return s; }
 function lcDraftHtml() {
   const D = LC.draft;
@@ -5309,6 +5338,10 @@ function lcDraftHtml() {
   const notesOf = r => lcValueFlags(r).concat(r.pflags || []);
   const errRows = rows.filter(r => lcRowErrors(r).length).length, warnRows = rows.filter(r => notesOf(r).length).length;
   const notes = [];
+  if (D.sheets) { const sh0 = D.sheets[D.si], c = D.cols.sale, hw = D.saleHow || {}, ttl = c >= 0 ? lcText((sh0.aoa[D.hr] || [])[c]) : '';
+    if (rows.some(r => r.est > 0)) notes.push(c < 0 ? '판매가 칸을 찾지 못했습니다 — 아래 엑셀 칸 연결에서 "판매가 (원/kg)" 칸을 골라 주세요. 판매가가 없으면 손익을 계산하지 못합니다.'
+      : '판매가 칸: ' + lcColLetter(c) + '열' + (hw.how === 'title' && hw.col === c ? ' (' + (hw.row + 1) + '행 제목 "' + hw.title + '")' : hw.how === 'data' && hw.col === c ? ' — 제목이 없어 숫자로 찾았습니다 (예: ' + hw.ex.map(x => lcFmt(x, 0)).join(', ') + '원). 다르면 엑셀 칸 연결에서 골라 주세요' : ttl ? ' "' + ttl + '"' : '') + ' · 판매가가 적힌 줄 ' + rows.filter(r => r.sale > 0).length + '개' +
+      (c >= 0 && !rows.some(r => r.sale > 0) ? (sh0.f && sh0.f.some((fr, i) => i > D.hr && fr && fr[c]) ? '. 이 칸은 수식인데 계산된 값이 파일에 없습니다 — 엑셀에서 열어 [저장]한 뒤 다시 올려 주세요' : '. 이 칸에 숫자가 없습니다 — 판매가가 다른 칸에 있으면 엑셀 칸 연결에서 골라 주세요') : '')); }
   if (D.sheets && D.hidN) notes.push('엑셀에서 숨긴 줄 ' + D.hidN + '개는 읽지 않았습니다 (끝난 신용장으로 봄). 업체·L/C 번호를 이어 쓰는 데만 씁니다.');
   if (D.sheets && D.hidAll) notes.push('엑셀에서 숨긴 줄도 읽는 중입니다.');
   if (D.sheets && D.lbN) notes.push('중량이 파운드(LB)인 묶음 ' + D.lbN + '줄은 kg으로 바꿨습니다 (중량 × 0.4536, 단가 ÷ 0.4536). 예상단가는 엑셀 값(원/kg) 그대로.');
@@ -5429,6 +5462,7 @@ async function lcReadFile(file) {
     let si = 0, best = null;
     sheets.forEach((s, i) => { const f = lcFindHeader(s.aoa, mem); if (!best || f.score > best.score) { best = f; si = i; } });
     const D = { name: file.name, file: file, sheets: sheets, si: si, hr: best.hr, pair: best.pair, cols: best.cols, ok: best.ok, qtyUnit: 'kg', priceUnit: 'kg', cur0: '' };
+    lcSaleColFix(D);
     const hq = best.cols.qty >= 0 ? best.hdrs[best.cols.qty] : '', hp = best.cols.price >= 0 ? best.hdrs[best.cols.price] : '';
     if (/톤|ton|m\/?t/.test(hq) && !/kg/.test(hq)) D.qtyUnit = 'ton';
     if (/\/?(m\/?t|ton|톤)/.test(hp) && !/kg/.test(hp)) D.priceUnit = 'ton';
@@ -5574,8 +5608,8 @@ document.addEventListener('change', e => {
     lcRender(); return;
   }
   if (el.dataset.lcrole) { D.cols[el.dataset.lcrole] = +el.value; LC_ROLES.forEach(rl => { if (rl.k !== el.dataset.lcrole && D.cols[rl.k] === +el.value && +el.value >= 0) D.cols[rl.k] = -1; }); D.ok = ['item', 'qty', 'price'].every(k => D.cols[k] >= 0); lcDraftRebuild(); lcRender(); return; }
-  if (el.id === 'lcd-si') { D.si = +el.value; const f = lcFindHeader(D.sheets[D.si].aoa, lcCfg().cols); D.hr = f.hr; D.pair = f.pair; D.cols = f.cols; D.ok = f.ok; lcDraftRebuild(); lcRender(); return; }
-  if (el.id === 'lcd-hr') { const v = Math.max(1, Math.min(D.sheets[D.si].aoa.length, Math.round(+el.value || 1))) - 1; D.hr = v; const a = D.sheets[D.si].aoa, w = Math.max((a[v] || []).length, D.pair ? (a[v + 1] || []).length : 0); D.cols = lcAssign(Array.from({ length: w }, (_, c) => lcHdr(lcText((a[v] || [])[c]) + (D.pair ? ' ' + lcText((a[v + 1] || [])[c]) : ''))), lcCfg().cols); D.ok = ['item', 'qty', 'price'].every(k => D.cols[k] >= 0); lcDraftRebuild(); lcRender(); return; }
+  if (el.id === 'lcd-si') { D.si = +el.value; const f = lcFindHeader(D.sheets[D.si].aoa, lcCfg().cols); D.hr = f.hr; D.pair = f.pair; D.cols = f.cols; D.ok = f.ok; lcSaleColFix(D); lcDraftRebuild(); lcRender(); return; }
+  if (el.id === 'lcd-hr') { const v = Math.max(1, Math.min(D.sheets[D.si].aoa.length, Math.round(+el.value || 1))) - 1; D.hr = v; const a = D.sheets[D.si].aoa, w = Math.max((a[v] || []).length, D.pair ? (a[v + 1] || []).length : 0); D.cols = lcAssign(Array.from({ length: w }, (_, c) => lcHdr(lcText((a[v] || [])[c]) + (D.pair ? ' ' + lcText((a[v + 1] || [])[c]) : ''))), lcCfg().cols); D.ok = ['item', 'qty', 'price'].every(k => D.cols[k] >= 0); lcSaleColFix(D); lcDraftRebuild(); lcRender(); return; }
   if (el.id === 'lcd-only') { D.onlyBad = el.checked; lcRender(); return; }
   if (el.id === 'lcd-pair') { D.pair = el.checked; lcDraftRebuild(); lcRender(); return; }
   if (el.id === 'lcd-hid') { D.hidAll = el.checked; lcDraftRebuild(); lcRender(); return; }
@@ -5649,7 +5683,7 @@ function installPWA() {
   }
 }
 </script>
-<footer class="verline">화면 v424 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v425 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>
