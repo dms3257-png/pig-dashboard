@@ -677,6 +677,14 @@ html.gated body{overflow:hidden}
 .lcfhead .lch-r{display:flex;flex-direction:column;gap:14px;flex:1 1 100%}.lcfhead .lch-l{flex:1 1 100%;max-width:820px}.lcgtb td,.lcgtb th{white-space:nowrap}.lcgtb th .lcsub{font-weight:400;font-size:.68rem}
 .lcgtb td.lcpart{color:#fbbf24}.lcgtb td.lcpart .lcsub{color:#fbbf24}.lcgnote{margin:6px 0 0;line-height:1.5}
 @media (min-width:641px){.lcgtb td.lcpart,.lcgtb td.lcpart .lcsub{color:#B54708}}
+.lcgbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 6px}.lcgbar .lclink{margin:0}
+.lcgx{display:inline-flex;align-items:center;gap:6px;background:none;border:0;padding:2px 0;margin:0;color:inherit;font:inherit;cursor:pointer;text-align:left}.lcgx:focus-visible{outline:2px solid #2563eb;outline-offset:2px;border-radius:4px}
+.lcgx-i{width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s;flex:none;opacity:.7}.lcgx[aria-expanded="true"] .lcgx-i{transform:rotate(45deg)}
+.lcgx-n{font-size:.7rem;font-weight:600;padding:0 6px;border-radius:9px;background:rgba(148,163,184,.2);color:#94a3b8}
+.lcgtb tr.lcsubrow td{font-size:.82rem;background:rgba(148,163,184,.06)}.lcgtb tr.lcsubrow td.l{padding-left:26px}.lcsubn{position:relative}.lcsubn::before{content:'';position:absolute;left:-12px;top:50%;width:7px;border-top:1px solid #94a3b8}
+@media (max-width:640px){.lcgtb tr.lcsubrow td.l{padding-left:16px}.lcsubn::before{left:-9px;width:5px}}
+@media (min-width:641px){.lcgtb tr.lcsubrow td{background:#F7F8FA}.lcgx-n{background:#EEF1F4;color:#5B6673}}
+@media (prefers-reduced-motion:reduce){.lcgx-i{transition:none}}
 .lcmob{display:none}.lch-tot{font-size:.84rem;margin:4px 0 6px}
 @media (max-width:640px){.lcmob{display:inline}.lcgtb th:nth-child(2),.lcgtb td:nth-child(2),.lcgtb th:nth-child(3),.lcgtb td:nth-child(3),.lcgtb th:nth-child(6),.lcgtb td:nth-child(6),.lcgtb th:nth-child(7),.lcgtb td:nth-child(7),.lcgtb th:nth-child(8),.lcgtb td:nth-child(8){display:none}.lcgtb div.lcmob{display:block}.lcgtb td,.lcgtb th{padding-left:4px;padding-right:4px}.lcgtb td.num,.lcgtb th{white-space:normal;font-size:.8rem}.lcgtb td.num b{white-space:normal}.lcgtb td.lcpart .lcsub,.lcgtb td .lcsub{white-space:normal}.lcgtb{width:100%}.lcgtb td.l,.lcgtb td.l b,.lcgtb td .lcsub{white-space:normal}.lcgtb td.l{min-width:96px}}
 .lcnow{margin-top:6px;padding:9px 11px;border-radius:8px;background:#0f172a;font-size:.8rem;line-height:1.55}
@@ -4792,6 +4800,35 @@ const lcFmt = (x, d) => (x == null || !Number.isFinite(x) ? '—' : lcR(x, d).to
 const lcRange = (lo, hi, d) => { const a = lcFmt(lo, d), b = lcFmt(hi, d); return a === b ? a : a + ' ~ ' + b; };
 const lcMil = x => lcFmt(x == null ? null : x / 1e6, 1);
 const lcTon = kg => lcFmt(kg / 1000, 1) + '톤';
+// v420: 한 줄 안의 숫자가 모두 같은 물량(판매가가 있는 줄 = 손익 계산 물량) 기준이 되게.
+//   평균 판매가 = 도착 때 판매가 변동을 반영한 값(범위의 가운데) → 평균 판매가 − 평균 원가 = kg당 손익, kg당 손익 × 손익 계산 물량 = 손익 합계
+function lcGroupRow(list) {
+  const a = lcAgg(list), k = a.kgSale;
+  return { a: a, kg: a.kg, kgSale: k, share: a.kg ? k / a.kg * 100 : 0,
+    cost: a.nSale ? (a.costSaleLo + a.costSaleHi) / 2 / k : null,
+    sale: a.nSale ? (a.saleAmtLo + a.saleAmtHi) / 2 / k : null,
+    pk: a.nSale ? (a.profLo + a.profHi) / 2 / k : null,
+    tot: a.nSale ? (a.profLo + a.profHi) / 2 : null,
+    // v423 원가 합계(예상단가 × 중량)·판매 합계(판매가 × 중량), 손익 차이 = 판매 합계 − 원가 합계 (범위면 가운데 값)
+    costT: a.nSale ? (a.costSaleLo + a.costSaleHi) / 2 : null, saleT: a.nSale ? (a.saleAmtLo + a.saleAmtHi) / 2 : null };
+}
+// 업체 묶음: 엑셀에서 머리글이 다시 나올 때까지가 한 묶음 (grp = 그 묶음의 첫 업체). 같은 묶음의 다른 업체는 '(백돼지 포함)'처럼
+function lcSupGroups(calc) {
+  const g = new Map();
+  calc.forEach(o => { const k = o.row.grp || o.row.brand || '업체 없음'; if (!g.has(k)) g.set(k, { name: k, list: [], others: new Set() }); const x = g.get(k); x.list.push(o); if (o.row.brand && o.row.brand !== k) x.others.add(o.row.brand); });
+  return Array.from(g.values()).map(x => ({ name: x.name + (x.others.size ? ' (' + Array.from(x.others).join('·') + ' 포함)' : ''), list: x.list }))
+    .sort((a, b) => b.list.reduce((t, o) => t + o.row.kg, 0) - a.list.reduce((t, o) => t + o.row.kg, 0));
+}
+// v427 업체 표기: 엑셀 묶음 이름(grp)과 업체 칸이 다르면 'BONAREA · BONAREA백'
+const lcSupName = o => { const g = o.row.grp || o.row.brand || '업체 없음', b = o.row.brand || ''; return b && b !== g ? g + ' · ' + b : g; };
+// v427 묶음 나누기: key(o) 이름별로 나누고 물량 큰 순서 (같으면 이름 순)
+function lcSplit(list, key) {
+  const m = new Map();
+  list.forEach(o => { const k = key(o); if (!m.has(k)) m.set(k, { name: k, list: [] }); m.get(k).list.push(o); });
+  const kgOf = x => x.list.reduce((t, o) => t + o.row.kg, 0);
+  return Array.from(m.values()).sort((a, b) => kgOf(b) - kgOf(a) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+const lcItemKey = o => lcBase(o.row.item) || o.row.item;
 // LC-PURE-END
 // ── 무역 화면 ──
 const LC_LS_SEL = 'suan_lc_sel2';    // 이 기기에서 고른 품목 (없거나 auto 면 주력 품목 자동). v404 부터 새 이름 — 예전 체크 대신 주력 자동으로 시작
@@ -5186,29 +5223,10 @@ function lcFileHeadHtml(calc, A, d, items, nowCalc, cfg, basis, outRows) {
     }
   }
   if (LC.mode !== 'file') { const pd = calc.filter(o => o.costSrc === 'paid'); if (pd.length) h += '<div class="lcsub">결제일이 지난(결제가 끝난) <b>' + pd.length + '줄 · ' + lcTon(pd.reduce((t, o) => t + o.row.kg, 0)) + '</b>은 환율이 이미 정해져 엑셀 예상단가 그대로 두고, 나머지 ' + (calc.length - pd.length) + '줄만 ' + (LC.mode === 'fc' ? '예상 환율' : '지금 환율') + '로 다시 계산했습니다.</div>'; }
-  h += (basis || '') + '</div><div class="lch-r">' + lcGroupTable('품목', items.map(x => ({ name: x.name, list: x.list }))) + lcGroupTable('업체', lcSupGroups(calc)) + '</div></div>';
+  h += (basis || '') + '</div><div class="lch-r">' + lcGroupTable('품목', items.map(x => ({ name: x.name, list: x.list })), l => lcSplit(l, lcSupName), '업체') + lcGroupTable('업체', lcSupGroups(calc), l => lcSplit(l, o => lcItemKey(o) + (o.row.brand && o.row.grp && o.row.brand !== o.row.grp ? ' · ' + o.row.brand : '')), '품목') + '</div></div>';
   return h;
 }
 // 묶음별 손익 표 (물량 큰 순서 10개 + 그 밖의 묶음)
-// v420: 한 줄 안의 숫자가 모두 같은 물량(판매가가 있는 줄 = 손익 계산 물량) 기준이 되게.
-//   평균 판매가 = 도착 때 판매가 변동을 반영한 값(범위의 가운데) → 평균 판매가 − 평균 원가 = kg당 손익, kg당 손익 × 손익 계산 물량 = 손익 합계
-function lcGroupRow(list) {
-  const a = lcAgg(list), k = a.kgSale;
-  return { a: a, kg: a.kg, kgSale: k, share: a.kg ? k / a.kg * 100 : 0,
-    cost: a.nSale ? (a.costSaleLo + a.costSaleHi) / 2 / k : null,
-    sale: a.nSale ? (a.saleAmtLo + a.saleAmtHi) / 2 / k : null,
-    pk: a.nSale ? (a.profLo + a.profHi) / 2 / k : null,
-    tot: a.nSale ? (a.profLo + a.profHi) / 2 : null,
-    // v423 원가 합계(예상단가 × 중량)·판매 합계(판매가 × 중량), 손익 차이 = 판매 합계 − 원가 합계 (범위면 가운데 값)
-    costT: a.nSale ? (a.costSaleLo + a.costSaleHi) / 2 : null, saleT: a.nSale ? (a.saleAmtLo + a.saleAmtHi) / 2 : null };
-}
-// 업체 묶음: 엑셀에서 머리글이 다시 나올 때까지가 한 묶음 (grp = 그 묶음의 첫 업체). 같은 묶음의 다른 업체는 '(백돼지 포함)'처럼
-function lcSupGroups(calc) {
-  const g = new Map();
-  calc.forEach(o => { const k = o.row.grp || o.row.brand || '업체 없음'; if (!g.has(k)) g.set(k, { name: k, list: [], others: new Set() }); const x = g.get(k); x.list.push(o); if (o.row.brand && o.row.brand !== k) x.others.add(o.row.brand); });
-  return Array.from(g.values()).map(x => ({ name: x.name + (x.others.size ? ' (' + Array.from(x.others).join('·') + ' 포함)' : ''), list: x.list }))
-    .sort((a, b) => b.list.reduce((t, o) => t + o.row.kg, 0) - a.list.reduce((t, o) => t + o.row.kg, 0));
-}
 // 엑셀에 판매가가 없어 계산에서 뺀 줄 (엑셀 묶음별)
 function lcOutHtml(outRows, d) {
   const g = new Map();
@@ -5227,31 +5245,47 @@ function lcOutHtml(outRows, d) {
         (hasBook ? '<td class="l lcsub">' + fxEsc(whys.slice(0, 3).join(' / ') + (whys.length > 3 ? ' 외' : '')) + '</td>' : '') + '</tr>';
     }).join('') + '</tbody></table></div></details>';
 }
-function lcGroupTable(title, groups) {
+function lcGroupTable(title, groups, subOf, subTitle) {
   const cfg = lcCfg(), vary = !!(cfg.saleLo || cfg.saleHi), fileCost = LC.mode === 'file';
-  // v426 품목·업체별 한 줄씩: 줄 · 물량 · 예상단가(평균 원/kg) · 판매가(평균 원/kg) · kg당 손익 · 원가 합계(예상단가 × 중량) · 판매 합계(판매가 × 중량) · 손익 차이, 맨 아래 합계
+  // v426 품목·업체별 한 줄씩: 줄 · 물량 · 예상단가(평균 원/kg) · 판매가(평균 원/kg) · kg당 손익 · 원가 합계 · 판매 합계 · 손익 차이, 맨 아래 합계
   //  평균은 물량 가중(합계 ÷ 물량) → 판매가 − 예상단가 = kg당 손익, kg당 손익 × 물량 = 손익 차이 = 판매 합계 − 원가 합계
   //  원가 기준이 '지금 환율'·'예상 환율'이면 예상단가 대신 그 기준으로 다시 계산한 원가(원/kg)
+  // v427 줄마다 펼치면 그 아래에 세부(업체 → 품목, 품목 → 업체)를 같은 칸으로. 세부의 합 = 그 줄
   const top = groups.slice(0, 10), rest = groups.slice(10);
   const won = x => (x != null ? lcWonKr(x) : '—');
   const cls = x => (x < 0 ? 'lcneg' : x > 0 ? 'lcpos' : '');
-  let anyPart = false;
-  const row = (name, list, sub, isSum) => { const g = lcGroupRow(list), part = g.kgSale < g.kg - 0.5; if (part) anyPart = true;
+  LC.gx = LC.gx || {}; LC.gxAll = LC.gxAll || {};
+  const isOpen = k => (LC.gx[k] != null ? LC.gx[k] : !!LC.gxAll[title]);
+  let anyPart = false, nTog = 0;
+  const cells = (g, part) => {
     const qty = g.kgSale > 0 ? lcTon(g.kgSale) + (part ? '<div class="lcsub">전체 ' + lcTon(g.kg) + '</div>' : '') : '<span class="lcsub">판매가 없음 · ' + lcTon(g.kg) + '</span>';
-    return '<tr' + (isSum ? ' class="lcsum"' : g.tot < 0 ? ' class="lc-loss"' : '') + '><td class="l"><b>' + fxEsc(name) + '</b>' + (sub ? '<div class="lcsub">' + sub + '</div>' : '') + '<div class="lcsub lcmob">' + (g.kgSale > 0 ? lcTon(g.kgSale) + (part ? ' / 전체 ' + lcTon(g.kg) : '') : '판매가 없음') + '</div></td>' +
-      '<td class="num">' + g.a.nSale + '</td><td class="num' + (part ? ' lcpart' : '') + '">' + qty + '</td>' +
+    return '<td class="num">' + g.a.nSale + '</td><td class="num' + (part ? ' lcpart' : '') + '">' + qty + '</td>' +
       '<td class="num">' + (g.cost != null ? lcFmt(g.cost, 0) : '—') + '</td><td class="num">' + (g.sale != null ? lcFmt(g.sale, 0) : '—') + '</td>' +
       '<td class="num ' + cls(g.pk) + '">' + (g.pk != null ? lcFmt(g.pk, 0) : '—') + '</td>' +
       '<td class="num">' + won(g.costT) + '</td><td class="num">' + won(g.saleT) + '</td>' +
-      '<td class="num ' + cls(g.tot) + '"><b>' + won(g.tot) + '</b><div class="lcsub lcmob">kg당 ' + (g.pk != null ? lcFmt(g.pk, 0) : '—') + '원</div></td></tr>'; };
-  const body = top.map(g => row(g.name, g.list, '')).join('') + (rest.length ? row('그 밖의 ' + rest.length + '개', [].concat(...rest.map(g => g.list)), rest.slice(0, 4).map(g => fxEsc(g.name)).join(', ') + (rest.length > 4 ? ' 외' : '')) : '') +
+      '<td class="num ' + cls(g.tot) + '"><b>' + won(g.tot) + '</b><div class="lcsub lcmob">kg당 ' + (g.pk != null ? lcFmt(g.pk, 0) : '—') + '원</div></td>'; };
+  const mob = (g, part) => '<div class="lcsub lcmob">' + (g.kgSale > 0 ? lcTon(g.kgSale) + (part ? ' / 전체 ' + lcTon(g.kg) : '') : '판매가 없음') + '</div>';
+  const subRows = (subs, key) => subs.map(x => { const g = lcGroupRow(x.list), part = g.kgSale < g.kg - 0.5; if (part) anyPart = true;
+    return '<tr class="lcsubrow' + (g.tot < 0 ? ' lc-loss' : '') + '" data-lcgp="' + fxEsc(key) + '"><td class="l"><span class="lcsubn">' + fxEsc(x.name) + '</span>' + mob(g, part) + '</td>' + cells(g, part) + '</tr>'; }).join('');
+  // subs: 펼치면 보일 세부 묶음 (없으면 펼치기 없음)
+  const row = (name, list, sub, isSum, subs) => { const g = lcGroupRow(list), part = g.kgSale < g.kg - 0.5; if (part) anyPart = true;
+    const key = title + '|' + name, can = !isSum && subs && subs.length > 1, open = can && isOpen(key); if (can) nTog++;
+    const one = !isSum && subs && subs.length === 1 ? '<div class="lcsub">' + fxEsc(subs[0].name) + '만</div>' : '';
+    const nm = can ? '<button type="button" class="lcgx" data-lcgx="' + fxEsc(key) + '" aria-expanded="' + open + '"><span class="lcgx-i" aria-hidden="true"></span><b>' + fxEsc(name) + '</b><span class="lcgx-n">' + subs.length + '</span></button>' : '<b>' + fxEsc(name) + '</b>';
+    return '<tr' + (isSum ? ' class="lcsum"' : g.tot < 0 ? ' class="lc-loss"' : '') + '><td class="l">' + nm + (sub ? '<div class="lcsub">' + sub + '</div>' : '') + one + mob(g, part) + '</td>' + cells(g, part) + '</tr>' +
+      (open ? subRows(subs, key) : ''); };
+  const restList = [].concat(...rest.map(g => g.list));
+  const body = top.map(g => row(g.name, g.list, '', false, subOf ? subOf(g.list) : null)).join('') +
+    (rest.length ? row('그 밖의 ' + rest.length + '개', restList, rest.slice(0, 4).map(g => fxEsc(g.name)).join(', ') + (rest.length > 4 ? ' 외' : ''), false, rest) : '') +
     (groups.length > 1 ? row('합계', [].concat(...groups.map(g => g.list)), '', true) : '');
   const cH = fileCost ? '예상단가' : '원가', cS = fileCost ? '엑셀 값, 원/kg' : (LC.mode === 'fc' ? '예상 환율' : '지금 환율') + '로 다시, 원/kg';
-  return '<div class="lcgwrap"><table class="dt lchtb lcgtb"><thead><tr><th class="l">' + title + '</th><th>줄</th><th>물량</th>' +
+  const allOpen = !!LC.gxAll[title] && !Object.keys(LC.gx).some(k => k.startsWith(title + '|') && LC.gx[k] === false);
+  return '<div class="lcgwrap">' + (nTog ? '<div class="lcgbar"><span class="lcsub">' + title + ' 이름을 누르면 ' + subTitle + '별로 나눠 봅니다</span><button type="button" class="lclink" data-lcgxall="' + fxEsc(title) + '">' + (allOpen ? '모두 접기' : '모두 펼치기') + '</button></div>' : '') +
+    '<table class="dt lchtb lcgtb"><thead><tr><th class="l">' + title + (subOf ? '<div class="lcsub">펼치면 ' + subTitle + '별</div>' : '') + '</th><th>줄</th><th>물량</th>' +
     '<th>' + cH + '<div class="lcsub">' + cS + '</div></th><th>판매가<div class="lcsub">엑셀 값' + (vary ? ' ' + cfg.saleLo + '~' + cfg.saleHi + '%' : '') + ', 원/kg</div></th><th>kg당 손익</th>' +
     '<th>원가 합계<div class="lcsub">' + cH + ' × 중량</div></th><th>판매 합계<div class="lcsub">판매가 × 중량</div></th><th>손익 차이<div class="lcsub">판매 − 원가</div></th></tr></thead><tbody>' +
     body + '</tbody></table>' +
-    '<p class="lcsub lcgnote">' + cH + '·판매가는 물량으로 가중한 평균입니다. 판매가 − ' + cH + ' = kg당 손익, kg당 손익 × 물량 = 손익 차이 = 판매 합계 − 원가 합계.' + (anyPart ? ' 물량 아래 \'전체\'는 판매가가 없는 줄까지 더한 물량이며, 그 줄은 합계에 들어가지 않습니다.' : '') + '</p></div>';
+    '<p class="lcsub lcgnote">' + cH + '·판매가는 물량으로 가중한 평균입니다. 판매가 − ' + cH + ' = kg당 손익, kg당 손익 × 물량 = 손익 차이 = 판매 합계 − 원가 합계. 펼친 세부 줄을 더하면 위 줄과 같습니다.' + (anyPart ? ' 물량 아래 \'전체\'는 판매가가 없는 줄까지 더한 물량이며, 그 줄은 합계에 들어가지 않습니다.' : '') + '</p></div>';
 }
 function lcItemCard(x) {
   const a = lcAgg(x.list);
@@ -5638,6 +5672,10 @@ document.addEventListener('toggle', e => { const el = e.target; if (el && el.dat
 document.addEventListener('click', e => {
   const m = e.target.closest && e.target.closest('[data-lcmode]');
   if (m && m.closest('#lc-wrap')) { const v = m.dataset.lcmode; const nv = ['file', 'now', 'fc'].includes(v) ? v : 'now'; if (nv !== LC.mode) { LC.mode = nv; LC.flash = true; } LC.modeSet = true; LC.basisMsg = null; lcRender(); return; }
+  const gx = e.target.closest && e.target.closest('[data-lcgx]');
+  if (gx && gx.closest('#lc-wrap')) { const k = gx.dataset.lcgx, t = k.split('|')[0]; LC.gx = LC.gx || {}; LC.gxAll = LC.gxAll || {}; const cur = LC.gx[k] != null ? LC.gx[k] : !!LC.gxAll[t]; LC.gx[k] = !cur; lcRender(); const nb = document.querySelector('[data-lcgx="' + CSS.escape(k) + '"]'); if (nb) nb.focus({ preventScroll: true }); return; }
+  const ga = e.target.closest && e.target.closest('[data-lcgxall]');
+  if (ga && ga.closest('#lc-wrap')) { const t = ga.dataset.lcgxall; LC.gx = LC.gx || {}; LC.gxAll = LC.gxAll || {}; const open = /펼치기/.test(ga.textContent); LC.gxAll[t] = open; Object.keys(LC.gx).forEach(k => { if (k.startsWith(t + '|')) delete LC.gx[k]; }); lcRender(); const nb = document.querySelector('[data-lcgxall="' + CSS.escape(t) + '"]'); if (nb) nb.focus({ preventScroll: true }); return; }
   const b = e.target.closest && e.target.closest('[data-lcact]'); if (!b || !b.closest('#lc-wrap')) return;
   const act = b.dataset.lcact, D = LC.draft;
   if (act === 'all') { const set = new Set(Array.from(document.querySelectorAll('[data-lcitem]')).map(x => x.dataset.lcitem)); lcSelSave(set); lcRender(); }
@@ -5699,7 +5737,7 @@ function installPWA() {
   }
 }
 </script>
-<footer class="verline">화면 v426 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v427 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>
