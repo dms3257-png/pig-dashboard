@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.20.0
+// server.js - 수안푸드 지육가 대시보드 v3.21.0
+// v3.21.0: 신용장 줄에 결제일(paid) 저장 허용 · 2~3개월 뒤 환율 예상 범위 계산 고침 — 최근 30일 직선 기울기(최소제곱)로 2.5개월 이어 그림(예전엔 추세를 2/3로 작게 잡음), 변동폭은 하루 변화율 표준편차 × √52.5
 // v3.20.0: 무역 회의 단가표(book: 브랜드·품목·판매단가)와 사람이 고른 업체·품목 짝(bmap·imap)을 신용장 자료에 저장 허용
 // v3.19.0: 신용장 줄에 엑셀 묶음 이름(grp) 저장 허용 — 무역 탭이 엑셀 묶음(BONAREA·백돼지처럼)으로 업체를 묶음
 // v3.18.0: 품목 전략 AI 분석 깊게(생각 high·시간 제한 없음·자동 숫자 확인·출력 형식 강화), 사진 읽기 시간 제한 없앰(작업 번호로 진행 확인, 몰리면 더 기다림), 사진 읽기 1시간 200장
@@ -1205,6 +1206,27 @@ async function getHistory(sym) {
 }
 
 
+// v3.21.0 2~3개월(2.5개월) 뒤 환율 예상 범위 (참고용)
+//  가운데 = 지금 환율 + 최근 30일 일별 값의 직선 기울기(최소제곱, 원/거래일) × 52.5 거래일(2.5개월 × 21일)
+//  범위 = 가운데 × (1 ± 변동폭), 변동폭 = 하루 변화율의 표준편차 × √52.5 (1.5%~5%로 제한, 자료 5일 이하면 2.5%)
+//  예전 식은 '처음 1/3 평균 → 마지막 1/3 평균' 변화율(약 2/3개월 동안의 변화)을 한 달 변화로 보아 추세를 2/3로 작게 잡았음
+const FC_MONTHS = 2.5, FC_TDAYS = 21;
+function fxForecastRange(cur, histRows) {
+  const y = (histRows || []).map(r => +r.close).filter(v => v > 0);
+  if (!(cur > 0) || y.length < 4) return { low: null, high: null, base: null };
+  const n = y.length, mx = (n - 1) / 2, my = y.reduce((a, b) => a + b, 0) / n;
+  let sxy = 0, sxx = 0; y.forEach((v, i) => { sxy += (i - mx) * (v - my); sxx += (i - mx) * (i - mx); });
+  const slope = sxx ? sxy / sxx : 0, days = FC_MONTHS * FC_TDAYS;
+  let vol = 0.025;
+  if (n > 5) {
+    const r = y.slice(1).map((v, i) => v / y[i] - 1), m = r.reduce((a, b) => a + b, 0) / r.length;
+    const sd = Math.sqrt(r.reduce((a, b) => a + (b - m) * (b - m), 0) / (r.length - 1));
+    vol = Math.max(0.015, Math.min(0.05, sd * Math.sqrt(days)));
+  }
+  const projected = cur + slope * days;
+  return { low: +(projected * (1 - vol)).toFixed(2), high: +(projected * (1 + vol)).toFixed(2), base: +projected.toFixed(2),
+           chgPct: +((projected / cur - 1) * 100).toFixed(2), volPct: +(vol * 100).toFixed(2), perMonth: +(slope * FC_TDAYS).toFixed(2), months: FC_MONTHS, days: n };
+}
 function filterByPeriod(rows, period) {
   const days = period==='weekly'?7:period==='monthly'?30:365;
   const cut = Math.floor((Date.now()-days*86400000)/1000);
@@ -1436,26 +1458,8 @@ async function analyzeImportTiming() {
   const eurTrend = calcTrend(eurHist);
   const lhTrend  = calcTrend(lhHist);
 
-  // 2~3개월 후 환율 예측 (추세 자료가 없으면 계산하지 않음)
-  function forecastRange(cur, trend, histRows) {
-    if (!cur || !trend) return { low: null, high: null, base: null };
-    // 최근 변동성 계산
-    const closes = histRows.map(r=>r.close);
-    let vol = 0.025;
-    if (closes.length > 5) {
-      const diffs = closes.slice(1).map((v,i) => Math.abs(v - closes[i]) / closes[i]);
-      vol = Math.max(0.015, Math.min(0.05, diffs.reduce((a,b)=>a+b,0)/diffs.length * Math.sqrt(60)));
-    }
-    const months = 2.5;
-    const monthlyPct = trend.pct / (histRows.length / 21 || 1);
-    const projected  = cur * (1 + (monthlyPct * months) / 100);
-    return {
-      low:  +(projected * (1 - vol)).toFixed(2),
-      high: +(projected * (1 + vol)).toFixed(2),
-      base: +projected.toFixed(2),
-      chgPct: +(monthlyPct * months).toFixed(2),
-    };
-  }
+  // 2~3개월 후 환율 예측 (추세 자료가 없으면 계산하지 않음) — 계산은 fxForecastRange
+  const forecastRange = (cur, trend, histRows) => (trend ? fxForecastRange(cur, histRows) : { low: null, high: null, base: null });
 
   const usdForecast = forecastRange(usd, usdTrend, usdHist);
   const eurForecast = forecastRange(eur, eurTrend, eurHist);
@@ -2025,7 +2029,7 @@ app.get('/api/risk-news', async (_, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.20.0' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.21.0' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -3438,7 +3442,7 @@ function lcValidDoc(d) {
     if (typeof r.cur !== 'string' || !(/^[A-Z]{3}$/.test(r.cur) || (hasEst && r.cur === ''))) return at + '통화가 맞지 않습니다';
     if (!(r.sale == null || lcFin(r.sale, 0.01, 1e7)) || !(r.pnlTot == null || lcFin(r.pnlTot, -1e13, 1e13)) || !(r.fileRate == null || lcFin(r.fileRate, 0.0001, 1e6)) || !(r.fileFee == null || lcFin(r.fileFee, -1e5, 1e5))) return at + '판매가·손익·환율 칸 형식이 맞지 않습니다';
     if (!(r.term == null || lcStr(r.term, 40)) || !(r.no == null || lcStr(r.no, 40)) || !(r.grp == null || lcStr(r.grp, 60))) return at + '글자 칸 형식이 맞지 않습니다';
-    if (!lcYmd(r.eta) || !lcYmd(r.etd) || !lcYmd(r.open)) return at + '날짜 형식이 맞지 않습니다';
+    if (!lcYmd(r.eta) || !lcYmd(r.etd) || !lcYmd(r.open) || !lcYmd(r.paid)) return at + '날짜 형식이 맞지 않습니다';
   }
   const c = d.cfg;
   if (c != null) {
@@ -3567,7 +3571,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.20.0', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.21.0', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -3784,7 +3788,7 @@ app.use((err, req, res, next) => {
 // 테스트에서 불러다 쓸 수 있게 내보냄 (npm start → node server.js 일 때만 실제로 서버를 켬)
 module.exports = {
   app, aCache,
-  _test: { lcValidDoc, LC_MAX_ROWS, FILE_KS, prioHedge, HEDGE, IT_JOBS, geminiThinking, GEMINI_CHAINS, geminiChain, geminiAvailable, geminiPick, GEM_LIST, callGemini, parseNaverFxItems, fxPickBasis, naverFxLatest, naverFxHistoryCrawl, naverFxRowsSince, fetchNaverRaw, fetchNaverJson, FX_SOURCES, FX_RETRY, FX_DEBUG, FX_CFG, TIMING_CFG, fetchFxHistory, parseKamisCuts, getKamisCuts, kamisCutsState, kamisCutsText, KAMIS_CUTS, fetchEuPigPrices, parseEuPig, euYmd, euPrice, EU_PIG_ENDPOINTS, pdfTextItems, parseEuPdfPages, fetchEuPigFromPdf, EU_PDF_URL, ocrCalls, OCR_PROMPT, parseRiskRss, riskTag, riskLink, fetchRiskNews, RISK_FEEDS, RISK_RETRY, parseCustomsXml, fetchCustomsPork, customsText, ymShift, parseYahooIntraday, fxIntraday, fxRatesAll, naverBondLatest, fxBonds, parseNaverMainNews, parseNewsObjects, parseNewsAnchors, parseStockNaverNews, newsWhen, NEWS_SOURCES, fxNews, buildFxPrompt,
+  _test: { fxForecastRange, lcValidDoc, LC_MAX_ROWS, FILE_KS, prioHedge, HEDGE, IT_JOBS, geminiThinking, GEMINI_CHAINS, geminiChain, geminiAvailable, geminiPick, GEM_LIST, callGemini, parseNaverFxItems, fxPickBasis, naverFxLatest, naverFxHistoryCrawl, naverFxRowsSince, fetchNaverRaw, fetchNaverJson, FX_SOURCES, FX_RETRY, FX_DEBUG, FX_CFG, TIMING_CFG, fetchFxHistory, parseKamisCuts, getKamisCuts, kamisCutsState, kamisCutsText, KAMIS_CUTS, fetchEuPigPrices, parseEuPig, euYmd, euPrice, EU_PIG_ENDPOINTS, pdfTextItems, parseEuPdfPages, fetchEuPigFromPdf, EU_PDF_URL, ocrCalls, OCR_PROMPT, parseRiskRss, riskTag, riskLink, fetchRiskNews, RISK_FEEDS, RISK_RETRY, parseCustomsXml, fetchCustomsPork, customsText, ymShift, parseYahooIntraday, fxIntraday, fxRatesAll, naverBondLatest, fxBonds, parseNaverMainNews, parseNewsObjects, parseNewsAnchors, parseStockNaverNews, newsWhen, NEWS_SOURCES, fxNews, buildFxPrompt,
            naverFxDailySince, fxDailyProblems, fxMonthlyFromDaily, getFxMonthly,
            getHistory, getCurrentPrices, analyzeImportTiming, buildTimingPrompt, buildPigPrompt, buildMarketPrompt,
            sanitizeItemsPayload, buildItemsPrompt, callGemini, histCache,
@@ -3794,7 +3798,7 @@ module.exports = {
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.20.0 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.21.0 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {

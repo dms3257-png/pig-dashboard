@@ -674,11 +674,11 @@ html.gated body{overflow:hidden}
 .lcdsum{display:flex;flex-direction:column;gap:4px;margin:8px 0;padding:12px 14px;border-radius:10px;background:#0f172a;font-size:.85rem}.lcdsum b{font-size:1.4rem;margin-left:8px;font-variant-numeric:tabular-nums}.lcok{color:#4ade80;font-weight:700}
 .lcdtbox{margin:8px 0}.lcdtbox>summary{cursor:pointer;font-size:.85rem;font-weight:700;padding:6px 0}
 @media (min-width:641px){.lcdsum{background:#F3F5F7}.lcok{color:#0E7A5C}}
-.lcfhead .lch-r{display:flex;flex-direction:column;gap:14px}.lcgtb td,.lcgtb th{white-space:nowrap}.lcgtb th .lcsub{font-weight:400;font-size:.68rem}
+.lcfhead .lch-r{display:flex;flex-direction:column;gap:14px;flex:1 1 100%}.lcfhead .lch-l{flex:1 1 100%;max-width:820px}.lcgtb td,.lcgtb th{white-space:nowrap}.lcgtb th .lcsub{font-weight:400;font-size:.68rem}
 .lcgtb td.lcpart{color:#fbbf24}.lcgtb td.lcpart .lcsub{color:#fbbf24}.lcgnote{margin:6px 0 0;line-height:1.5}
 @media (min-width:641px){.lcgtb td.lcpart,.lcgtb td.lcpart .lcsub{color:#B54708}}
 .lcmob{display:none}.lch-tot{font-size:.84rem;margin:4px 0 6px}
-@media (max-width:640px){.lcmob{display:inline}.lcgtb th:nth-child(2),.lcgtb td:nth-child(2),.lcgtb th:nth-child(3),.lcgtb td:nth-child(3),.lcgtb th:nth-child(7),.lcgtb td:nth-child(7){display:none}.lcgtb div.lcmob{display:block}.lcgtb td,.lcgtb th{padding-left:4px;padding-right:4px}.lcgtb td.num,.lcgtb th{white-space:normal;font-size:.8rem}.lcgtb td.num b{white-space:normal}.lcgtb td.lcpart .lcsub,.lcgtb td .lcsub{white-space:normal}.lcgtb{width:100%}.lcgtb td.l,.lcgtb td.l b,.lcgtb td .lcsub{white-space:normal}.lcgtb td.l{min-width:96px}}
+@media (max-width:640px){.lcmob{display:inline}.lcgtb th:nth-child(2),.lcgtb td:nth-child(2),.lcgtb th:nth-child(3),.lcgtb td:nth-child(3),.lcgtb th:nth-child(6),.lcgtb td:nth-child(6),.lcgtb th:nth-child(7),.lcgtb td:nth-child(7),.lcgtb th:nth-child(8),.lcgtb td:nth-child(8){display:none}.lcgtb div.lcmob{display:block}.lcgtb td,.lcgtb th{padding-left:4px;padding-right:4px}.lcgtb td.num,.lcgtb th{white-space:normal;font-size:.8rem}.lcgtb td.num b{white-space:normal}.lcgtb td.lcpart .lcsub,.lcgtb td .lcsub{white-space:normal}.lcgtb{width:100%}.lcgtb td.l,.lcgtb td.l b,.lcgtb td .lcsub{white-space:normal}.lcgtb td.l{min-width:96px}}
 .lcnow{margin-top:6px;padding:9px 11px;border-radius:8px;background:#0f172a;font-size:.8rem;line-height:1.55}
 @media (min-width:641px){.lcnow{background:#F3F5F7}}
 .lcfbox{display:flex;align-items:center;gap:12px;margin-top:12px;padding:12px 14px;border:1px solid #334155;border-radius:10px;flex-wrap:wrap}.lcf-l{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:3px}
@@ -4400,6 +4400,7 @@ const LC_ROLES = [
   { k: 'cur', label: '통화', kw: [['통화', 6], ['currency', 6], ['화폐', 5], ['cur', 4]], exc: [] },
   { k: 'amt', label: '금액 (단가×수량 확인용)', kw: [['개설금액', 6], ['금액', 5], ['amount', 5], ['totalvalue', 5]], exc: ['단가', 'price', '수수료', 'fee', '원화', 'krw', '잔액'] },
   { k: 'eta', label: '도착 예정일', kw: [['eta', 5], ['도착예정', 5], ['입항예정', 5], ['도착', 4], ['입항', 4], ['arrival', 4], ['입고예정', 4], ['입고일', 3]], exc: ['도착지', '도착항', 'port', '항구'] },
+  { k: 'paid', label: '결제일 (지났으면 결제 끝)', kw: [['결제일', 6], ['결제일자', 6], ['paymentdate', 5]], exc: ['금액', '환율', '예정'] },
   { k: 'etd', label: '선적일', kw: [['etd', 5], ['선적일', 5], ['선적예정', 5], ['s/d', 4], ['shipment', 4], ['선적', 3], ['출항', 3]], exc: ['선적항', '선적지', 'port', '항구', '서류'] },
   { k: 'open', label: '개설일', kw: [['개설일자', 5], ['개설일', 5], ['opendate', 5], ['issuedate', 5], ['dateofissue', 5], ['개설', 2]], exc: ['은행', 'bank', '금액', 'amount', '번호', 'no', '신청'] },
   { k: 'lc', label: 'L/C 번호', kw: [['l/cno', 5], ['lcno', 5], ['신용장번호', 5], ['l/c번호', 5], ['lc번호', 5], ['신용장no', 5], ['l/c', 3], ['신용장', 2]], exc: ['일자', '개설일', 'date', '금액', 'amount', '은행', 'bank'] },
@@ -4556,7 +4557,7 @@ function lcBuildRows(aoa, hr, pair, cols, opt) {
   let fileTotal = null;
   const zAt = (i, k) => (opt.z && cols[k] >= 0 ? (opt.z[i] || [])[cols[k]] : '');
   const fAt = (i, k) => (opt.f && cols[k] >= 0 ? (opt.f[i] || [])[cols[k]] : '');
-  let filled = 0, grpName = '';
+  let filled = 0, grpName = '', paidLc = null, paidCur = '';   // v426 결제일은 같은 L/C 안에서만 이어 씀
   const curOfHdr = (a, b) => ['price', 'amt'].map(k => (cols[k] >= 0 ? lcCur(lcText((a || [])[cols[k]]) + ' ' + lcText((b || [])[cols[k]])) : '')).find(Boolean) || '';
   let hdrCur = curOfHdr(aoa[hr], pair ? aoa[hr + 1] : null);
   const firstCur = hdrCur;
@@ -4586,7 +4587,7 @@ function lcBuildRows(aoa, hr, pair, cols, opt) {
     // 파일 총계 줄: 글자 칸에 '총손실액' 등이 있고 손익총액 칸에 숫자 → 기억만 하고 건너뜀
     const totLabel = r.map(lcText).find(t => t && LC_FILE_TOTAL_RE.test(t));
     if (totLabel && !(opt.hid && !opt.hidAll && opt.hid.includes(i)) && cols.pnlTot >= 0 && typeof raw('pnlTot') === 'number' && !lcNum(raw('price')) && !txt('item')) { fileTotal = { label: totLabel.slice(0, 40), value: raw('pnlTot'), line: i + 1 }; skipped.push({ i: i, why: '엑셀 총계 줄', text: totLabel }); continue; }
-    if (same >= 3 || (same >= 2 && roleHit)) { skipped.push({ i: i, why: '머리글 반복', text: lead }); hdrCur = curOfHdr(r, null) || hdrCur; Object.keys(prev).forEach(k => { delete prev[k]; }); grpName = ''; blockLb = lbOf(r); continue; }
+    if (same >= 3 || (same >= 2 && roleHit)) { skipped.push({ i: i, why: '머리글 반복', text: lead }); hdrCur = curOfHdr(r, null) || hdrCur; Object.keys(prev).forEach(k => { delete prev[k]; }); grpName = ''; paidLc = null; paidCur = ''; blockLb = lbOf(r); continue; }
     if (r.some(x => typeof x === 'string' && LC_TOTAL_RE.test(lcText(x)))) { skipped.push({ i: i, why: '합계 줄', text: lead }); continue; }
     const qty0 = lcNum(raw('qty')), price0 = lcNum(raw('price')), item = txt('item').slice(0, 60);
     const isHid = !!(hid && hid.has(i));
@@ -4600,6 +4601,7 @@ function lcBuildRows(aoa, hr, pair, cols, opt) {
     });
     const brand1 = (lcText(v.brand) || lcText(v.sup)).slice(0, 60);
     if (!grpName && brand1) grpName = brand1;   // v421 엑셀 묶음(머리글이 다시 나올 때까지)의 첫 업체 = 묶음 이름 (예: BONAREA 묶음의 백돼지)
+    if (cols.paid >= 0) { const lcNow = lcText(v.lc), pr = raw('paid'); if (lcNow !== paidLc) { paidLc = lcNow; paidCur = lcText(pr) ? pr : ''; } else if (lcText(pr)) paidCur = pr; }
     if (isHid) { hidN++; continue; }
     // v422 계약 물량 요약 줄: 번호 칸이 '10-12월'·'11-1월' 같은 기간인 줄과 그 아래 이어진 줄 (신용장 줄의 물량을 다시 적은 것이라 빼야 이중 계산이 안 됨)
     if (/^\d{1,2}\s*[-~]\s*\d{1,2}\s*월$/.test(lcText(v.no))) { skipped.push({ i: i, why: '계약 물량 요약 줄', text: lcText(v.no) + ' ' + item.slice(0, 10) }); continue; }
@@ -4608,6 +4610,8 @@ function lcBuildRows(aoa, hr, pair, cols, opt) {
     let pkg = price0 == null ? null : opt.priceUnit === 'ton' ? price0 / 1000 : price0;
     if (blockLb) { if (qty0 != null) kg = qty0 * LC_LB; if (price0 != null) pkg = price0 / LC_LB; lbN++; flags.push('중량 LB → kg (×0.4536), 단가 /LB → /kg'); }
     const shown = k => (opt.fmt && cols[k] >= 0 ? (opt.fmt[i] || [])[cols[k]] : '');   // 엑셀에 보이는 글자 (예: 숫자 4.6 이 서식으로 '€4.60')
+    const fmtCur = lcCurFmt(zAt(i, 'price'));
+    if (fmtCur && hdrCur && fmtCur !== hdrCur && !lcCur(v.cur)) flags.push('통화 확인: 머리글은 ' + hdrCur + ', 단가 칸 서식은 ' + fmtCur + ' (서식대로 ' + fmtCur + '로 봄)');
     let cur = lcCur(v.cur) || lcCurFmt(zAt(i, 'price')) || lcCur(raw('price')) || lcCur(shown('price')) || lcCur(raw('amt')) || lcCur(shown('amt')) || hdrCur || opt.cur0 || '';
     const amt = lcNum(raw('amt'));
     const d = {};
@@ -4621,8 +4625,9 @@ function lcBuildRows(aoa, hr, pair, cols, opt) {
     if (sale > 0 && est > 0 && pnlTot != null && kg > 0) { const c = (sale - est) * kg; if (Math.abs(c - pnlTot) > Math.max(1, Math.abs(pnlTot) * 1e-6)) flags.push('엑셀 손익총액 ' + Math.round(pnlTot).toLocaleString('en-US') + ' ≠ (판매가 − 예상단가) × 중량 ' + Math.round(c).toLocaleString('en-US')); }
     // 연결하지 않은 칸의 글자(비고·규격 등) — 판매가 규칙에서 'DUROC' 같은 글자를 찾을 때 씀. 숫자·날짜만 있는 칸은 뺌
     const note = r.map((x, c) => (mapped.has(c) ? '' : lcText(x))).filter(t => t && !/^[-+]?[\d.,\s%/:]+$/.test(t) && !hdrSet.has(lcHdr(t))).join(' / ').slice(0, 200);
+    const pd = paidCur ? lcDate(paidCur, opt.today) : null; d.paid = pd ? pd.ymd : null;
     if (d.eta && d.open && d.eta < d.open) flags.push('도착 예정일 ' + d.eta + '이 개설일 ' + d.open + '보다 앞섬 — 엑셀의 연도 확인');
-    out.push({ id: 'r' + (out.length + 1), lc: lcText(v.lc).slice(0, 40), open: d.open, eta: d.eta, etd: d.etd, item: item, brand: brand1, grp: grpName || brand1,
+    out.push({ id: 'r' + (out.length + 1), lc: lcText(v.lc).slice(0, 40), open: d.open, eta: d.eta, etd: d.etd, paid: d.paid, item: item, brand: brand1, grp: grpName || brand1,
                origin: lcText(v.origin).slice(0, 40), note: note, kg: kg, cur: cur, price: pkg, amt: amt, pflags: flags, line: i + 1,
                est: est > 0 ? est : null, sale: sale > 0 ? sale : null, pnlKg: pnlKg, pnlTot: pnlTot, term: lcText(v.term).slice(0, 40), no: lcText(v.no).slice(0, 40),
                fileRate: ef && !ef.bad ? ef.rate : null, fileFee: ef && !ef.bad ? ef.fee : null });
@@ -4735,6 +4740,8 @@ function lcSaleFor(row, doc, px, scope) {
 function lcCalcRow(row, rates, rwhy, cfg, doc, px) {
   const o = { row: row, sale: lcSaleFor(row, doc, px, cfg.scope), cost: null, why: '' };
   if (row.est > 0 && cfg.costMode !== 'rate') { o.cost = { lo: row.est, hi: row.est }; o.costSrc = 'file'; }   // 엑셀 예상단가 그대로
+  // v426 '지금 환율·예상 환율로 다시'에서도 결제가 끝난 줄(결제일 ≤ 오늘)은 환율이 이미 정해졌으므로 엑셀 예상단가 그대로
+  else if (row.est > 0 && row.paid && cfg.today && row.paid <= cfg.today) { o.cost = { lo: row.est, hi: row.est }; o.costSrc = 'paid'; }
   else if (!LC_CALC_CURS.includes(row.cur)) o.why = (row.cur || '통화 없음') + ' — USD·EUR만 계산합니다';
   else if (!rates[row.cur]) o.why = row.cur + ' 환율 ' + (rwhy[row.cur] || '수집 실패');
   else { o.cost = lcCost(row.price, rates[row.cur], row.fileFee != null ? Object.assign({}, cfg, { fee: row.fileFee }) : cfg); o.costSrc = 'rate'; }   // 엑셀 수식의 부대비용이 있으면 그것을
@@ -4969,7 +4976,7 @@ function lcMainHtml(d, rows) {
   if (fileMode) rows = rows.filter((r, i) => sc0[i].v > 0);
   if (!fileMode && LC.mode === 'file') LC.mode = 'now';
   if (fileMode && !LC.modeSet) LC.mode = 'file';
-  const cfg = Object.assign(lcCfg(), { costMode: LC.mode === 'file' ? 'file' : 'rate', scope: scope }), rs = lcRateSet(), pxWait = lcPxWait(), stats = pxWait ? null : lcStats(), px = lcPxIndex(stats);
+  const cfg = Object.assign(lcCfg(), { costMode: LC.mode === 'file' ? 'file' : 'rate', scope: scope, today: lcToday() }), rs = lcRateSet(), pxWait = lcPxWait(), stats = pxWait ? null : lcStats(), px = lcPxIndex(stats);
   const calc = rows.map(r => lcCalcRow(r, rs.r, rs.why, cfg, d, px));
   // 지금 환율로 다시 계산 (엑셀 모드에서 비교용 한 줄)
   const nowCalc = fileMode && LC.mode === 'file' ? (() => { const R = {}, W = {}; LC_CALC_CURS.forEach(c => { const x = LC.rates && LC.rates[c]; if (x) R[c] = { lo: x.rate, hi: x.rate }; else W[c] = '없음'; }); return rows.map(r => lcCalcRow(r, R, W, Object.assign({}, cfg, { costMode: 'rate' }), d, px)); })() : null;
@@ -5011,7 +5018,7 @@ function lcMainHtml(d, rows) {
       list.map(o => { const r = o.row;
         return '<tr class="lc-' + o.st + '"><td class="l">' + etaTxt(r) + '</td><td class="l"><b>' + fxEsc(r.item) + '</b>' + (r.brand ? ' · ' + fxEsc(r.brand) : '') + stTag(o) + '<div class="lcsub">' + [r.lc ? 'L/C ' + fxEsc(r.lc) : '', r.open ? '개설 ' + lcMd(r.open) : '', r.origin ? fxEsc(r.origin) : '', r.note ? fxEsc(r.note.slice(0, 60)) : ''].filter(Boolean).join(' · ') + '</div></td>' +
           '<td class="num">' + lcTon(r.kg) + '</td><td class="num">' + (r.price > 0 ? fxEsc(r.cur) + ' ' + lcFmt(r.price, r.price < 10 ? 2 : 0) : '—') + (r.fileRate ? '<div class="lcsub">엑셀 ' + lcFmt(r.fileRate, 0) + ' + ' + lcFmt(r.fileFee, 0) + '</div>' : '') + '</td>' +
-          '<td class="num">' + (o.cost ? lcRange(o.cost.lo, o.cost.hi, 0) + (o.costSrc === 'file' ? '<div class="lcsub">엑셀 예상단가</div>' : '') : '<span class="lcneg">' + fxEsc(o.why) + '</span>') + '</td><td class="num">' + saleCell(o) + '</td>' +
+          '<td class="num">' + (o.cost ? lcRange(o.cost.lo, o.cost.hi, 0) + (o.costSrc === 'file' ? '<div class="lcsub">엑셀 예상단가</div>' : o.costSrc === 'paid' ? '<div class="lcsub">결제 끝 · 엑셀 예상단가</div>' : '') : '<span class="lcneg">' + fxEsc(o.why) + '</span>') + '</td><td class="num">' + saleCell(o) + '</td>' +
           '<td class="num ' + (o.m ? (o.m.hi < 0 ? 'lcneg' : o.st === 'ok' ? 'lcpos' : 'lcthin') : '') + '">' + (o.m ? lcRange(o.m.lo, o.m.hi, 0) : '—') + '</td>' +
           '<td class="num"><b>' + (o.p ? lcRange(o.p.lo, o.p.hi, 1) + '%' : '—') + '</b></td><td class="num">' + (o.m ? lcRange(o.profLo / 1e6, o.profHi / 1e6, 1) + '백만' : '—') + '</td></tr>'; }).join('') +
       '<tr class="lcsum"><td class="l" colspan="2">' + (on.length < items.length ? '체크한 품목 ' : '합계 ') + selA.n + '건</td><td class="num">' + lcTon(selA.kg) + '</td><td></td><td class="num">' + (selA.nCost ? lcRange(selA.avgCostLo, selA.avgCostHi, 0) + '<div class="lcsub">평균</div>' : '') + '</td><td class="num">' + (selA.nSale ? lcFmt(selA.avgSale, 0) + '<div class="lcsub">평균</div>' : '') + '</td><td></td><td class="num"><b>' + (selA.pLo != null ? lcRange(selA.pLo, selA.pHi, 1) + '%' : '—') + '</b></td><td class="num"><b>' + (selA.nSale ? lcRange(selA.profLo / 1e6, selA.profHi / 1e6, 1) + '백만' : '—') + '</b></td></tr>' +
@@ -5043,16 +5050,16 @@ const LC_CHECK = '<svg class="lcck-i" viewBox="0 0 24 24" aria-hidden="true"><pa
 function lcBasisTags(fileMode, cfg) {
   const t = [];
   t.push(LC.mode === 'file' ? '원가: 엑셀 예상단가' : LC.mode === 'fc' ? '원가: 2~3개월 뒤 예상 환율' + (fileMode ? ' (참고)' : '') : '원가: 지금 환율 + 결제 차이 ' + cfg.bankLo + ' ~ ' + cfg.bankHi + '원' + (fileMode ? ' (참고)' : ''));
-  if (LC.mode !== 'file') t.push('부대비용 ' + lcFmt(cfg.fee, 0) + '원/kg');
+  if (LC.mode !== 'file') t.push(fileMode ? '부대비용: 엑셀 수식 값 (없으면 ' + lcFmt(cfg.fee, 0) + '원/kg)' : '부대비용 ' + lcFmt(cfg.fee, 0) + '원/kg');
   t.push(cfg.saleLo || cfg.saleHi ? '판매가 변동 ' + cfg.saleLo + ' ~ ' + cfg.saleHi + '%' : fileMode ? '판매가: 엑셀 값 그대로' : '판매가: 지금 기준');
   return '<ul class="lcb-tags" aria-label="이 숫자의 계산 기준">' + t.map(x => '<li>' + fxEsc(x) + '</li>').join('') + '</ul>';
 }
 function lcBasisHtml(fileMode, cfg) {
   const rateTxt = c => { const x = LC.rates && LC.rates[c]; return '<span class="lcr1">' + (x ? '<b>' + c + ' ' + lcFmt(x.rate, 2) + '</b> <span class="lcsub">' + fxEsc(lcMd(x.date)) + '</span>' : '<b>' + c + '</b> <span class="lcneg">' + fxEsc((LC.ratesWhy && LC.ratesWhy[c]) || '확인 중') + '</span>') + '</span>'; };
-  const fcTxt = c => { const f = LC.fc && LC.fc[c]; return f ? c + ' ' + lcRange(f.lo, f.hi, 0) : c + ' ' + fxEsc((LC.fcWhy && LC.fcWhy[c]) || '확인 중'); };
+  const fcTxt = c => { const f = LC.fc && LC.fc[c]; return f ? c + ' ' + lcRange(f.lo, f.hi, 0) + (f.base ? ' (가운데 ' + lcFmt(f.base, 0) + ')' : '') : c + ' ' + fxEsc((LC.fcWhy && LC.fcWhy[c]) || '확인 중'); };
   const seg = (v, label, ref) => '<button type="button" data-lcmode="' + v + '" aria-pressed="' + (LC.mode === v) + '">' + LC_CHECK + '<span>' + label + (ref ? '<small>참고</small>' : '') + '</span></button>';
   const help = LC.mode === 'file' ? '<b>원가(원/kg) = 엑셀의 예상단가</b> (엑셀 수식: 단가 × 엑셀 환율 + 부대비용). 손익 = (판매가 − 예상단가) × 중량.'
-    : '<b>원가(원/kg) = 단가(외화/kg) × (환율 + 은행 결제 차이) + 부대비용</b>. ' + (fileMode ? '엑셀 단가에 ' + (LC.mode === 'fc' ? '예상 환율' : '지금 환율') + '을 넣어 다시 계산한 참고값입니다. 이미 결제한 신용장은 엑셀 환율이 맞습니다.' : '유로 신용장은 원/유로 환율로 계산합니다. 원가가 높게 나오는 쪽(환율·결제 차이가 큰 쪽)이 이익이 작은 쪽입니다.');
+    : '<b>원가(원/kg) = 단가(외화/kg) × (환율 + 은행 결제 차이) + 부대비용</b>. ' + (fileMode ? '엑셀 단가에 ' + (LC.mode === 'fc' ? '예상 환율' : '지금 환율') + '을 넣어 다시 계산한 참고값입니다. 결제일이 지난(결제가 끝난) 줄은 엑셀 예상단가 그대로 둡니다.' : '유로 신용장은 원/유로 환율로 계산합니다. 원가가 높게 나오는 쪽(환율·결제 차이가 큰 쪽)이 이익이 작은 쪽입니다.');
   const box = (id, val, sfx, aria, extra) => '<span class="lcbox"><input type="number" id="' + id + '" step="1" value="' + val + '"' + (aria ? ' aria-label="' + aria + '"' : '') + (extra || '') + '><span class="lcsfx" aria-hidden="true">' + sfx + '</span></span>';
   const fld = (labFor, lab, body, hint) => '<div class="lcfld"><label class="lcfld-l" for="' + labFor + '">' + lab + '</label>' + body + '<p class="lcfld-h">' + hint + '</p></div>';
   const bm = LC.basisMsg;
@@ -5060,7 +5067,7 @@ function lcBasisHtml(fileMode, cfg) {
     '<div class="lcb-mode"><div class="lcfld-l" id="lcb-ml">원가 기준</div><div class="lcseg" role="group" aria-labelledby="lcb-ml">' +
       (fileMode ? seg('file', '엑셀 예상단가 그대로', false) : '') + seg('now', fileMode ? '지금 환율로 다시' : '지금 환율', fileMode) + seg('fc', '2~3개월 뒤 예상 환율', fileMode) + '</div>' +
       '<p class="lcb-help">' + help + '</p>' +
-      (LC.mode === 'fc' ? '<p class="lcb-help">예상 범위(수입 타이밍의 추세 계산, 참고용): ' + LC_CALC_CURS.map(fcTxt).join(' · ') + '. 원가 낮은 쪽 = 예상 하단 + 작은 결제 차이, 높은 쪽 = 예상 상단 + 큰 결제 차이.</p>' : '') + '</div>' +
+      (LC.mode === 'fc' ? '<p class="lcb-help">예상 범위(2.5개월 뒤, 참고용): ' + LC_CALC_CURS.map(fcTxt).join(' · ') + '. 가운데 = 지금 환율 + 최근 30일 추세(직선) × 2.5개월, 범위 = 가운데 ± 최근 하루 변동폭으로 본 2.5개월 변동. 원가 낮은 쪽 = 예상 하단 + 작은 결제 차이, 높은 쪽 = 예상 상단 + 큰 결제 차이. 부대비용은 엑셀 수식의 값(없으면 위 부대비용).</p>' : '') + '</div>' +
     '<div class="lcb-flds">' +
       (LC.mode === 'file' ? '' : fld('lc-blo', '은행 결제 차이', '<div class="lcpair">' + box('lc-blo', cfg.bankLo, '원', '은행 결제 차이 작은 값') + '<span class="lcto">~</span>' + box('lc-bhi', cfg.bankHi, '원', '은행 결제 차이 큰 값') + '</div>', '매매기준율에 더해지는 은행 결제 환율 차이') +
         fld('lc-fee', '부대비용', box('lc-fee', cfg.fee, '원/kg', '', ' min="0"'), '관세·통관·운송·보관을 합친 대략값')) +
@@ -5085,6 +5092,9 @@ function lcChecksFileHtml(calc) {
     .forEach(([b, l, a]) => out.push(['loss', '<b>' + fxEsc(b) + '</b> 손실 ' + lcWonKr((a.profLo + a.profHi) / 2) + '<br>' + l.length + '줄 · ' + lcTon(a.kgSale) + ', kg당 평균 ' + lcFmt((a.profLo + a.profHi) / 2 / a.kgSale, 0) + '원 (평균 원가 ' + lcFmt((a.costSaleLo + a.costSaleHi) / 2 / a.kgSale, 0) + ' / 판매가 ' + lcFmt(a.avgSale, 0) + ')']));
   const mm = calc.filter(o => o.row.pnlTot != null && o.row.sale > 0 && o.row.est > 0 && Math.abs((o.row.sale - o.row.est) * o.row.kg - o.row.pnlTot) > Math.max(1, Math.abs(o.row.pnlTot) * 1e-6));
   if (mm.length) out.push(['thin', '<b>엑셀 손익총액이 계산과 다른 줄 ' + mm.length + '개</b><br>' + mm.slice(0, 4).map(o => fxEsc(o.row.item) + ' ' + fxEsc(o.row.brand || '') + ': 엑셀 ' + lcFmt(o.row.pnlTot, 0) + ' / 계산 ' + lcFmt((o.row.sale - o.row.est) * o.row.kg, 0)).join('<br>') + '<br>화면은 계산값(판매가 − 예상단가) × 중량을 씁니다.']);
+  // v426 통화 확인: 엑셀 수식의 환율이 통화와 어울리지 않는 줄 (예: 유로 서식인데 수식 환율 1,400) — '지금 환율·예상 환율' 계산에만 영향
+  const odd = calc.filter(o => o.row.fileRate > 0 && ((o.row.cur === 'EUR' && o.row.fileRate < 1450) || (o.row.cur === 'USD' && o.row.fileRate > 1550)));
+  if (odd.length) out.push(['thin', '<b>통화 확인 ' + odd.length + '줄</b><br>' + odd.slice(0, 4).map(o => fxEsc(o.row.grp || o.row.brand || '') + ' ' + fxEsc(o.row.item) + ': 단가 칸 서식 ' + o.row.cur + ', 엑셀 수식 환율 ' + lcFmt(o.row.fileRate, 0)).join('<br>') + '<br>엑셀 예상단가 그대로 계산에는 영향 없고, \'지금 환율·예상 환율로 다시\' 계산에서는 ' + '단가 칸 서식의 통화 환율을 씁니다. 다르면 엑셀의 단가 칸 서식(€/$)을 고쳐 주세요.']);
   // v422 취소·보류·폐기 표시가 있는 줄 (품목 뒤 메모나 비고) — 계산에 들어가 있으니 확인
   const hold = calc.filter(o => /취소|보류|폐기|이상보고/.test(String(o.row.item || '') + ' ' + String(o.row.note || '')));
   if (hold.length) out.push(['thin', '<b>취소·보류 표시가 있는 줄 ' + hold.length + '개 — 계산에 들어가 있음</b><br>' + hold.slice(0, 5).map(o => fxEsc(o.row.item) + ' · ' + fxEsc(o.row.brand || '') + ' ' + lcTon(o.row.kg)).join('<br>') + (hold.length > 5 ? '<br>외 ' + (hold.length - 5) + '개' : '') + '<br>빼야 하면 엑셀에서 그 줄을 숨기거나 지운 뒤 다시 올려 주세요.']);
@@ -5162,7 +5172,7 @@ function lcFileHeadHtml(calc, A, d, items, nowCalc, cfg, basis, outRows) {
     '<div class="lch-t">예상 손익 합계' + (LC.mode === 'file' ? '' : ' <span class="lcref">참고 계산</span>') + '</div>' +
     '<div class="lch-big' + (mid < 0 ? ' lcneg' : '') + '">' + (A.nSale ? lcWonKr(mid) : '판매가가 없음') + '</div>' +
     (A.nSale ? '<div class="lch-s">' + lcRange(A.profLo, A.profHi, 0) + '원 · 마진율 ' + lcRange(A.pLo, A.pHi, 1) + '%</div>' +
-      '<div class="lch-tot">판매 합계(판매가 × 중량) <b>' + lcWonKr((A.saleAmtLo + A.saleAmtHi) / 2) + '</b> − 원가 합계(예상단가 × 중량) <b>' + lcWonKr((A.costSaleLo + A.costSaleHi) / 2) + '</b></div>' : '') + lcBasisTags(true, cfg) +
+      '<div class="lch-tot">판매 합계(판매가 × 중량) <b>' + lcWonKr((A.saleAmtLo + A.saleAmtHi) / 2) + '</b> − 원가 합계(' + (LC.mode === 'file' ? '예상단가' : LC.mode === 'fc' ? '예상 환율 원가' : '지금 환율 원가') + ' × 중량) <b>' + lcWonKr((A.costSaleLo + A.costSaleHi) / 2) + '</b></div>' : '') + lcBasisTags(true, cfg) +
     (ft ? (plain ? '<div class="' + (same ? 'lcok' : 'lcneg') + '">' + (same ? '엑셀 "' + fxEsc(ft.label) + '" 칸 ' + lcFmt(ft.value, 0) + '원과 같습니다' : '엑셀 "' + fxEsc(ft.label) + '" 칸 ' + lcFmt(ft.value, 0) + '원과 ' + lcFmt(A.profLo - ft.value, 0) + '원 다릅니다') + '</div>' : '<div class="lcsub">엑셀 "' + fxEsc(ft.label) + '" 칸: ' + lcFmt(ft.value, 0) + '원 (엑셀 그대로 기준)</div>') : '') +
     '<div class="lcsub">엑셀에 판매가가 적힌 <b>' + A.n + '줄 · ' + lcTon(A.kg) + '</b>만 계산했습니다 (엑셀 손익 칸과 같은 범위)' +
       (A.nSale < A.n ? '. 그중 ' + (A.n - A.nSale) + '줄(' + lcTon(A.kg - A.kgSale) + ')은 원가를 계산하지 못해 손익에서 빠졌습니다' : '') +
@@ -5172,9 +5182,10 @@ function lcFileHeadHtml(calc, A, d, items, nowCalc, cfg, basis, outRows) {
     if (idx.length) {
       const fA = lcAgg(idx.map(i => calc[i])), nA = lcAgg(idx.map(i => nowCalc[i]));
       const rateTxt = LC_CALC_CURS.map(c => LC.rates && LC.rates[c] ? c + ' ' + lcFmt(LC.rates[c].rate, 0) : '').filter(Boolean).join(' · ');
-      h += '<div class="lcnow">지금 환율(' + rateTxt + ', 결제 차이 ' + cfg.bankLo + '~' + cfg.bankHi + '원, 부대비용은 엑셀 수식 값)로 다시 계산하면 <b class="' + ((nA.profLo + nA.profHi) / 2 < 0 ? 'lcneg' : 'lcpos') + '">' + lcWonKr((nA.profLo + nA.profHi) / 2) + '</b> (엑셀보다 ' + ((nA.profLo + nA.profHi) / 2 - fA.profLo >= 0 ? '+' : '') + lcWonKr((nA.profLo + nA.profHi) / 2 - fA.profLo) + ', ' + idx.length + '줄). 이미 결제한 신용장은 엑셀 환율이 맞습니다.</div>';
+      h += '<div class="lcnow">지금 환율(' + rateTxt + ', 결제 차이 ' + cfg.bankLo + '~' + cfg.bankHi + '원, 부대비용은 엑셀 수식 값)로 다시 계산하면 <b class="' + ((nA.profLo + nA.profHi) / 2 < 0 ? 'lcneg' : 'lcpos') + '">' + lcWonKr((nA.profLo + nA.profHi) / 2) + '</b> (엑셀보다 ' + ((nA.profLo + nA.profHi) / 2 - fA.profLo >= 0 ? '+' : '') + lcWonKr((nA.profLo + nA.profHi) / 2 - fA.profLo) + ', ' + idx.length + '줄, 결제가 끝난 줄은 엑셀 예상단가 그대로).</div>';
     }
   }
+  if (LC.mode !== 'file') { const pd = calc.filter(o => o.costSrc === 'paid'); if (pd.length) h += '<div class="lcsub">결제일이 지난(결제가 끝난) <b>' + pd.length + '줄 · ' + lcTon(pd.reduce((t, o) => t + o.row.kg, 0)) + '</b>은 환율이 이미 정해져 엑셀 예상단가 그대로 두고, 나머지 ' + (calc.length - pd.length) + '줄만 ' + (LC.mode === 'fc' ? '예상 환율' : '지금 환율') + '로 다시 계산했습니다.</div>'; }
   h += (basis || '') + '</div><div class="lch-r">' + lcGroupTable('품목', items.map(x => ({ name: x.name, list: x.list }))) + lcGroupTable('업체', lcSupGroups(calc)) + '</div></div>';
   return h;
 }
@@ -5217,9 +5228,10 @@ function lcOutHtml(outRows, d) {
     }).join('') + '</tbody></table></div></details>';
 }
 function lcGroupTable(title, groups) {
-  const cfg = lcCfg(), vary = !!(cfg.saleLo || cfg.saleHi);
-  // v424 품목·업체별 한 줄씩: 줄 · 물량 · 원가 합계(예상단가 × 중량) · 판매 합계(판매가 × 중량) · 손익 차이(판매 − 원가) · kg당 손익, 맨 아래 합계
-  // 판매가 없는 줄이 섞인 묶음은 물량 칸 아래에 '전체'를 같이 적음 (합계는 판매가 있는 물량 기준)
+  const cfg = lcCfg(), vary = !!(cfg.saleLo || cfg.saleHi), fileCost = LC.mode === 'file';
+  // v426 품목·업체별 한 줄씩: 줄 · 물량 · 예상단가(평균 원/kg) · 판매가(평균 원/kg) · kg당 손익 · 원가 합계(예상단가 × 중량) · 판매 합계(판매가 × 중량) · 손익 차이, 맨 아래 합계
+  //  평균은 물량 가중(합계 ÷ 물량) → 판매가 − 예상단가 = kg당 손익, kg당 손익 × 물량 = 손익 차이 = 판매 합계 − 원가 합계
+  //  원가 기준이 '지금 환율'·'예상 환율'이면 예상단가 대신 그 기준으로 다시 계산한 원가(원/kg)
   const top = groups.slice(0, 10), rest = groups.slice(10);
   const won = x => (x != null ? lcWonKr(x) : '—');
   const cls = x => (x < 0 ? 'lcneg' : x > 0 ? 'lcpos' : '');
@@ -5228,14 +5240,18 @@ function lcGroupTable(title, groups) {
     const qty = g.kgSale > 0 ? lcTon(g.kgSale) + (part ? '<div class="lcsub">전체 ' + lcTon(g.kg) + '</div>' : '') : '<span class="lcsub">판매가 없음 · ' + lcTon(g.kg) + '</span>';
     return '<tr' + (isSum ? ' class="lcsum"' : g.tot < 0 ? ' class="lc-loss"' : '') + '><td class="l"><b>' + fxEsc(name) + '</b>' + (sub ? '<div class="lcsub">' + sub + '</div>' : '') + '<div class="lcsub lcmob">' + (g.kgSale > 0 ? lcTon(g.kgSale) + (part ? ' / 전체 ' + lcTon(g.kg) : '') : '판매가 없음') + '</div></td>' +
       '<td class="num">' + g.a.nSale + '</td><td class="num' + (part ? ' lcpart' : '') + '">' + qty + '</td>' +
+      '<td class="num">' + (g.cost != null ? lcFmt(g.cost, 0) : '—') + '</td><td class="num">' + (g.sale != null ? lcFmt(g.sale, 0) : '—') + '</td>' +
+      '<td class="num ' + cls(g.pk) + '">' + (g.pk != null ? lcFmt(g.pk, 0) : '—') + '</td>' +
       '<td class="num">' + won(g.costT) + '</td><td class="num">' + won(g.saleT) + '</td>' +
-      '<td class="num ' + cls(g.tot) + '"><b>' + won(g.tot) + '</b></td><td class="num ' + cls(g.pk) + '">' + (g.pk != null ? lcFmt(g.pk, 0) : '—') + '</td></tr>'; };
+      '<td class="num ' + cls(g.tot) + '"><b>' + won(g.tot) + '</b><div class="lcsub lcmob">kg당 ' + (g.pk != null ? lcFmt(g.pk, 0) : '—') + '원</div></td></tr>'; };
   const body = top.map(g => row(g.name, g.list, '')).join('') + (rest.length ? row('그 밖의 ' + rest.length + '개', [].concat(...rest.map(g => g.list)), rest.slice(0, 4).map(g => fxEsc(g.name)).join(', ') + (rest.length > 4 ? ' 외' : '')) : '') +
     (groups.length > 1 ? row('합계', [].concat(...groups.map(g => g.list)), '', true) : '');
+  const cH = fileCost ? '예상단가' : '원가', cS = fileCost ? '엑셀 값, 원/kg' : (LC.mode === 'fc' ? '예상 환율' : '지금 환율') + '로 다시, 원/kg';
   return '<div class="lcgwrap"><table class="dt lchtb lcgtb"><thead><tr><th class="l">' + title + '</th><th>줄</th><th>물량</th>' +
-    '<th>원가 합계<div class="lcsub">예상단가 × 중량</div></th><th>판매 합계<div class="lcsub">판매가 × 중량' + (vary ? ' (변동 ' + cfg.saleLo + '~' + cfg.saleHi + '%)' : '') + '</div></th><th>손익 차이<div class="lcsub">판매 − 원가</div></th><th>kg당 손익</th></tr></thead><tbody>' +
+    '<th>' + cH + '<div class="lcsub">' + cS + '</div></th><th>판매가<div class="lcsub">엑셀 값' + (vary ? ' ' + cfg.saleLo + '~' + cfg.saleHi + '%' : '') + ', 원/kg</div></th><th>kg당 손익</th>' +
+    '<th>원가 합계<div class="lcsub">' + cH + ' × 중량</div></th><th>판매 합계<div class="lcsub">판매가 × 중량</div></th><th>손익 차이<div class="lcsub">판매 − 원가</div></th></tr></thead><tbody>' +
     body + '</tbody></table>' +
-    '<p class="lcsub lcgnote">손익 차이 = 판매 합계 − 원가 합계 = kg당 손익 × 물량.' + (anyPart ? ' 물량 아래 \'전체\'는 판매가가 없는 줄까지 더한 물량이며, 그 줄은 합계에 들어가지 않습니다.' : '') + '</p></div>';
+    '<p class="lcsub lcgnote">' + cH + '·판매가는 물량으로 가중한 평균입니다. 판매가 − ' + cH + ' = kg당 손익, kg당 손익 × 물량 = 손익 차이 = 판매 합계 − 원가 합계.' + (anyPart ? ' 물량 아래 \'전체\'는 판매가가 없는 줄까지 더한 물량이며, 그 줄은 합계에 들어가지 않습니다.' : '') + '</p></div>';
 }
 function lcItemCard(x) {
   const a = lcAgg(x.list);
@@ -5522,7 +5538,7 @@ async function lcSaveDraft(skipBad) {
   const doc = lcDoc();
   doc.rows = rows.map((r, i) => ({ id: 'r' + (i + 1), lc: lcText(r.lc).slice(0, 40), open: r.open || null, eta: r.eta || null, etd: r.etd || null, item: lcText(r.item).slice(0, 60), brand: lcText(r.brand).slice(0, 60), grp: lcText(r.grp).slice(0, 60) || null, origin: lcText(r.origin).slice(0, 40), note: lcText(r.note).slice(0, 200), kg: +r.kg, cur: r.cur || '', price: r.price > 0 ? +r.price : null,
     est: r.est > 0 ? +r.est : null, sale: r.sale > 0 ? +r.sale : null, pnlTot: Number.isFinite(r.pnlTot) ? +r.pnlTot : null, fileRate: r.fileRate > 0 ? +r.fileRate : null, fileFee: Number.isFinite(r.fileFee) ? +r.fileFee : null,
-    term: lcText(r.term).slice(0, 40), no: lcText(r.no).slice(0, 40) }));
+    term: lcText(r.term).slice(0, 40), no: lcText(r.no).slice(0, 40), paid: r.paid || null }));
   doc.fileTotal = D.sheets && D.fileTotal ? { label: String(D.fileTotal.label).slice(0, 40), value: +D.fileTotal.value } : (D.sheets ? null : (LC.data && LC.data.fileTotal) || null);
   if (D.sheets) {
     const sh = D.sheets[D.si], cols = {};
@@ -5683,7 +5699,7 @@ function installPWA() {
   }
 }
 </script>
-<footer class="verline">화면 v425 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v426 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>
