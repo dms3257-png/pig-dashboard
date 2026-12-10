@@ -4944,11 +4944,20 @@ function lcInvSplit(name, brandCol, idx) {
   if (!bn) {
     // 뼈대가 같은 신용장 업체가 하나뿐일 때만 맞춤. 없으면 ㄷ·ㅌ, ㅂ·ㅍ 를 같게 보고 한 번 더(역시 하나뿐일 때만)
     if (!idx.skel) { idx.skel = [new Map(), new Map()]; idx.brands.forEach((raw, k) => { const sk = lcSkel(raw); if (sk.length >= 3) [sk, lcSkelLoose(sk)].forEach((x, q) => idx.skel[q].set(x, (idx.skel[q].get(x) || []).concat([k]))); }); }
-    const hit = str => { const sk = lcSkel(str); if (sk.length < 3) return ''; const a = idx.skel[0].get(sk); if (a) return a.length === 1 ? a[0] : ''; const b = idx.skel[1].get(lcSkelLoose(sk)); return b && b.length === 1 ? b[0] : ''; };
-    if (brandCol && hit(brandCol)) { bn = hit(brandCol); how = 'sound'; }
-    else {
-      let s0 = 0; while (s0 < toks.length && LC_INV_GEN.includes(lcNorm(toks[s0]))) s0++;
-      for (let k = Math.min(3, toks.length - s0); k >= 1 && !bn; k--) { const raw = toks.slice(s0, s0 + k).join(' '), m = hit(raw.replace(/\s+/g, '')); if (m) { bn = m; how = 'sound'; brandRaw = brandRaw || raw; for (let q = s0; q < s0 + k; q++) used.add(q); } }
+    // 그래도 없으면 앞부분 이름(v431): 영문 4글자 이상이 신용장 업체 이름의 앞부분('SMITH' → SMITHFILED) 또는 소리 뼈대 3글자 이상이 앞부분 — 역시 하나뿐일 때만
+    const hit = (str, pre) => {
+      const sk = lcSkel(str); if (sk.length < 3) return '';
+      if (!pre) { const a = idx.skel[0].get(sk); if (a) return a.length === 1 ? a[0] : ''; const b = idx.skel[1].get(lcSkelLoose(sk)); return b && b.length === 1 ? b[0] : ''; }
+      const nm = lcNorm(str); let l = [];
+      if (/^[a-z]{4,}$/.test(nm)) idx.brands.forEach((raw, k) => { if (k.length > nm.length && k.startsWith(nm)) l.push(k); });
+      if (!l.length) idx.skel[0].forEach((ks, x) => { if (x.length > sk.length && x.startsWith(sk)) l = l.concat(ks); });
+      return l.length === 1 ? l[0] : '';
+    };
+    let s0 = 0; while (s0 < toks.length && LC_INV_GEN.includes(lcNorm(toks[s0]))) s0++;
+    for (const pre of [false, true]) {
+      if (bn) break;
+      if (brandCol && hit(brandCol, pre)) { bn = hit(brandCol, pre); how = 'sound'; break; }
+      for (let k = Math.min(3, toks.length - s0); k >= 1 && !bn; k--) { const raw = toks.slice(s0, s0 + k).join(' '), m = hit(raw.replace(/\s+/g, ''), pre); if (m) { bn = m; how = 'sound'; brandRaw = brandRaw || raw; for (let q = s0; q < s0 + k; q++) used.add(q); } }
     }
   }
   if (!brandRaw) brandRaw = how === 'name' ? idx.brands.get(bn) : (toks.find(t => !LC_INV_GEN.includes(lcNorm(t))) || toks[0] || '');
@@ -4968,13 +4977,33 @@ function lcInvSfx(idx, lb, toks) {
   return best ? { lb: best, item: toks.slice(1).join(' ') || toks.join(' ') } : { lb: lb, item: toks.join(' ') };
 }
 // 비슷한 신용장 품목: 같은 업체에서 등급·작업 글자(세보·베요타·듀록·진공·_작업·_파손)를 뺀 이름이 같은 품목. 자동으로 쓰지 않고 사람이 눌러야 씀
-const LC_INV_MOD = /(세보|베요타|cebo|bellota|듀록|duroc|진공|_?작업|_?파손)/gi;
+// v431 이름이 조금 다른 같은 품목(자동): 낱말 앞 '돈'(돈학 = 학), 미니목살 = 목살, 진공·듀록 글자를 빼고 같은 이름
+function lcInvLoose(s) {
+  const t = lcMemo(s).replace(/(진공|듀록|duroc)/gi, '').replace(/미니(?=\s*목)/g, '').replace(/[(\[（]\s*[)\]）]/g, ' ');
+  return lcItemCanon(t.split(/\s+/).map(w => w.replace(/^돈(?=[가-힣])/, '')).filter(w => w && w !== '돈').join(' '));
+}
+// 같은 업체 안에서 하나만 맞을 때만: ① 위 이름 ② 괄호 안 한글 이름(위(오소리감투) = 오소리감투) ③ 신용장 품목이 숫자 코드(717)면 재고 이름의 같은 코드로 시작하는 낱말(717M)
+function lcInvNear(idx, lb, item, name) {
+  if (!idx.lo) { idx.lo = new Map(); idx.m.forEach(e => { const k = e.bn + '|' + lcInvLoose(e.item); idx.lo.set(k, (idx.lo.get(k) || []).concat([e])); }); }
+  const one = k => { const l = k ? idx.lo.get(lb + '|' + k) : null; return l && l.length === 1 ? l[0] : null; };
+  const lk = lcInvLoose(item);
+  let e = one(lk);
+  if (!e) { const m = String(item || '').match(/[(（]\s*([가-힣][가-힣\s]+)\s*[)）]/); if (m) e = one(lcInvLoose(m[1])); }
+  if (!e) {
+    const ws = String(name || '').split(/\s+/).map(lcNorm).filter(Boolean), c = [];
+    idx.m.forEach(x => { const k = lcItemCanon(x.item); if (x.bn === lb && /^[a-z0-9]{3,}$/.test(k) && /\d/.test(k) && ws.some(w => w.startsWith(k))) c.push(x); });
+    if (c.length === 1) e = c[0];
+  }
+  return e;
+}
+// 비슷한 신용장 품목(버튼만, 자동으로 쓰지 않음): 등급·작업 글자(세보·베요타·_작업·_파손)를 뺀 이름이 같은 같은 업체 품목
+const LC_INV_MOD = /(세보|베요타|cebo|bellota|_?작업|_?파손)/gi;
 function lcInvSug(idx, lb, item) {
   if (!lb) return [];
-  const c0 = lcItemCanon(item), c = lcItemCanon(String(item || '').replace(LC_INV_MOD, ' ').replace(/\(\s*\)/g, ' ').trim());
+  const c0 = lcInvLoose(item), c = lcInvLoose(String(item || '').replace(LC_INV_MOD, ' ').trim());
   if (!c || c === c0) return [];
-  const e = idx.m.get(lb + '|' + c);
-  return e ? [e] : [];
+  lcInvNear(idx, lb, '', '');
+  return (idx.lo.get(lb + '|' + c) || []).slice(0, 3);
 }
 // 재고 한 묶음의 판매가·원가 찾기. map: 사람이 정한 짝 { 품목키: 'k:신용장키' | 'k:신용장키@판매가' | 'p:판매가' | '-' }, bmap: { 재고 업체: 신용장 업체 | '-' }
 function lcInvResolve(lot, idx, map, bmap) {
@@ -4989,6 +5018,7 @@ function lcInvResolve(lot, idx, map, bmap) {
     const bm = bmap ? bmap[bkey] : null, lb0 = bm === '-' ? '' : bm ? lcNorm(bm) : sp.bn || bkey, sf = lcInvSfx(idx, lb0, sp.toks), lb = sf.lb;
     e = lb ? idx.m.get(lb + '|' + lcItemCanon(sf.item)) || null : null;
     o.saleSrc = 'auto'; o.lb = idx.brands.has(lb) ? lb : '';
+    if (!e && o.lb) { e = lcInvNear(idx, lb, sf.item, lot.name); if (e) o.near = true; }
     if (!e && o.lb) o.sug = lcInvSug(idx, o.lb, sf.item);
     if (!e) o.why = bm === '-' ? '신용장에 없는 업체로 정함' : !idx.brands.has(lb) ? '신용장에 이 업체가 없음' : '신용장 ' + idx.brands.get(lb) + '에 이 품목이 없음';
   }
@@ -5503,7 +5533,8 @@ function lcInvMatchHtml(d, all, idx) {
   const bm = d.invBmap || {}, sound = [];
   B.forEach((b, k) => { const set = bm[k]; if (set && set !== '-') sound.push(fxEsc(b.raw) + ' → ' + fxEsc(set)); else if (!set && b.how === 'sound') sound.push(fxEsc(b.raw) + ' → ' + fxEsc(idx.brands.get(b.lb) || b.lb)); });
   const bsel = Array.from(B.entries()).filter(([k, b]) => b.how !== 'name').sort((x, y) => y[1].kg - x[1].kg).map(([k, b]) => '<label class="lcbm"><span>' + fxEsc(b.raw) + '</span><select data-lcibm="' + fxEsc(k) + '" aria-label="' + fxEsc(b.raw) + '에 맞는 신용장 업체"><option value="">' + (b.how === 'sound' ? '자동: ' + fxEsc(idx.brands.get(b.lb) || '') : '신용장에 없음 (자동)') + '</option>' + brands.map(x => '<option value="' + fxEsc(x) + '"' + (bm[k] === x ? ' selected' : '') + '>' + fxEsc(x) + '</option>').join('') + '<option value="-"' + (bm[k] === '-' ? ' selected' : '') + '>신용장에 없음</option></select></label>').join('');
-  const pend = [], done = [];
+  const pend = [], done = []; let nearN = 0;
+  G.forEach(g => { if (g.r.near && g.r.sale > 0 && g.r.saleSrc === 'auto') nearN++; });
   G.forEach((g, pk) => {
     const r = g.r, mv = (d.invMap || {})[pk];
     const nm = '<td class="l"><b>' + fxEsc(r.sp.brandRaw) + '</b> ' + fxEsc(r.sp.disp.replace(/^돈(?=..)/, '')) + '<div class="lcsub">' + g.n + '묶음 · ' + lcTon(g.kg) + '</div></td>';
@@ -5516,7 +5547,7 @@ function lcInvMatchHtml(d, all, idx) {
     const pick = r.pick ? '<div class="lcbk-pick"><span class="lcsub">신용장 판매가가 ' + r.pick.length + '개입니다. 하나를 누르세요</span>' + r.pick.map(x => '<button type="button" class="mbtn" data-lcact="ipick" data-pk="' + fxEsc(pk) + '" data-k="' + fxEsc(r.e.key) + '" data-p="' + x.p + '">' + lcFmt(x.p, 0) + '원 <span class="lcsub">' + lcTon(x.kg) + '</span></button>').join('') + '</div>' : '';
     const sug = !r.pick && !mv && r.sug && r.sug.length ? '<div class="lcbk-pick"><span class="lcsub">비슷한 신용장 품목 (등급·작업이 다를 수 있음) — 맞으면 누르세요</span>' + r.sug.map(e => Array.from(e.sales.keys()).sort((a, b) => a - b).map(p => '<button type="button" class="mbtn" data-lcact="ipick" data-pk="' + fxEsc(pk) + '" data-k="' + fxEsc(e.key) + '" data-p="' + p + '">' + fxEsc(e.brand + ' ' + e.item) + ' ' + lcFmt(p, 0) + '원</button>').join('')).join('') + '</div>' : '';
     const ok = r.sale > 0 || r.set;
-    const st = r.sale > 0 ? '<b>' + lcFmt(r.sale, 0) + '</b><div class="lcsub">' + (r.saleSrc === 'manual' ? '직접 입력' : r.saleSrc === 'set' ? '고른 값' : '신용장 ' + fxEsc(r.e.brand + ' ' + r.e.item)) + '</div>' : r.set ? '<span class="lcsub">계산에서 뺌</span>' : r.pick ? '' : '<span class="lcsub">' + fxEsc(r.why) + '</span>';
+    const st = r.sale > 0 ? '<b>' + lcFmt(r.sale, 0) + '</b><div class="lcsub">' + (r.saleSrc === 'manual' ? '직접 입력' : r.saleSrc === 'set' ? '고른 값' : '신용장 ' + fxEsc(r.e.brand + ' ' + r.e.item) + (r.near ? ' (이름이 조금 달라 맞춤)' : '')) + '</div>' : r.set ? '<span class="lcsub">계산에서 뺌</span>' : r.pick ? '' : '<span class="lcsub">' + fxEsc(r.why) + '</span>';
     const tr = '<tr class="' + (ok ? '' : 'lcbk-bad') + '">' + nm + '<td class="l">' + (r.pick ? pick : sug + inp) + sel + '</td><td class="num">' + st + '</td></tr>';
     (ok ? done : pend).push({ tr: tr, kg: g.kg, pick: !!r.pick });
   });
@@ -5525,7 +5556,7 @@ function lcInvMatchHtml(d, all, idx) {
   const tb = l => '<div class="tscroll"><table class="dt lchtb lcbktb"><thead><tr><th class="l">재고 품목</th><th class="l">판매가 정하기</th><th>판매가 원/kg</th></tr></thead><tbody>' + l.map(x => x.tr).join('') + '</tbody></table></div>';
   const open = LC.open.imatch != null ? LC.open.imatch : pend.length > 0;
   return '<details class="card lcbook" data-lcopen="imatch"' + (open ? ' open' : '') + '><summary class="ct">판매가 짝 <span class="lcbk-sum">' + (pend.length ? '<span class="lcneg">정할 것 ' + pend.length + '개 품목 · ' + lcTon(pk) + '</span> · ' : '') + '찾은 것 ' + done.length + '개 품목</span></summary>' +
-    '<p class="lcsub" style="margin:8px 0">신용장에 같은 업체·품목이 있으면 그 판매가를 씁니다.' + (sound.length ? ' 한글 업체 이름은 소리로 맞췄습니다: ' + sound.join(', ') + '.' : '') +
+    '<p class="lcsub" style="margin:8px 0">신용장에 같은 업체·품목이 있으면 그 판매가를 씁니다.' + (sound.length ? ' 업체 이름은 이렇게 맞췄습니다: ' + sound.join(', ') + '.' : '') + (nearN ? ' 이름이 조금 다른 품목 ' + nearN + '개(돈학 = 학, 미니목살 = 목살 등)도 같은 품목으로 맞췄습니다.' : '') +
       ' 아래 품목만 정해 주세요 — 판매가가 여러 개면 하나를 누르고, 신용장에 없으면 판매가를 적습니다. 한 번 정하면 다음 재고 파일에도 그대로 씁니다.</p>' +
     (bsel ? '<details class="lcbk-sub" data-lcopen="ibm"' + (LC.open.ibm ? ' open' : '') + '><summary>업체 맞춤 바꾸기</summary><div class="lcbmw">' + bsel + '</div></details>' : '') +
     (pend.length ? tb(pend) : '<div class="lcok" style="margin:6px 0">모든 재고 품목의 판매가를 찾았습니다.</div>') +
@@ -6070,7 +6101,7 @@ function installPWA() {
   }
 }
 </script>
-<footer class="verline">화면 v430 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v431 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>
