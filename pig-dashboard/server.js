@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.21.0
+// server.js - 수안푸드 지육가 대시보드 v3.22.0
+// v3.22.0: 무역 '지금 재고' — 재고정리 묶음(inv)과 재고 품목 → 신용장 판매가 짝(invMap·invBmap)을 신용장 자료에 저장 허용
 // v3.21.0: 신용장 줄에 결제일(paid) 저장 허용 · 2~3개월 뒤 환율 예상 범위 계산 고침 — 최근 30일 직선 기울기(최소제곱)로 2.5개월 이어 그림(예전엔 추세를 2/3로 작게 잡음), 변동폭은 하루 변화율 표준편차 × √52.5
 // v3.20.0: 무역 회의 단가표(book: 브랜드·품목·판매단가)와 사람이 고른 업체·품목 짝(bmap·imap)을 신용장 자료에 저장 허용
 // v3.19.0: 신용장 줄에 엑셀 묶음 이름(grp) 저장 허용 — 무역 탭이 엑셀 묶음(BONAREA·백돼지처럼)으로 업체를 묶음
@@ -2029,7 +2030,7 @@ app.get('/api/risk-news', async (_, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.21.0' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.22.0' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -3465,6 +3466,22 @@ function lcValidDoc(d) {
     for (const e of bk.rows) if (!e || typeof e !== 'object' || Array.isArray(e) || !lcStr(e.b, 60) || !e.b.trim() || !lcStr(e.i, 60) || !e.i.trim() || !lcFin(e.p, 1, 1e6)) return '회의 단가표 줄 형식이 맞지 않습니다 (브랜드·품목·판매단가)';
   }
   if (!lcStrMap(d.bmap, 300, v => lcStr(v, 60) && v.trim() !== '')) return '단가표 업체 짝 형식이 맞지 않습니다';
+  // v3.22.0 지금 재고(재고정리 엑셀을 화면에서 읽어 사람이 확인한 묶음) · 재고 품목 → 신용장 판매가 짝
+  const iv = d.inv;
+  if (iv != null) {
+    if (typeof iv !== 'object' || Array.isArray(iv) || !Array.isArray(iv.rows) || iv.rows.length > 2000) return '재고 형식이 맞지 않습니다';
+    const f = iv.file;
+    if (f != null && (typeof f !== 'object' || Array.isArray(f) || !lcStr(f.name, 120) || !(f.sheet == null || lcStr(f.sheet, 60)) || !(f.at == null || lcStr(f.at, 40)) || !(f.size == null || lcFin(f.size, 0, 50e6)))) return '재고 파일 정보 형식이 맞지 않습니다';
+    if (iv.totals != null && (typeof iv.totals !== 'object' || Array.isArray(iv.totals) || Object.keys(iv.totals).length > 20 || Object.keys(iv.totals).some(k => k.length > 40 || !lcFin(iv.totals[k], -1e13, 1e13)))) return '재고 합계 형식이 맞지 않습니다';
+    for (let i = 0; i < iv.rows.length; i++) {
+      const r = iv.rows[i], at = '재고 ' + (i + 1) + '번째 묶음: ';
+      if (!r || typeof r !== 'object' || Array.isArray(r)) return at + '형식이 맞지 않습니다';
+      if (!lcStr(r.name, 80) || !r.name.trim() || !lcStr(r.co, 40) || !lcStr(r.wh, 40) || !(r.brand == null || lcStr(r.brand, 40)) || !(r.exp == null || lcStr(r.exp, 20)) || !(r.note == null || lcStr(r.note, 60))) return at + '글자 칸이 맞지 않습니다';
+      if (!lcFin(r.box, -1e7, 1e7) || !lcFin(r.hold, -1e7, 1e7) || !lcFin(r.kgPer, 0.001, 1e4) || !lcFin(r.kg, -1e9, 1e9) || !(r.box0 == null || lcFin(r.box0, -1e7, 1e7)) || !(r.cost == null || lcFin(r.cost, 0.01, 1e6)) || !(r.line == null || lcFin(r.line, 1, 1e6))) return at + '숫자 칸이 맞지 않습니다';
+    }
+  }
+  if (!lcStrMap(d.invMap, 3000, v => lcStr(v, 150) && v.trim() !== '')) return '재고 판매가 짝 형식이 맞지 않습니다';
+  if (!lcStrMap(d.invBmap, 300, v => lcStr(v, 60) && v.trim() !== '')) return '재고 업체 짝 형식이 맞지 않습니다';
   if (!lcStrMap(d.imap, 2000, v => lcStr(v, 60) && v.trim() !== '')) return '단가표 품목 짝 형식이 맞지 않습니다';
   if (!lcStrMap(d.sale, 500, v => lcFin(v, 1, 1e6))) return '직접 넣은 판매가 형식이 맞지 않습니다';
   if (d.fileTotal != null && (typeof d.fileTotal !== 'object' || !lcStr(d.fileTotal.label, 40) || !lcFin(d.fileTotal.value, -1e14, 1e14))) return '엑셀 총계 형식이 맞지 않습니다';
@@ -3571,7 +3588,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.21.0', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.22.0', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -3798,7 +3815,7 @@ module.exports = {
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.21.0 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.22.0 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {
