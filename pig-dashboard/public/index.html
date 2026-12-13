@@ -1708,6 +1708,7 @@ function renderRisk() {
     i.countries.map(c => '<span>' + fxEsc(c.name) + '</span>').join('') + i.topics.map(t => '<span class="rk-t ' + (RK_TOPIC_CLS[t] || '') + '">' + fxEsc(t) + '</span>').join('') + '</div></div>').join('') +
       (more > 0 ? '<button type="button" class="rk-more" data-rkmore="1" aria-expanded="false">더보기 (' + more + '건 더)</button>' : riskAll && items.length > RK_SHOW ? '<button type="button" class="rk-more" data-rkmore="0" aria-expanded="true">접기 (최신 ' + RK_SHOW + '건만 보기)</button>' : '')
     : '<p style="color:#94a3b8;font-size:.86rem;padding:12px 0">최근 30일 동안 조건에 맞는 보도가 없습니다.</p>';
+  if (d.feeds && d.feeds.length) list.innerHTML += '<p class="fn" style="margin-top:6px">검색별: ' + d.feeds.map(f => fxEsc(f.name.replace(/ 뉴스$/, '')) + ' ' + (f.ok ? '기사 ' + f.raw + '건 중 ' + f.kept + '건' + (f.newest ? ' (가장 최근 ' + fxEsc(f.newest.slice(5).replace('-', '/')) + ')' : '') : '받지 못함')).join(' · ') + '</p>';
   if (d.errors && d.errors.length) list.innerHTML += '<p class="fn" style="color:#fbbf24;margin-top:6px">일부 검색은 받지 못했습니다 (' + d.errors.map(fxEsc).join(' / ') + '). ' + (d.sources && d.sources.length ? fxEsc(d.sources.join('·')) + ' 결과만 보여 줍니다.' : '') + '</p>';
 }
 async function loadRisk() {
@@ -1722,7 +1723,8 @@ async function loadRisk() {
   }
   riskData = j.data;
   const d = riskData;
-  tag.className = 'tag tg'; tag.textContent = d.items.length + '건 · ' + (d.fetchedAt || '') + (d.sources && d.sources.length ? ' · ' + d.sources.map(x => x.replace(/ 뉴스$/, '')).join('·') : '');
+  // v432 최신인지 바로 보이게: 가장 최근 기사 날짜 + 확인 시각
+  tag.className = 'tag tg'; tag.textContent = d.items.length + '건' + (d.newest ? ' · 가장 최근 기사 ' + d.newest.slice(5).replace('-', '/') : '') + ' · 확인 ' + (d.fetchedAt || '');
   tagC.className = 'tag ' + (d.items.length ? 'to' : 'tg'); tagC.textContent = d.items.length ? '보도 있음' : '보도 없음';
   const codes = Object.keys(d.counts).sort((a, b) => d.counts[b].n - d.counts[a].n);
   const mx = Math.max(1, ...codes.map(c => d.counts[c].n));
@@ -6101,7 +6103,7 @@ function installPWA() {
   }
 }
 </script>
-<footer class="verline">화면 v431 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v432 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>

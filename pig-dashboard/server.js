@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.22.0
+// server.js - 수안푸드 지육가 대시보드 v3.23.0
+// v3.23.0: 수출국 위험 뉴스 — 검색마다 받은 기사 수·가장 최근/예전 날짜·빠진 이유(31일 넘음·나라 없음·주제 없음)를 로그와 응답(feeds)에 남기고, 가장 최근 기사 날짜(newest)를 화면에 보냄 · 서버 시작 때 미리 받아 둠
 // v3.22.0: 무역 '지금 재고' — 재고정리 묶음(inv)과 재고 품목 → 신용장 판매가 짝(invMap·invBmap)을 신용장 자료에 저장 허용
 // v3.21.0: 신용장 줄에 결제일(paid) 저장 허용 · 2~3개월 뒤 환율 예상 범위 계산 고침 — 최근 30일 직선 기울기(최소제곱)로 2.5개월 이어 그림(예전엔 추세를 2/3로 작게 잡음), 변동폭은 하루 변화율 표준편차 × √52.5
 // v3.20.0: 무역 회의 단가표(book: 브랜드·품목·판매단가)와 사람이 고른 업체·품목 짝(bmap·imap)을 신용장 자료에 저장 허용
@@ -1858,18 +1859,28 @@ function rssText(block, tag) {
   return v.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&amp;/g, '&').replace(/<[^>]+>/g, '').trim();
 }
 // RSS 는 모양이 단순해서 정규식으로 읽는다 (라이브러리 버전 차이에 흔들리지 않게)
-function parseRiskRss(xml, lang, nowMs) {
+// st(있으면): 받은 기사 수·가장 최근/예전 날짜·빠진 이유별 수·빠진 최근 제목 몇 개 (로그와 화면에서 '최신인지' 확인용)
+function parseRiskRss(xml, lang, nowMs, st) {
   const out = [];
+  st = st || {}; Object.assign(st, { raw: 0, bad: 0, old: 0, noCountry: 0, noTopic: 0, kept: 0, newest: 0, oldest: 0, dropped: [] });
   const re = /<item[\s>][\s\S]*?<\/item>/gi; let m;
   while ((m = re.exec(String(xml || '')))) {
     const block = m[0];
+    st.raw++;
     const rawTitle = rssText(block, 'title'), link = riskLink(rssText(block, 'link')), src = rssText(block, 'source') || rssText(block, 'News:Source');
     const pub = Date.parse(rssText(block, 'pubDate'));
-    if (!rawTitle || !/^https:\/\//.test(link) || !isFinite(pub)) continue;
-    if (nowMs - pub > 31 * 86400000 || pub - nowMs > 86400000) continue;
+    if (!rawTitle || !/^https:\/\//.test(link) || !isFinite(pub)) { st.bad++; continue; }
+    if (!st.newest || pub > st.newest) st.newest = pub;
+    if (!st.oldest || pub < st.oldest) st.oldest = pub;
+    if (nowMs - pub > 31 * 86400000 || pub - nowMs > 86400000) { st.old++; continue; }
     const title = src && rawTitle.endsWith(' - ' + src) ? rawTitle.slice(0, -(src.length + 3)) : rawTitle;
     const { countries, topics } = riskTag(title);
-    if (!countries.length || !topics.length) continue;     // 수출국 + 위험 주제가 제목에 둘 다 있어야 함
+    if (!countries.length || !topics.length) {     // 수출국 + 위험 주제가 제목에 둘 다 있어야 함
+      if (!countries.length) st.noCountry++; else st.noTopic++;
+      if (nowMs - pub <= 14 * 86400000 && st.dropped.length < 3) st.dropped.push(new Date(pub + 9 * 3600000).toISOString().slice(5, 10) + ' ' + title.slice(0, 70));
+      continue;
+    }
+    st.kept++;
     const d = new Date(pub + 9 * 3600000);
     out.push({ title, link, source: src, lang, ts: pub, date: d.toISOString().slice(0, 10),
       countries: countries.map(c => ({ code: c.code, name: c.name })), topics: topics.map(x => x.name) });
@@ -1881,9 +1892,11 @@ async function fetchRiskNews() {
   if (c && Date.now() - c.ts < 3 * 3600000) return c.data;
   const ce = aCache.get('risk_news_err');
   if (ce && Date.now() - ce.ts < 5 * 60000) throw new Error(ce.msg);
-  const now = Date.now(), errors = [], ok = [];
+  const now = Date.now(), errors = [], ok = [], feeds = [];
+  const ymd = t => t ? new Date(t + 9 * 3600000).toISOString().slice(0, 10) : '';
   const lists = await Promise.all(RISK_FEEDS.map(async f => {
     let last = '', tries = 0;
+    const st = { name: f.name };
     for (let a = 1; a <= RISK_RETRY.attempts; a++) {
       tries = a;
       try {
@@ -1892,10 +1905,14 @@ async function fetchRiskNews() {
         const xml = await r.text();
         if (!/<rss[\s>]/i.test(xml)) throw new Error('RSS 형식이 아님');
         ok.push(f.name);
-        return parseRiskRss(xml, f.lang, now);
+        const list = parseRiskRss(xml, f.lang, now, st);
+        feeds.push({ name: f.name, ok: true, raw: st.raw, kept: st.kept, newest: ymd(st.newest), oldest: ymd(st.oldest) });
+        console.log('[risk-news] ' + f.name + ': HTTP ' + r.status + ', 기사 ' + st.raw + '건 (가장 최근 ' + (ymd(st.newest) || '-') + ', 가장 예전 ' + (ymd(st.oldest) || '-') + ') → 31일 넘음 ' + st.old + ', 나라 없음 ' + st.noCountry + ', 주제 없음 ' + st.noTopic + (st.bad ? ', 형식 오류 ' + st.bad : '') + ', 남김 ' + st.kept + (st.dropped.length ? ' | 빠진 최근 제목: ' + st.dropped.join(' / ') : ''));
+        return list;
       } catch (e) { last = e.message; if (a >= RISK_RETRY.attempts || !/HTTP (429|50[234])|abort|timeout|fetch failed/i.test(last)) break; await new Promise(z => setTimeout(z, RISK_RETRY.waitMs)); }
     }
     errors.push(f.name + ': ' + last + (tries > 1 ? ' (다시 시도 후)' : ''));
+    feeds.push({ name: f.name, ok: false, error: last });
     return null;
   }));
   if (lists.every(l => l === null)) {
@@ -1915,8 +1932,9 @@ async function fetchRiskNews() {
     e.n++; if (now - i.ts <= 14 * 86400000) e.recent14++;
     i.topics.forEach(t => { e.topics[t] = (e.topics[t] || 0) + 1; });
   }
-  const data = { items: items.slice(0, 40), total: items.length, counts, errors, fetchedAt: kstNow(), source: ok.join(' · ') + ' 검색 (RSS)', sources: ok, windowDays: 30 };
-  if (errors.length) console.log('[risk-news] 일부 검색 실패: ' + errors.join(' / ') + ' → ' + ok.join(', ') + ' 로 ' + items.length + '건');
+  feeds.sort((a, b) => RISK_FEEDS.findIndex(f => f.name === a.name) - RISK_FEEDS.findIndex(f => f.name === b.name));
+  const data = { items: items.slice(0, 40), total: items.length, counts, errors, fetchedAt: kstNow(), source: ok.join(' · ') + ' 검색 (RSS)', sources: ok, windowDays: 30, newest: items.length ? items[0].date : '', feeds };
+  console.log('[risk-news] 합계 ' + items.length + '건, 가장 최근 기사 ' + (data.newest || '없음') + (errors.length ? ' · 받지 못함: ' + errors.join(' / ') : ''));
   aCache.set('risk_news', { data, ts: Date.now() });
   return data;
 }
@@ -2030,7 +2048,7 @@ app.get('/api/risk-news', async (_, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.22.0' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.23.0' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -3588,7 +3606,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.22.0', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.23.0', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -3815,7 +3833,7 @@ module.exports = {
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.22.0 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.23.0 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {
@@ -3823,6 +3841,7 @@ if (require.main === module) {
         getCurrentPrices(),
         getHistory('LH'), getHistory('ZC'), getHistory('ZS'),
         getKamisCuts(), getHistory('USDKRW'), getHistory('EURKRW'),
+        fetchRiskNews(),
       ]).then(rs => console.log(`✅ 프리로드: ${rs.filter(r=>r.status==='fulfilled').length}/${rs.length} 성공`));
     }, 2000);
   });
