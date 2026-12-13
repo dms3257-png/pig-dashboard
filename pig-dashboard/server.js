@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.24.1
+// server.js - 수안푸드 지육가 대시보드 v3.24.2
+// v3.24.2: '그 밖' 기사는 제목에 수입·수출·관세·무역 낱말도 있어야 함(예: 'Ohio … pork … ban drag' 같은 기사 빼기)
 // v3.24.1: 위험 뉴스 — 'pork barrel'(정치 용어)·수족구병(hand, foot and mouth) 제목 빼기, 미국 'US' 인식, 로그에 '그 밖' 제목 몇 개
 // v3.24.0: 수출국 위험 뉴스 최신화 — 긴 검색어 하나 대신 짧은 검색어 둘(질병 / 돼지고기 수입 금지·관세)씩 나눠 검색(긴 검색어는 Google 영문이 30일 조건을 무시해 예전 기사만, Bing 은 관계없는 기사만 줬음), 제목에 수출국이 없어도 돼지고기 수입 금지·관세 기사면 '그 밖'으로 보임, 카탈루냐·바르셀로나 = 스페인
 // v3.23.0: 수출국 위험 뉴스 — 검색마다 받은 기사 수·가장 최근/예전 날짜·빠진 이유(31일 넘음·나라 없음·주제 없음)를 로그와 응답(feeds)에 남기고, 가장 최근 기사 날짜(newest)를 화면에 보냄 · 서버 시작 때 미리 받아 둠
@@ -1843,6 +1844,7 @@ const RISK_FEEDS = [].concat(...RISK_QS.map(q => [
 ]));
 // 제목에 수출국이 없어도 돼지고기 수입 금지·관세 기사(예: 필리핀이 6개국 돼지고기 수입 금지, 돼지고기 할당관세)는 '그 밖'으로 보임
 const RISK_PORK = /돼지|돈육|양돈|pork(?![- ]barrel)|hogs?\b|pigs?\b|swine/i;
+const RISK_TRADE = /수입|수출|관세|무역|import|export|tariff|trade|shipment/i;
 const RISK_ETC = { code: 'ETC', name: '그 밖' };
 const RISK_RETRY = { attempts: 2, waitMs: 2500 };   // 503·429·502·504 면 잠깐 기다려 한 번 더
 const RISK_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
@@ -1883,7 +1885,7 @@ function parseRiskRss(xml, lang, nowMs, st) {
     if (nowMs - pub > 31 * 86400000 || pub - nowMs > 86400000) { st.old++; continue; }
     const title = src && rawTitle.endsWith(' - ' + src) ? rawTitle.slice(0, -(src.length + 3)) : rawTitle;
     let { countries, topics } = riskTag(title);
-    if (!countries.length && topics.some(x => x.key === 'BAN' || x.key === 'TARIFF') && RISK_PORK.test(title)) { countries = [RISK_ETC]; st.etc = (st.etc || 0) + 1; if (st.etcT.length < 4) st.etcT.push(title.slice(0, 70)); }
+    if (!countries.length && topics.some(x => x.key === 'BAN' || x.key === 'TARIFF') && RISK_PORK.test(title) && RISK_TRADE.test(title)) { countries = [RISK_ETC]; st.etc = (st.etc || 0) + 1; if (st.etcT.length < 4) st.etcT.push(title.slice(0, 70)); }
     if (!countries.length || !topics.length) {     // 수출국 + 위험 주제가 제목에 둘 다 있어야 함 (위 '그 밖' 빼고)
       if (!countries.length) st.noCountry++; else st.noTopic++;
       if (nowMs - pub <= 14 * 86400000 && st.dropped.length < 3) st.dropped.push(new Date(pub + 9 * 3600000).toISOString().slice(5, 10) + ' ' + title.slice(0, 70));
@@ -2063,7 +2065,7 @@ app.get('/api/risk-news', async (_, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.24.1' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.24.2' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -3621,7 +3623,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.24.1', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.24.2', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -3848,7 +3850,7 @@ module.exports = {
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.24.1 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.24.2 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {
