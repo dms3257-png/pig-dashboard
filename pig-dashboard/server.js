@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.24.0
+// server.js - 수안푸드 지육가 대시보드 v3.24.1
+// v3.24.1: 위험 뉴스 — 'pork barrel'(정치 용어)·수족구병(hand, foot and mouth) 제목 빼기, 미국 'US' 인식, 로그에 '그 밖' 제목 몇 개
 // v3.24.0: 수출국 위험 뉴스 최신화 — 긴 검색어 하나 대신 짧은 검색어 둘(질병 / 돼지고기 수입 금지·관세)씩 나눠 검색(긴 검색어는 Google 영문이 30일 조건을 무시해 예전 기사만, Bing 은 관계없는 기사만 줬음), 제목에 수출국이 없어도 돼지고기 수입 금지·관세 기사면 '그 밖'으로 보임, 카탈루냐·바르셀로나 = 스페인
 // v3.23.0: 수출국 위험 뉴스 — 검색마다 받은 기사 수·가장 최근/예전 날짜·빠진 이유(31일 넘음·나라 없음·주제 없음)를 로그와 응답(feeds)에 남기고, 가장 최근 기사 날짜(newest)를 화면에 보냄 · 서버 시작 때 미리 받아 둠
 // v3.22.0: 무역 '지금 재고' — 재고정리 묶음(inv)과 재고 품목 → 신용장 판매가 짝(invMap·invBmap)을 신용장 자료에 저장 허용
@@ -1808,7 +1809,7 @@ E. 국가별 수입량·수입 단가 통계 (관세청): ${ex.customs ? customs
 // 국가 × (아프리카돼지열병·구제역·수입금지·관세) 키워드가 함께 나오는 제목만 모은다. 제목·링크·날짜·언론사만 전달하고, 내용을 지어내거나 요약하지 않는다.
 const RISK_COUNTRIES = [
   { code: 'ES', name: '스페인', ko: ['스페인', '카탈루냐', '바르셀로나'], en: ['Spain', 'Spanish', 'Catalonia', 'Catalan', 'Barcelona'] },
-  { code: 'US', name: '미국', ko: ['미국'], en: ['United States', 'U.S.', 'USA', 'American'] },
+  { code: 'US', name: '미국', ko: ['미국'], en: ['United States', 'U.S.', 'US', 'USA', 'American'] },
   { code: 'DE', name: '독일', ko: ['독일'], en: ['Germany', 'German'] },
   { code: 'NL', name: '네덜란드', ko: ['네덜란드'], en: ['Netherlands', 'Dutch'] },
   { code: 'DK', name: '덴마크', ko: ['덴마크'], en: ['Denmark', 'Danish'] },
@@ -1822,7 +1823,7 @@ const RISK_COUNTRIES = [
 ];
 const RISK_TOPICS = [
   { key: 'ASF', name: '아프리카돼지열병', re: /아프리카\s*돼지\s*열병|\bASF\b|African swine fever/i },
-  { key: 'FMD', name: '구제역', re: /구제역|foot[- ]and[- ]mouth|\bFMD\b/i },
+  { key: 'FMD', name: '구제역', re: /구제역|(?<!hand[-,\s]{1,3})foot[- ]and[- ]mouth|\bFMD\b/i },
   { key: 'BAN', name: '수입 금지·중단', re: /(수입|수출)[^.,·…\n]{0,8}(금지|중단|제한)|\bban(s|ned)?\b|suspend|halt/i },
   { key: 'TARIFF', name: '관세', re: /관세|tariff/i },
 ];
@@ -1841,7 +1842,7 @@ const RISK_FEEDS = [].concat(...RISK_QS.map(q => [
   { id: 'b-en-' + q.key, group: RISK_GROUPS[3], q: q.label, lang: 'en', url: 'https://www.bing.com/news/search?q=' + encodeURIComponent(q.en) + '&format=rss&setlang=en-US&cc=US&qft=sortbydate%3d%221%22' },
 ]));
 // 제목에 수출국이 없어도 돼지고기 수입 금지·관세 기사(예: 필리핀이 6개국 돼지고기 수입 금지, 돼지고기 할당관세)는 '그 밖'으로 보임
-const RISK_PORK = /돼지|돈육|양돈|pork|hogs?\b|pigs?\b|swine/i;
+const RISK_PORK = /돼지|돈육|양돈|pork(?![- ]barrel)|hogs?\b|pigs?\b|swine/i;
 const RISK_ETC = { code: 'ETC', name: '그 밖' };
 const RISK_RETRY = { attempts: 2, waitMs: 2500 };   // 503·429·502·504 면 잠깐 기다려 한 번 더
 const RISK_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
@@ -1869,7 +1870,7 @@ function rssText(block, tag) {
 // st(있으면): 받은 기사 수·가장 최근/예전 날짜·빠진 이유별 수·빠진 최근 제목 몇 개 (로그와 화면에서 '최신인지' 확인용)
 function parseRiskRss(xml, lang, nowMs, st) {
   const out = [];
-  st = st || {}; Object.assign(st, { raw: 0, bad: 0, old: 0, noCountry: 0, noTopic: 0, kept: 0, etc: 0, newest: 0, oldest: 0, dropped: [] });
+  st = st || {}; Object.assign(st, { raw: 0, bad: 0, old: 0, noCountry: 0, noTopic: 0, kept: 0, etc: 0, etcT: [], newest: 0, oldest: 0, dropped: [] });
   const re = /<item[\s>][\s\S]*?<\/item>/gi; let m;
   while ((m = re.exec(String(xml || '')))) {
     const block = m[0];
@@ -1882,7 +1883,7 @@ function parseRiskRss(xml, lang, nowMs, st) {
     if (nowMs - pub > 31 * 86400000 || pub - nowMs > 86400000) { st.old++; continue; }
     const title = src && rawTitle.endsWith(' - ' + src) ? rawTitle.slice(0, -(src.length + 3)) : rawTitle;
     let { countries, topics } = riskTag(title);
-    if (!countries.length && topics.some(x => x.key === 'BAN' || x.key === 'TARIFF') && RISK_PORK.test(title)) { countries = [RISK_ETC]; st.etc = (st.etc || 0) + 1; }
+    if (!countries.length && topics.some(x => x.key === 'BAN' || x.key === 'TARIFF') && RISK_PORK.test(title)) { countries = [RISK_ETC]; st.etc = (st.etc || 0) + 1; if (st.etcT.length < 4) st.etcT.push(title.slice(0, 70)); }
     if (!countries.length || !topics.length) {     // 수출국 + 위험 주제가 제목에 둘 다 있어야 함 (위 '그 밖' 빼고)
       if (!countries.length) st.noCountry++; else st.noTopic++;
       if (nowMs - pub <= 14 * 86400000 && st.dropped.length < 3) st.dropped.push(new Date(pub + 9 * 3600000).toISOString().slice(5, 10) + ' ' + title.slice(0, 70));
@@ -1914,7 +1915,7 @@ async function fetchRiskNews() {
         if (!/<rss[\s>]/i.test(xml)) throw new Error('RSS 형식이 아님');
         const list = parseRiskRss(xml, f.lang, now, st);
         feeds.push({ name: f.group, q: f.q, ok: true, raw: st.raw, kept: st.kept, newestT: st.newest, oldestT: st.oldest });
-        console.log('[risk-news] ' + f.group + '(' + f.q + '): HTTP ' + r.status + ', 기사 ' + st.raw + '건 (가장 최근 ' + (ymd(st.newest) || '-') + ', 가장 예전 ' + (ymd(st.oldest) || '-') + ') → 31일 넘음 ' + st.old + ', 나라 없음 ' + st.noCountry + ', 주제 없음 ' + st.noTopic + (st.bad ? ', 형식 오류 ' + st.bad : '') + ', 남김 ' + st.kept + (st.etc ? ' (그 밖 ' + st.etc + ')' : '') + (st.dropped.length ? ' | 빠진 최근 제목: ' + st.dropped.join(' / ') : ''));
+        console.log('[risk-news] ' + f.group + '(' + f.q + '): HTTP ' + r.status + ', 기사 ' + st.raw + '건 (가장 최근 ' + (ymd(st.newest) || '-') + ', 가장 예전 ' + (ymd(st.oldest) || '-') + ') → 31일 넘음 ' + st.old + ', 나라 없음 ' + st.noCountry + ', 주제 없음 ' + st.noTopic + (st.bad ? ', 형식 오류 ' + st.bad : '') + ', 남김 ' + st.kept + (st.etc ? ' (그 밖 ' + st.etc + ': ' + st.etcT.join(' / ') + ')' : '') + (st.dropped.length ? ' | 빠진 최근 제목: ' + st.dropped.join(' / ') : ''));
         return list;
       } catch (e) { last = e.message; if (a >= RISK_RETRY.attempts || !/HTTP (429|50[234])|abort|timeout|fetch failed/i.test(last)) break; await new Promise(z => setTimeout(z, RISK_RETRY.waitMs)); }
     }
@@ -2062,7 +2063,7 @@ app.get('/api/risk-news', async (_, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.24.0' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.24.1' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -3620,7 +3621,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.24.0', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.24.1', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -3847,7 +3848,7 @@ module.exports = {
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.24.0 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.24.1 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {
