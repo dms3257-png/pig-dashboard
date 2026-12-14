@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.25.4
+// server.js - 수안푸드 지육가 대시보드 v3.25.5
+// v3.25.5: ekapepia 국내 지육가 = '등외제외' 줄의 전국(제주제외) 가격, 날짜는 쪽 안 자료(ymd) — 3.25.1~4 의 첫 줄(1+등급) 가격을 바로잡음, 진단 로그 뺌
 // v3.25.4: 진단에 줄 이름(등급)과 쪽 안 JSON 첫 부분
 // v3.25.3: 진단에 원문(속성·스크립트 포함) 날짜와 줄 몇 개 더
 // v3.25.2: ekapepia 현재가에서 날짜를 못 찾으면 쪽의 머리글·날짜 글자를 한 번 로그에(어디에 날짜가 있는지 확인용)
@@ -125,38 +126,34 @@ async function httpGet(url, headers = {}) {
 // ekapepia.com (여기고기) 돼지 지육 경락가격 크롤링
 // cheerio로 HTML 테이블 파싱
 // ════════════════════════════════════════════════════
-// 표 칸의 날짜 → YYYY-MM-DD ('2026.12.12'·'2026-12-12'·'12/12'·'12.12(금)'). 연도가 없으면 오늘 기준(오늘보다 뒤 달이면 작년). 날짜가 아니면 ''
-function ekaYmd(t, todayYmd) {
-  const s = String(t || '').trim();
-  let m = s.match(/^(20\d{2})[.\-/]\s*(\d{1,2})[.\-/]\s*(\d{1,2})\.?(?:\s*\(.\))?$/);
-  if (m) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
-  // 연도 없는 날짜: '12/13'(빗금) 또는 '12.13(금)'(점은 요일이 붙을 때만 — '12.5' 같은 소수와 헷갈리지 않게)
-  m = s.match(/^(\d{1,2})\/(\d{1,2})(?:\s*\(.\))?$/) || s.match(/^(\d{1,2})\.(\d{1,2})\.?\s*\([월화수목금토일]\)$/);
-  if (m && +m[1] >= 1 && +m[1] <= 12 && +m[2] >= 1 && +m[2] <= 31) {
-    const ty = +todayYmd.slice(0, 4), tm = +todayYmd.slice(5, 7), y = +m[1] > tm ? ty - 1 : ty;
-    return y + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0');
-  }
-  return '';
+// v3.25.5 ekapepia 돼지 지육 경락가격 쪽: 표는 줄 = 등급(1+·1·2·등외·등외제외·모돈), 칸 = 도매시장(첫 칸 '전국(제주제외)').
+//  대표 가격 = '등외제외' 줄의 전국(제주제외). 날짜는 쪽 안 자료(JSON: gradeType·lastGrade·ymd·c1101eTotAmt=전국(제주제외) 가격·c1101eTotCnt=두수)의 ymd.
+//  자료가 둘(그날·전날)이면 날짜가 늦은 쪽. JSON 이 없으면 표의 등외제외 줄 가격(날짜 null → 일별 표 날짜 또는 '날짜 확인 안 됨').
+//  (예전 코드는 4천~8천 원인 마지막 줄 = 우연히 등외제외였지만 날짜를 오늘로 붙였고, 3.25.1 은 첫 줄 = 1+등급을 잘못 썼음)
+function ekaJson(html) {
+  const out = [], re = /\[\{"gradeType"[\s\S]*?\}\]/g; let m;
+  while ((m = re.exec(String(html || '')))) { try { const a = JSON.parse(m[0]); if (Array.isArray(a)) out.push(a); } catch (e) { /* 다음 */ } }
+  return out;
 }
-let ekaDiagDone = false;
-// 표의 줄(칸 글자 배열)들 → { price, date }: 같은 줄에 날짜가 있는 가격 중 날짜가 가장 늦은 줄, 날짜 있는 줄이 없으면 첫 가격(date null)
-function ekaPick(trs, today) {
-  let best = null, undated = null;
-  for (const tds of trs || []) {
-    if (!tds || tds.length < 2) continue;
-    const ymd = tds.map(t => ekaYmd(t, today)).find(Boolean) || null;
-    // 가격 칸: '5,369' 또는 '5,369(2,315)'(가격(두수)) — 소수·날짜·퍼센트는 아님
-    const priceCell = tds.find(t => { const m = String(t).match(/^([\d,]+)(?:\([\d,]+\))?$/); const n = m ? parseFloat(m[1].replace(/,/g,'')) : NaN; return n >= 4000 && n <= 8000; });
-    if (!priceCell) continue;
-    const price = parseFloat(priceCell.match(/^[\d,]+/)[0].replace(/,/g,''));
-    if (ymd) { if (!best || ymd > best.date) best = { price, date: ymd }; }
-    else if (!undated) undated = { price, date: null };
+function ekaRep(html, rows, ths) {
+  let j = null;
+  for (const a of ekaJson(html)) {
+    const ne = a.find(o => o && (o.lastGrade === 'NE' || /등외\s*제외/.test(o.gradeNm || '')));
+    if (ne && ne.c1101eTotAmt > 0 && /^20\d{6}$/.test(String(ne.ymd)) && (!j || ne.ymd > j.ymd)) j = ne;
   }
-  return best || undated;
+  const colOk = !ths || !ths.length || /전국/.test(ths[1] || '');
+  const row = colOk ? (rows || []).find(r => /등외\s*제외/.test(r.th || '')) : null;
+  const tp = row ? String(row.tds[0] || '').match(/^([\d,]+)(?:\(([\d,]+)\))?$/) : null;
+  const tPrice = tp ? +tp[1].replace(/,/g, '') : null, tHeads = tp && tp[2] ? +tp[2].replace(/,/g, '') : null;
+  if (j) {
+    const y = String(j.ymd);
+    return { price: +j.c1101eTotAmt, heads: j.c1101eTotCnt != null ? +j.c1101eTotCnt : null, date: y.slice(0, 4) + '-' + y.slice(4, 6) + '-' + y.slice(6, 8), from: 'json', table: tPrice, same: tPrice == null || tPrice === +j.c1101eTotAmt };
+  }
+  if (tPrice >= 1000) return { price: tPrice, heads: tHeads, date: null, from: 'table' };
+  return null;
 }
 async function fetchEkapepiaCurrent() {
   try {
-    const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0,10);
     const url = `https://www.ekapepia.com/v3/price/livestock/pig/wholesale/carcassPrice.do`;
     const res = await fetch(url, {
       headers: {
@@ -175,28 +172,18 @@ async function fetchEkapepiaCurrent() {
     // 가격 범위: 돼지 지육 4000~8000원/kg
     // v3.25.0: 같은 줄에 날짜가 적힌 가격만 쓰고, 그중 날짜가 가장 늦은 줄을 씀. 날짜가 없으면 오늘 날짜를 붙이지 않음(date null).
     //          예전에는 날짜 칸이 없으면 오늘 날짜를 붙였고, 표를 못 읽으면 쪽 전체 4천~8천 숫자의 중간값을 가격으로 짐작했음 — 없앰
-    const trs = [];
-    $('table tr').each((_, tr) => { trs.push($(tr).find('td').map((__, td) => $(td).text().replace(/\s+/g,' ').trim()).get()); });
-    const pick = ekaPick(trs, today);
-    // v3.25.2 진단: 줄에서 날짜를 못 찾으면 쪽의 머리글 칸과 날짜처럼 보이는 글자(앞뒤 글자와 함께)를 로그에 — 날짜가 어디 있는지 보고 정확히 읽기 위해
-    if (pick && !pick.date && !ekaDiagDone) {
-      ekaDiagDone = true;
-      const ths = []; $('table').first().find('th').each((_, th) => { if (ths.length < 14) ths.push($(th).text().replace(/\s+/g, ' ').trim()); });
-      const flat = html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-      const near = []; const re = /20\d{2}[.\-/]\s?\d{1,2}[.\-/]\s?\d{1,2}/g; let mm;
-      while ((mm = re.exec(flat)) && near.length < 5) near.push(flat.slice(Math.max(0, mm.index - 25), mm.index + 25));
-      const raw = []; const re2 = /20\d{2}(?:[.\-/]\d{1,2}[.\-/]\d{1,2}|(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))(?!\d)/g; let m2;
-      while ((m2 = re2.exec(html)) && raw.length < 8) raw.push(html.slice(Math.max(0, m2.index - 45), m2.index + 15).replace(/\s+/g, ' '));
-      const rows2 = []; $('table').first().find('tr').each((_, tr) => { if (rows2.length < 12) { const th = $(tr).find('th').map((__, x) => $(x).text().replace(/\s+/g, ' ').trim()).get().join('/'); const td = $(tr).find('td').map((__, x) => $(x).text().replace(/\s+/g, ' ').trim()).get().slice(0, 2).join(','); if (td) rows2.push('[' + th + '] ' + td); } });
-      const js = (html.match(/\[\{"gradeType"[\s\S]{0,700}/) || [''])[0].replace(/\s+/g, ' ');
-      console.log('[ekapepia 진단2] JSON 첫 부분: ' + js);
-      console.log('[ekapepia 진단] 머리글: ' + ths.join(' | ') + ' · 줄: ' + rows2.join(' / ') + ' · 날짜 글자: ' + (near.join(' / ') || '없음') + ' · 원문 날짜: ' + (raw.join(' ~ ') || '없음'));
-    }
+    const rows = [], ths = [];
+    $('table').first().find('tr').each((_, tr) => {
+      const th = $(tr).find('th').map((__, x) => $(x).text().replace(/\s+/g, ' ').trim()).get(), td = $(tr).find('td').map((__, x) => $(x).text().replace(/\s+/g, ' ').trim()).get();
+      if (!td.length && th.length && !ths.length) ths.push(...th); else if (td.length) rows.push({ th: th.join('/'), tds: td });
+    });
+    const pick = ekaRep(html, rows, ths);
     if (pick) {
-      console.log(`✅ ekapepia 현재가: ${pick.price}원/kg (${pick.date || '날짜 못 찾음'})`);
-      return { price: pick.price, unit: '원/kg', date: pick.date, source: 'ekapepia', name: '국내 지육 경락가격' };
+      if (pick.from === 'json' && !pick.same) console.warn(`⚠️ ekapepia 등외제외: 쪽 안 자료 ${pick.price}원과 표 ${pick.table}원이 다름 — 쪽 안 자료(날짜 있음)를 씀`);
+      console.log(`✅ ekapepia 현재가(등외제외·전국 제주제외): ${pick.price}원/kg (${pick.date || '날짜 못 찾음'}${pick.heads ? ', ' + pick.heads + '두' : ''}, ${pick.from === 'json' ? '쪽 안 자료' : '표'})`);
+      return { price: pick.price, unit: '원/kg', date: pick.date, source: 'ekapepia', name: '국내 지육 경락가격 (등외제외)', basis: '탕박 등외제외 · 전국(제주제외)', heads: pick.heads };
     }
-    throw new Error('표에서 가격을 찾지 못함');
+    throw new Error('등외제외 가격을 찾지 못함 (쪽 모양이 바뀌었을 수 있음)');
   } catch(e) {
     console.warn('ekapepia current 실패:', e.message);
     return null;
@@ -2241,7 +2228,7 @@ app.get('/api/freshness', async (req, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.25.4' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.25.5' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -3801,7 +3788,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.25.4', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.25.5', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -4018,7 +4005,7 @@ app.use((err, req, res, next) => {
 // 테스트에서 불러다 쓸 수 있게 내보냄 (npm start → node server.js 일 때만 실제로 서버를 켬)
 module.exports = {
   app, aCache,
-  _test: { fxForecastRange, lcValidDoc, LC_MAX_ROWS, FILE_KS, prioHedge, HEDGE, IT_JOBS, geminiThinking, GEMINI_CHAINS, geminiChain, geminiAvailable, geminiPick, GEM_LIST, callGemini, parseNaverFxItems, fxPickBasis, naverFxLatest, naverFxHistoryCrawl, naverFxRowsSince, fetchNaverRaw, fetchNaverJson, FX_SOURCES, FX_RETRY, FX_DEBUG, FX_CFG, TIMING_CFG, fetchFxHistory, parseKamisCuts, getKamisCuts, kamisCutsState, kamisCutsText, KAMIS_CUTS, fetchEuPigPrices, parseEuPig, euYmd, euPrice, EU_PIG_ENDPOINTS, pdfTextItems, parseEuPdfPages, fetchEuPigFromPdf, EU_PDF_URL, ocrCalls, OCR_PROMPT, parseRiskRss, riskTag, riskLink, fetchRiskNews, RISK_FEEDS, RISK_RETRY, dataFreshness, FRESH_CFG, ekaYmd, freshLog, getFreshness, fetchEkapepiaCurrent, getCurrentPrices, ekaPick, kamisWithDate, parseCustomsXml, fetchCustomsPork, customsText, ymShift, parseYahooIntraday, fxIntraday, fxRatesAll, naverBondLatest, fxBonds, parseNaverMainNews, parseNewsObjects, parseNewsAnchors, parseStockNaverNews, newsWhen, NEWS_SOURCES, fxNews, buildFxPrompt,
+  _test: { fxForecastRange, lcValidDoc, LC_MAX_ROWS, FILE_KS, prioHedge, HEDGE, IT_JOBS, geminiThinking, GEMINI_CHAINS, geminiChain, geminiAvailable, geminiPick, GEM_LIST, callGemini, parseNaverFxItems, fxPickBasis, naverFxLatest, naverFxHistoryCrawl, naverFxRowsSince, fetchNaverRaw, fetchNaverJson, FX_SOURCES, FX_RETRY, FX_DEBUG, FX_CFG, TIMING_CFG, fetchFxHistory, parseKamisCuts, getKamisCuts, kamisCutsState, kamisCutsText, KAMIS_CUTS, fetchEuPigPrices, parseEuPig, euYmd, euPrice, EU_PIG_ENDPOINTS, pdfTextItems, parseEuPdfPages, fetchEuPigFromPdf, EU_PDF_URL, ocrCalls, OCR_PROMPT, parseRiskRss, riskTag, riskLink, fetchRiskNews, RISK_FEEDS, RISK_RETRY, dataFreshness, FRESH_CFG, freshLog, getFreshness, fetchEkapepiaCurrent, getCurrentPrices, ekaRep, ekaJson, kamisWithDate, parseCustomsXml, fetchCustomsPork, customsText, ymShift, parseYahooIntraday, fxIntraday, fxRatesAll, naverBondLatest, fxBonds, parseNaverMainNews, parseNewsObjects, parseNewsAnchors, parseStockNaverNews, newsWhen, NEWS_SOURCES, fxNews, buildFxPrompt,
            naverFxDailySince, fxDailyProblems, fxMonthlyFromDaily, getFxMonthly,
            getHistory, getCurrentPrices, analyzeImportTiming, buildTimingPrompt, buildPigPrompt, buildMarketPrompt,
            sanitizeItemsPayload, buildItemsPrompt, callGemini, histCache,
@@ -4028,7 +4015,7 @@ module.exports = {
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.25.4 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.25.5 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {
