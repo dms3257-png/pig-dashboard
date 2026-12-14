@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.25.1
+// server.js - 수안푸드 지육가 대시보드 v3.25.2
+// v3.25.2: ekapepia 현재가에서 날짜를 못 찾으면 쪽의 머리글·날짜 글자를 한 번 로그에(어디에 날짜가 있는지 확인용)
 // v3.25.1: ekapepia 현재가 칸 '5,369(2,315)'(가격(두수)) 형식 다시 읽음(3.25.0 에서 놓쳐 자료 상태가 '받지 못함'으로 잡아냄), 현재가 쪽이 실패해도 일별 표 마지막 날짜 값을 씀
 // v3.25.0: 자료 신선도 점검(dataFreshness, GET /api/freshness) — 받은 시각이 아니라 자료에 적힌 날짜로 늦었는지 판단(환율·선물·국내 지육가·KAMIS·EU·관세청·위험 뉴스 검색별·시장 뉴스·금리·수입량·주간 시세표), 시작 때·3시간마다 로그 [freshness] · ekapepia 현재가: 날짜를 못 찾으면 오늘 날짜를 붙이지 않음(일별 표의 마지막 날짜 값으로), 숫자 중간값으로 가격을 짐작하던 것 없앰 · KAMIS XML 날짜 없으면 오늘로 채우지 않음
 // v3.24.2: '그 밖' 기사는 제목에 수입·수출·관세·무역 낱말도 있어야 함(예: 'Ohio … pork … ban drag' 같은 기사 빼기)
@@ -135,6 +136,7 @@ function ekaYmd(t, todayYmd) {
   }
   return '';
 }
+let ekaDiagDone = false;
 // 표의 줄(칸 글자 배열)들 → { price, date }: 같은 줄에 날짜가 있는 가격 중 날짜가 가장 늦은 줄, 날짜 있는 줄이 없으면 첫 가격(date null)
 function ekaPick(trs, today) {
   let best = null, undated = null;
@@ -174,6 +176,15 @@ async function fetchEkapepiaCurrent() {
     const trs = [];
     $('table tr').each((_, tr) => { trs.push($(tr).find('td').map((__, td) => $(td).text().replace(/\s+/g,' ').trim()).get()); });
     const pick = ekaPick(trs, today);
+    // v3.25.2 진단: 줄에서 날짜를 못 찾으면 쪽의 머리글 칸과 날짜처럼 보이는 글자(앞뒤 글자와 함께)를 로그에 — 날짜가 어디 있는지 보고 정확히 읽기 위해
+    if (pick && !pick.date && !ekaDiagDone) {
+      ekaDiagDone = true;
+      const ths = []; $('table').first().find('th').each((_, th) => { if (ths.length < 14) ths.push($(th).text().replace(/\s+/g, ' ').trim()); });
+      const flat = html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+      const near = []; const re = /20\d{2}[.\-/]\s?\d{1,2}[.\-/]\s?\d{1,2}/g; let mm;
+      while ((mm = re.exec(flat)) && near.length < 5) near.push(flat.slice(Math.max(0, mm.index - 25), mm.index + 25));
+      console.log('[ekapepia 진단] 머리글: ' + ths.join(' | ') + ' · 첫 줄: ' + (trs.find(r => r && r.length > 1) || []).slice(0, 8).join(' | ') + ' · 날짜 글자: ' + (near.join(' / ') || '없음'));
+    }
     if (pick) {
       console.log(`✅ ekapepia 현재가: ${pick.price}원/kg (${pick.date || '날짜 못 찾음'})`);
       return { price: pick.price, unit: '원/kg', date: pick.date, source: 'ekapepia', name: '국내 지육 경락가격' };
@@ -2223,7 +2234,7 @@ app.get('/api/freshness', async (req, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.25.1' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.25.2' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -3783,7 +3794,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.25.1', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.25.2', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -4010,7 +4021,7 @@ module.exports = {
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.25.1 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.25.2 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {
