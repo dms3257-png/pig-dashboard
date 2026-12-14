@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.25.6
+// server.js - 수안푸드 지육가 대시보드 v3.26.0
+// v3.26.0: 국내 지육가 — 오늘 경매가 진행 중(두수가 앞 경매일의 절반 미만)이면 앞 경매일 확정 값을 대표로, 오늘 값은 '진행 중'으로 따로 · AI 분석 결과에 분석 시각 · 위험 뉴스 일부 검색을 못 받으면 20분 뒤 다시 · CME 선물 현재가에 거래일(전일 종가로 대신하지 않음)
 // v3.25.6: 국내 지육가를 일별 표로 채울 때 3초까지만 기다림(ekapepia 가 막히면 숫자 카드가 십수 초 멈추던 것)
 // v3.25.5: ekapepia 국내 지육가 = '등외제외' 줄의 전국(제주제외) 가격, 날짜는 쪽 안 자료(ymd) — 3.25.1~4 의 첫 줄(1+등급) 가격을 바로잡음, 진단 로그 뺌
 // v3.25.4: 진단에 줄 이름(등급)과 쪽 안 JSON 첫 부분
@@ -136,11 +137,20 @@ function ekaJson(html) {
   while ((m = re.exec(String(html || '')))) { try { const a = JSON.parse(m[0]); if (Array.isArray(a)) out.push(a); } catch (e) { /* 다음 */ } }
   return out;
 }
-function ekaRep(html, rows, ths) {
-  let j = null;
+// v3.26.0 오늘 경매가 아직 진행 중이면(오늘 두수가 앞 경매일의 절반 미만) 앞 경매일 확정 값을 대표로, 오늘 값은 '진행 중'(prov)으로 함께
+const EKA_PARTIAL = 0.5;
+function ekaRep(html, rows, ths, todayYmd) {
+  const nes = [];
   for (const a of ekaJson(html)) {
     const ne = a.find(o => o && (o.lastGrade === 'NE' || /등외\s*제외/.test(o.gradeNm || '')));
-    if (ne && ne.c1101eTotAmt > 0 && /^20\d{6}$/.test(String(ne.ymd)) && (!j || ne.ymd > j.ymd)) j = ne;
+    if (ne && ne.c1101eTotAmt > 0 && /^20\d{6}$/.test(String(ne.ymd)) && !nes.some(x => x.ymd === ne.ymd)) nes.push(ne);
+  }
+  nes.sort((a, b) => (a.ymd < b.ymd ? 1 : -1));
+  const today8 = String(todayYmd || new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10)).replace(/-/g, '');
+  const ymdOf = y => String(y).slice(0, 4) + '-' + String(y).slice(4, 6) + '-' + String(y).slice(6, 8);
+  let j = nes[0] || null, prov = null;
+  if (j && nes[1] && String(j.ymd) === today8 && +j.c1101eTotCnt > 0 && +nes[1].c1101eTotCnt > 0 && +j.c1101eTotCnt < EKA_PARTIAL * +nes[1].c1101eTotCnt) {
+    prov = { price: +j.c1101eTotAmt, heads: +j.c1101eTotCnt, date: ymdOf(j.ymd) }; j = nes[1];
   }
   const colOk = !ths || !ths.length || /전국/.test(ths[1] || '');
   const row = colOk ? (rows || []).find(r => /등외\s*제외/.test(r.th || '')) : null;
@@ -148,7 +158,8 @@ function ekaRep(html, rows, ths) {
   const tPrice = tp ? +tp[1].replace(/,/g, '') : null, tHeads = tp && tp[2] ? +tp[2].replace(/,/g, '') : null;
   if (j) {
     const y = String(j.ymd);
-    return { price: +j.c1101eTotAmt, heads: j.c1101eTotCnt != null ? +j.c1101eTotCnt : null, date: y.slice(0, 4) + '-' + y.slice(4, 6) + '-' + y.slice(6, 8), from: 'json', table: tPrice, same: tPrice == null || tPrice === +j.c1101eTotAmt };
+    // 표는 가장 최근 날 값이라, 오늘 진행 중이면 표와 비교하지 않음
+    return { price: +j.c1101eTotAmt, heads: j.c1101eTotCnt != null ? +j.c1101eTotCnt : null, date: ymdOf(y), from: 'json', table: tPrice, same: prov ? true : (tPrice == null || tPrice === +j.c1101eTotAmt), prov };
   }
   if (tPrice >= 1000) return { price: tPrice, heads: tHeads, date: null, from: 'table' };
   return null;
@@ -181,8 +192,8 @@ async function fetchEkapepiaCurrent() {
     const pick = ekaRep(html, rows, ths);
     if (pick) {
       if (pick.from === 'json' && !pick.same) console.warn(`⚠️ ekapepia 등외제외: 쪽 안 자료 ${pick.price}원과 표 ${pick.table}원이 다름 — 쪽 안 자료(날짜 있음)를 씀`);
-      console.log(`✅ ekapepia 현재가(등외제외·전국 제주제외): ${pick.price}원/kg (${pick.date || '날짜 못 찾음'}${pick.heads ? ', ' + pick.heads + '두' : ''}, ${pick.from === 'json' ? '쪽 안 자료' : '표'})`);
-      return { price: pick.price, unit: '원/kg', date: pick.date, source: 'ekapepia', name: '국내 지육 경락가격 (등외제외)', basis: '탕박 등외제외 · 전국(제주제외)', heads: pick.heads };
+      console.log(`✅ ekapepia 현재가(등외제외·전국 제주제외): ${pick.price}원/kg (${pick.date || '날짜 못 찾음'}${pick.heads ? ', ' + pick.heads + '두' : ''}, ${pick.from === 'json' ? '쪽 안 자료' : '표'})` + (pick.prov ? ` · 오늘 ${pick.prov.date} 경매 진행 중 ${pick.prov.price}원(${pick.prov.heads}두)은 확정 전이라 대표값으로 안 씀` : ''));
+      return { price: pick.price, unit: '원/kg', date: pick.date, source: 'ekapepia', name: '국내 지육 경락가격 (등외제외)', basis: '탕박 등외제외 · 전국(제주제외)', heads: pick.heads, prov: pick.prov || null };
     }
     throw new Error('등외제외 가격을 찾지 못함 (쪽 모양이 바뀌었을 수 있음)');
   } catch(e) {
@@ -791,9 +802,9 @@ async function yahooCurrent(symbol) {
       const text = await httpGet(url, { Accept: 'text/csv,*/*', Referer: 'https://stooq.com/' });
       const rows = parseStooqCsv(text, new Date(Date.now()-10*86400000).toISOString().slice(0,10));
       if (rows.length > 0) {
-        const last = rows[rows.length-1].close;
-        console.log(`✅ Stooq current ${symbol}: ${last}`);
-        return last;
+        const last = rows[rows.length-1];
+        console.log(`✅ Stooq current ${symbol}: ${last.close} (${ymdFromUnix(last.time)})`);
+        return { price: last.close, date: ymdFromUnix(last.time) };
       }
     } catch(e) { console.warn(`Stooq current ${symbol}:`, e.message); }
   }
@@ -805,8 +816,9 @@ async function yahooCurrent(symbol) {
       const text = await httpGet(url, { Referer: 'https://finance.yahoo.com/', Accept: 'application/json' });
       const json = JSON.parse(text);
       const meta = json?.chart?.result?.[0]?.meta || {};
-      const price = meta.regularMarketPrice || meta.previousClose;
-      if (price && price > 0) return Number(price);
+      // v3.26.0 날짜도 함께 (거래 시각 → 미국 시카고 거래일). 현재가가 없을 때 전일 종가로 대신하지 않음
+      const price = meta.regularMarketPrice;
+      if (price && price > 0) return { price: Number(price), date: meta.regularMarketTime ? new Date((meta.regularMarketTime - 6 * 3600) * 1000).toISOString().slice(0, 10) : null };
     } catch (e) { console.warn(`Yahoo current ${symbol}:`, e.message); }
   }
   return null;
@@ -1280,7 +1292,9 @@ function parseKamisCuts(json, ymd) {
                  chg: { d1: pct(prev), w1: pct(w1), w2: pct(w2), m1: pct(m1), y1: pct(y1) } });
   }
   if (!items.length) throw new Error('KAMIS 부위별 당일 가격이 아직 없음' + (skipped.length ? ' — ' + skipped.join(', ') : ''));
-  return { source: 'kamis', date: ymd, fetchedAt: kstNow(), note: '100g 가격을 kg 으로 환산', items, skipped };
+  // v3.26.0 응답의 날짜 칸(day1·day2)을 함께 남겨 '당일' 값이 실제 어느 날 값인지 로그로 확인
+  const f = list[0] || {};
+  return { source: 'kamis', date: ymd, fetchedAt: kstNow(), note: '100g 가격을 kg 으로 환산', items, skipped, dayLabels: [f.day1, f.day2].filter(x => x != null).map(String) };
 }
 
 async function fetchKamisCuts() {
@@ -1306,7 +1320,7 @@ async function getKamisCuts() {
   if (st.data && now - st.at < KAMIS_CUTS_TTL) return st.data;
   if (st.err && now - st.errAt < KAMIS_CUTS_FAIL_TTL) throw new Error(st.err);
   if (st.inflight) return st.inflight;
-  st.inflight = fetchKamisCuts().then(d => { st.data = d; st.at = Date.now(); st.err = null; console.log(`✅ KAMIS 부위별 가격 ${d.items.length}건 (${d.date})`); return d; })
+  st.inflight = fetchKamisCuts().then(d => { st.data = d; st.at = Date.now(); st.err = null; console.log(`✅ KAMIS 부위별 가격 ${d.items.length}건 (${d.date}${d.dayLabels && d.dayLabels.length ? ', 응답 날짜 칸: ' + d.dayLabels.join(' / ') : ''})`); return d; })
     .catch(e => { st.data = null; st.err = e.message; st.errAt = Date.now(); console.warn('⚠️ KAMIS 부위별 가격 수집 실패:', e.message); throw e; })
     .finally(() => { st.inflight = null; });
   return st.inflight;
@@ -1331,6 +1345,11 @@ async function kamisWithDate(v, hist, waitMs) {
     if (last && last.close > 0) return { price: last.close, unit: '원/kg', date: ymdFromUnix(last.time), source: 'ekapepia (일별 표)', name: '국내 지육 경락가격' };
   } catch (e) { /* 그대로 */ }
   return v;
+}
+// v3.26.0 AI 에 주는 국내 지육가: 기준·경매일·두수, 오늘 진행 중 값은 '확정 전'으로 따로
+function kpTxt(k) {
+  if (!k || !k.price) return '';
+  return k.price + '원/kg (' + (k.basis || '국내 지육') + ', ' + (k.date ? k.date + ' 경매' : '날짜 확인 안 됨') + (k.heads ? ', ' + k.heads + '두' : '') + ')' + (k.prov ? ' · 오늘 ' + k.prov.date + ' 경매 진행 중 ' + k.prov.price + '원/kg(' + k.prov.heads + '두, 확정 전)' : '');
 }
 async function getCurrentPrices() {
   const hit = aCache.get('current');
@@ -1363,17 +1382,17 @@ async function getCurrentPrices() {
   // 못 받으면 고정값으로 채우지 않고 이유만 남긴다 (예전 85.0 고정값 삭제)
   const errs = {};
   if (lhRes.status === 'fulfilled' && lhRes.value) {
-    results.LH = { price: lhRes.value, name: 'CME Lean Hog', unit: 'cents/lb' };
+    results.LH = { price: lhRes.value.price, date: lhRes.value.date || null, name: 'CME Lean Hog', unit: 'cents/lb' };
   } else errs.LH = 'Yahoo HE=F: ' + ((lhRes.reason && lhRes.reason.message) || '응답 없음');
 
   // 옥수수
   if (zcRes.status === 'fulfilled' && zcRes.value) {
-    results.ZC = { price: zcRes.value, name: '옥수수 선물', unit: 'cents/bu' };
+    results.ZC = { price: zcRes.value.price, date: zcRes.value.date || null, name: '옥수수 선물', unit: 'cents/bu' };
   } else errs.ZC = 'Yahoo ZC=F: ' + ((zcRes.reason && zcRes.reason.message) || '응답 없음');
 
   // 대두
   if (zsRes.status === 'fulfilled' && zsRes.value) {
-    results.ZS = { price: zsRes.value, name: '대두 선물', unit: 'cents/bu' };
+    results.ZS = { price: zsRes.value.price, date: zsRes.value.date || null, name: '대두 선물', unit: 'cents/bu' };
   } else errs.ZS = 'Yahoo ZS=F: ' + ((zsRes.reason && zsRes.reason.message) || '응답 없음');
 
   // 국내 도매가
@@ -1731,7 +1750,7 @@ function buildTimingPrompt(timing, current) {
 - USD/KRW: ${fxTxt(current?.USDKRW)} | 30일 추세: ${trTxt(trends.usd)}
 - EUR/KRW: ${fxTxt(current?.EURKRW)} | 30일 추세: ${trTxt(trends.eur)}
 - CME Lean Hog: ${current?.LH?.price ? current.LH.price + '¢/lb' : '자료 없음(수집 실패)'} | 30일 추세: ${trTxt(trends.lh)}
-- 국내 지육 도매가: ${current?.KAMIS?.price ? current.KAMIS.price + '원/kg' : '자료 없음(수집 실패)'}
+- 국내 지육 도매가: ${kpTxt(current?.KAMIS) || '자료 없음(수집 실패)'}
 
 【2~3개월 후 예측】
 - USD/KRW 예측 범위: ${fcTxt(forecasts.usd)}
@@ -1772,7 +1791,7 @@ function buildPigPrompt(period, histData, current) {
   const fmt = rows => (rows||[]).slice(-12).map(r=>`${ymdFromUnix(r.time)}: ${r.close}`).join(', ')||'없음';
   return `수안푸드 돼지고기 지육 수입 ${label} 분석
 
-현재: LH ${current?.LH?.price ? current.LH.price + '¢/lb' : '자료 없음'}, 국내도매가 ${current?.KAMIS?.price ? current.KAMIS.price + '원/kg' : '자료 없음'}, USD ${fxTxt(current?.USDKRW)}, EUR ${fxTxt(current?.EURKRW)}
+현재: LH ${current?.LH?.price ? current.LH.price + '¢/lb' + (current.LH.date ? ' (' + current.LH.date + ')' : '') : '자료 없음'}, 국내도매가 ${kpTxt(current?.KAMIS) || '자료 없음'}, USD ${fxTxt(current?.USDKRW)}, EUR ${fxTxt(current?.EURKRW)}
 LH 이력: ${fmt(histData.LH)}
 옥수수: ${fmt(histData.ZC)}
 대두: ${fmt(histData.ZS)}
@@ -1961,7 +1980,8 @@ async function fetchRiskNews() {
   }
   const data = { items: items.slice(0, 40), total: items.length, counts, errors, fetchedAt: kstNow(), source: ok.join(' · ') + ' 검색 (RSS)', sources: ok, windowDays: 30, newest: items.length ? items[0].date : '', feeds: gfeeds };
   console.log('[risk-news] 합계 ' + items.length + '건, 가장 최근 기사 ' + (data.newest || '없음') + (errors.length ? ' · 받지 못함: ' + errors.join(' / ') : ''));
-  aCache.set('risk_news', { data, ts: Date.now() });
+  // v3.26.0 일부 검색(대개 Google 503)을 못 받았으면 3시간이 아니라 20분 뒤 다시 받음 — 기사 몇 건만 오래 보이지 않게
+  aCache.set('risk_news', { data, ts: errors.length ? Date.now() - (3 * 3600000 - 20 * 60000) : Date.now() });
   return data;
 }
 // ── 관세청 품목별 수출입실적(GW): 돼지고기 HS 0203 국가별 월별 수입 ─────────────────
@@ -2231,7 +2251,7 @@ app.get('/api/freshness', async (req, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.25.6' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.26.0' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -2607,12 +2627,13 @@ app.get('/api/analysis/fx', async (_, res) => {
 // AI 분석들
 async function aiEndpoint(cacheKey, ttl, promptFn, res) {
   const hit = aCache.get(cacheKey);
-  if (hit && Date.now()-hit.ts < ttl) return res.json({ analysis:hit.analysis, cached:true, model:hit.model });
+  if (hit && Date.now()-hit.ts < ttl) return res.json({ analysis:hit.analysis, cached:true, model:hit.model, generatedAt: hit.at || null });
   try {
     const prompt = await promptFn();
     const { text, model } = await callGemini(prompt, { timeoutMs: 90000, deadlineMs: 150000 });
-    aCache.set(cacheKey, { analysis:text, ts:Date.now(), model });
-    res.json({ analysis:text, cached:false, model });
+    const at = kstNow();   // v3.26.0 언제 분석했는지 화면에 보이게
+    aCache.set(cacheKey, { analysis:text, ts:Date.now(), model, at });
+    res.json({ analysis:text, cached:false, model, generatedAt: at });
   } catch (e) {
     res.json({ analysis:`⚠️ AI 분석 실패: ${e.message}`, fallback:true });
   }
@@ -3791,7 +3812,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.25.6', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.26.0', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -4008,7 +4029,7 @@ app.use((err, req, res, next) => {
 // 테스트에서 불러다 쓸 수 있게 내보냄 (npm start → node server.js 일 때만 실제로 서버를 켬)
 module.exports = {
   app, aCache,
-  _test: { fxForecastRange, lcValidDoc, LC_MAX_ROWS, FILE_KS, prioHedge, HEDGE, IT_JOBS, geminiThinking, GEMINI_CHAINS, geminiChain, geminiAvailable, geminiPick, GEM_LIST, callGemini, parseNaverFxItems, fxPickBasis, naverFxLatest, naverFxHistoryCrawl, naverFxRowsSince, fetchNaverRaw, fetchNaverJson, FX_SOURCES, FX_RETRY, FX_DEBUG, FX_CFG, TIMING_CFG, fetchFxHistory, parseKamisCuts, getKamisCuts, kamisCutsState, kamisCutsText, KAMIS_CUTS, fetchEuPigPrices, parseEuPig, euYmd, euPrice, EU_PIG_ENDPOINTS, pdfTextItems, parseEuPdfPages, fetchEuPigFromPdf, EU_PDF_URL, ocrCalls, OCR_PROMPT, parseRiskRss, riskTag, riskLink, fetchRiskNews, RISK_FEEDS, RISK_RETRY, dataFreshness, FRESH_CFG, freshLog, getFreshness, fetchEkapepiaCurrent, getCurrentPrices, ekaRep, ekaJson, kamisWithDate, parseCustomsXml, fetchCustomsPork, customsText, ymShift, parseYahooIntraday, fxIntraday, fxRatesAll, naverBondLatest, fxBonds, parseNaverMainNews, parseNewsObjects, parseNewsAnchors, parseStockNaverNews, newsWhen, NEWS_SOURCES, fxNews, buildFxPrompt,
+  _test: { fxForecastRange, lcValidDoc, LC_MAX_ROWS, FILE_KS, prioHedge, HEDGE, IT_JOBS, geminiThinking, GEMINI_CHAINS, geminiChain, geminiAvailable, geminiPick, GEM_LIST, callGemini, parseNaverFxItems, fxPickBasis, naverFxLatest, naverFxHistoryCrawl, naverFxRowsSince, fetchNaverRaw, fetchNaverJson, FX_SOURCES, FX_RETRY, FX_DEBUG, FX_CFG, TIMING_CFG, fetchFxHistory, parseKamisCuts, getKamisCuts, kamisCutsState, kamisCutsText, KAMIS_CUTS, fetchEuPigPrices, parseEuPig, euYmd, euPrice, EU_PIG_ENDPOINTS, pdfTextItems, parseEuPdfPages, fetchEuPigFromPdf, EU_PDF_URL, ocrCalls, OCR_PROMPT, parseRiskRss, riskTag, riskLink, fetchRiskNews, RISK_FEEDS, RISK_RETRY, dataFreshness, FRESH_CFG, freshLog, getFreshness, fetchEkapepiaCurrent, getCurrentPrices, ekaRep, ekaJson, kamisWithDate, yahooCurrent, aiEndpoint, kpTxt, parseCustomsXml, fetchCustomsPork, customsText, ymShift, parseYahooIntraday, fxIntraday, fxRatesAll, naverBondLatest, fxBonds, parseNaverMainNews, parseNewsObjects, parseNewsAnchors, parseStockNaverNews, newsWhen, NEWS_SOURCES, fxNews, buildFxPrompt,
            naverFxDailySince, fxDailyProblems, fxMonthlyFromDaily, getFxMonthly,
            getHistory, getCurrentPrices, analyzeImportTiming, buildTimingPrompt, buildPigPrompt, buildMarketPrompt,
            sanitizeItemsPayload, buildItemsPrompt, callGemini, histCache,
@@ -4018,7 +4039,7 @@ module.exports = {
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.25.6 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.26.0 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {
