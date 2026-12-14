@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.25.5
+// server.js - 수안푸드 지육가 대시보드 v3.25.6
+// v3.25.6: 국내 지육가를 일별 표로 채울 때 3초까지만 기다림(ekapepia 가 막히면 숫자 카드가 십수 초 멈추던 것)
 // v3.25.5: ekapepia 국내 지육가 = '등외제외' 줄의 전국(제주제외) 가격, 날짜는 쪽 안 자료(ymd) — 3.25.1~4 의 첫 줄(1+등급) 가격을 바로잡음, 진단 로그 뺌
 // v3.25.4: 진단에 줄 이름(등급)과 쪽 안 JSON 첫 부분
 // v3.25.3: 진단에 원문(속성·스크립트 포함) 날짜와 줄 몇 개 더
@@ -1321,10 +1322,12 @@ function kamisCutsText() {
 
 // v3.25.0 현재가 쪽에서 날짜를 못 찾으면 일별 표(이력)의 마지막 날짜 값을 씀 — 날짜 없는 값을 오늘 값처럼 보이지 않게
 // 이력도 없으면 날짜 없는 값 그대로 (화면에 '날짜 확인 안 됨', 자료 상태에 노랑)
-async function kamisWithDate(v, hist) {
+async function kamisWithDate(v, hist, waitMs) {
   if (v && v.date) return v;   // 현재가 쪽이 실패(null)했거나 날짜가 없으면 일별 표의 마지막 날짜 값
   try {
-    const h = await (hist || getHistory)('KAMIS'), last = h && h.length ? h[h.length - 1] : null;
+    // 일별 표가 느리거나 막혀 있으면(실패까지 십수 초) 숫자 카드 전체가 기다리지 않게 3초까지만
+    let t; const h = await Promise.race([Promise.resolve().then(() => (hist || getHistory)('KAMIS')), new Promise(r => { t = setTimeout(() => r(null), waitMs || 3000); })]).finally(() => clearTimeout(t));
+    const last = h && h.length ? h[h.length - 1] : null;
     if (last && last.close > 0) return { price: last.close, unit: '원/kg', date: ymdFromUnix(last.time), source: 'ekapepia (일별 표)', name: '국내 지육 경락가격' };
   } catch (e) { /* 그대로 */ }
   return v;
@@ -2228,7 +2231,7 @@ app.get('/api/freshness', async (req, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.25.5' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.25.6' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -3788,7 +3791,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.25.5', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.25.6', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -4015,7 +4018,7 @@ module.exports = {
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.25.5 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.25.6 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {
