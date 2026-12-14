@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.25.3
+// server.js - 수안푸드 지육가 대시보드 v3.25.4
+// v3.25.4: 진단에 줄 이름(등급)과 쪽 안 JSON 첫 부분
 // v3.25.3: 진단에 원문(속성·스크립트 포함) 날짜와 줄 몇 개 더
 // v3.25.2: ekapepia 현재가에서 날짜를 못 찾으면 쪽의 머리글·날짜 글자를 한 번 로그에(어디에 날짜가 있는지 확인용)
 // v3.25.1: ekapepia 현재가 칸 '5,369(2,315)'(가격(두수)) 형식 다시 읽음(3.25.0 에서 놓쳐 자료 상태가 '받지 못함'으로 잡아냄), 현재가 쪽이 실패해도 일별 표 마지막 날짜 값을 씀
@@ -186,7 +187,9 @@ async function fetchEkapepiaCurrent() {
       while ((mm = re.exec(flat)) && near.length < 5) near.push(flat.slice(Math.max(0, mm.index - 25), mm.index + 25));
       const raw = []; const re2 = /20\d{2}(?:[.\-/]\d{1,2}[.\-/]\d{1,2}|(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))(?!\d)/g; let m2;
       while ((m2 = re2.exec(html)) && raw.length < 8) raw.push(html.slice(Math.max(0, m2.index - 45), m2.index + 15).replace(/\s+/g, ' '));
-      const rows2 = trs.filter(r => r && r.length > 1).slice(0, 4).map(r => r.slice(0, 3).join(','));
+      const rows2 = []; $('table').first().find('tr').each((_, tr) => { if (rows2.length < 12) { const th = $(tr).find('th').map((__, x) => $(x).text().replace(/\s+/g, ' ').trim()).get().join('/'); const td = $(tr).find('td').map((__, x) => $(x).text().replace(/\s+/g, ' ').trim()).get().slice(0, 2).join(','); if (td) rows2.push('[' + th + '] ' + td); } });
+      const js = (html.match(/\[\{"gradeType"[\s\S]{0,700}/) || [''])[0].replace(/\s+/g, ' ');
+      console.log('[ekapepia 진단2] JSON 첫 부분: ' + js);
       console.log('[ekapepia 진단] 머리글: ' + ths.join(' | ') + ' · 줄: ' + rows2.join(' / ') + ' · 날짜 글자: ' + (near.join(' / ') || '없음') + ' · 원문 날짜: ' + (raw.join(' ~ ') || '없음'));
     }
     if (pick) {
@@ -2238,7 +2241,7 @@ app.get('/api/freshness', async (req, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.25.3' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.25.4' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -3798,7 +3801,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.25.3', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.25.4', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -4025,7 +4028,7 @@ module.exports = {
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.25.3 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.25.4 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {
