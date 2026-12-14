@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.25.0
+// server.js - 수안푸드 지육가 대시보드 v3.25.1
+// v3.25.1: ekapepia 현재가 칸 '5,369(2,315)'(가격(두수)) 형식 다시 읽음(3.25.0 에서 놓쳐 자료 상태가 '받지 못함'으로 잡아냄), 현재가 쪽이 실패해도 일별 표 마지막 날짜 값을 씀
 // v3.25.0: 자료 신선도 점검(dataFreshness, GET /api/freshness) — 받은 시각이 아니라 자료에 적힌 날짜로 늦었는지 판단(환율·선물·국내 지육가·KAMIS·EU·관세청·위험 뉴스 검색별·시장 뉴스·금리·수입량·주간 시세표), 시작 때·3시간마다 로그 [freshness] · ekapepia 현재가: 날짜를 못 찾으면 오늘 날짜를 붙이지 않음(일별 표의 마지막 날짜 값으로), 숫자 중간값으로 가격을 짐작하던 것 없앰 · KAMIS XML 날짜 없으면 오늘로 채우지 않음
 // v3.24.2: '그 밖' 기사는 제목에 수입·수출·관세·무역 낱말도 있어야 함(예: 'Ohio … pork … ban drag' 같은 기사 빼기)
 // v3.24.1: 위험 뉴스 — 'pork barrel'(정치 용어)·수족구병(hand, foot and mouth) 제목 빼기, 미국 'US' 인식, 로그에 '그 밖' 제목 몇 개
@@ -140,9 +141,10 @@ function ekaPick(trs, today) {
   for (const tds of trs || []) {
     if (!tds || tds.length < 2) continue;
     const ymd = tds.map(t => ekaYmd(t, today)).find(Boolean) || null;
-    const priceCell = tds.find(t => { const n = parseFloat(String(t).replace(/,/g,'')); return /^[\d,.]+$/.test(t) && n >= 4000 && n <= 8000; });
+    // 가격 칸: '5,369' 또는 '5,369(2,315)'(가격(두수)) — 소수·날짜·퍼센트는 아님
+    const priceCell = tds.find(t => { const m = String(t).match(/^([\d,]+)(?:\([\d,]+\))?$/); const n = m ? parseFloat(m[1].replace(/,/g,'')) : NaN; return n >= 4000 && n <= 8000; });
     if (!priceCell) continue;
-    const price = parseFloat(priceCell.replace(/,/g,''));
+    const price = parseFloat(priceCell.match(/^[\d,]+/)[0].replace(/,/g,''));
     if (ymd) { if (!best || ymd > best.date) best = { price, date: ymd }; }
     else if (!undated) undated = { price, date: null };
   }
@@ -1315,7 +1317,7 @@ function kamisCutsText() {
 // v3.25.0 현재가 쪽에서 날짜를 못 찾으면 일별 표(이력)의 마지막 날짜 값을 씀 — 날짜 없는 값을 오늘 값처럼 보이지 않게
 // 이력도 없으면 날짜 없는 값 그대로 (화면에 '날짜 확인 안 됨', 자료 상태에 노랑)
 async function kamisWithDate(v, hist) {
-  if (!v || v.date) return v;
+  if (v && v.date) return v;   // 현재가 쪽이 실패(null)했거나 날짜가 없으면 일별 표의 마지막 날짜 값
   try {
     const h = await (hist || getHistory)('KAMIS'), last = h && h.length ? h[h.length - 1] : null;
     if (last && last.close > 0) return { price: last.close, unit: '원/kg', date: ymdFromUnix(last.time), source: 'ekapepia (일별 표)', name: '국내 지육 경락가격' };
@@ -1367,8 +1369,9 @@ async function getCurrentPrices() {
   } else errs.ZS = 'Yahoo ZS=F: ' + ((zsRes.reason && zsRes.reason.message) || '응답 없음');
 
   // 국내 도매가
-  if (kamisRes.status === 'fulfilled' && kamisRes.value) {
-    results.KAMIS = await kamisWithDate(kamisRes.value);
+  const kamisV = await kamisWithDate(kamisRes.status === 'fulfilled' ? kamisRes.value : null);
+  if (kamisV) {
+    results.KAMIS = kamisV;
   } else errs.KAMIS = '축산물품질평가원: ' + ((kamisRes.reason && kamisRes.reason.message) || '응답 없음');   // 고정값(4,750원)으로 채우지 않음
   if (Object.keys(errs).length) results.errors = errs;
 
@@ -2220,7 +2223,7 @@ app.get('/api/freshness', async (req, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.25.0' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.25.1' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -3780,7 +3783,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.25.0', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.25.1', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -4007,7 +4010,7 @@ module.exports = {
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.25.0 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.25.1 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {
