@@ -191,13 +191,15 @@ header{display:flex;align-items:center;justify-content:space-between;padding:10p
 .fchip button{background:transparent;border:none;color:#64748b;cursor:pointer;font-size:.8rem;padding:2px 6px;border-radius:4px}
 .fchip button:hover{background:#7f1d1d;color:#fca5a5}
 .fchip input[type=checkbox]{accent-color:#2563eb;cursor:pointer;width:14px;height:14px}
+details.fg>summary{list-style:none;cursor:pointer}details.fg>summary::-webkit-details-marker{display:none}
+.fgs .fn1 b{font-weight:700}.fgs .fgn{color:#94a3b8;font-weight:600;margin-left:6px}
+.fgs .fgt{flex:none}.fgs .fgt::after{content:'펼치기';font-size:.7rem;color:#93c5fd;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+details.fg[open]>.fgs .fgt::after{content:'접기'}
+.fgb{border-left:2px solid #334155;margin:0 0 4px 12px;padding-left:8px}.fgb .fchip{margin-top:6px}
 .itnote{font-size:.7rem;color:#94a3b8;background:#0f172a;border:1px solid #334155;border-radius:7px;padding:8px 10px;margin-top:8px;line-height:1.7}
 .itwarn{font-size:.72rem;color:#fbbf24;background:#1c1400;border:1px solid #854d0e;border-radius:7px;padding:8px 10px;margin-top:8px;line-height:1.7}
 .itwarn.itbad{color:#fca5a5;background:#1f0808;border-color:#991b1b}
 #it-res>.itwarn,#it-save-warn>.itwarn,#it-fx>.itwarn,#it-fx>.itnote{margin:0 0 10px}
-.itprev{margin-top:6px;font-size:.7rem;color:#94a3b8}
-.itprev summary{cursor:pointer}
-.itprev pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;border:1px solid #1e293b;border-radius:6px;padding:8px;margin-top:4px;max-height:200px;overflow:auto;color:#cbd5e1;font-family:inherit;line-height:1.6}
 .itmap{border:1px solid #334155;border-radius:8px;padding:8px 10px;margin-bottom:8px;background:#0f172a}
 .itmap>summary{cursor:pointer;font-size:.76rem;color:#e2e8f0;line-height:1.6}
 .mapgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin-top:10px}
@@ -501,6 +503,7 @@ details.xn[open]>summary{margin-bottom:2px}
   .tgrid{background:#FFFFFF;border-color:#E2E6EB;border-radius:12px}.titem{box-shadow:-1px 0 0 #EEF1F4,0 -1px 0 #EEF1F4}
   .til{color:#5E6873}.tiv{color:#121519}.tis{color:#5E6873}
   .fkind{color:#3D4651;border-color:#D5DAE0}
+  .fgs .fgn{color:#5E6873}.fgs .fgt::after{color:#1E6BD6}.fgb{border-left-color:#D5DAE0}
   details.xn>summary{color:#3D4651}
   .sc-t{color:#5E6873}.sc-t b{color:#121519}
   .verline{color:#5E6873}
@@ -510,7 +513,6 @@ details.xn[open]>summary{margin-bottom:2px}
   .fchip{background:#FFFFFF;border-color:#E2E6EB}.fchip .fn1{color:#2A3038}.fchip .fm{color:#5E6873}.fchip button{color:#5E6873}.fchip button:hover{background:#FDE2E2;color:#8A1C12}
   .itnote{background:#F7F8FA;border-color:#E2E6EB;color:#3D4651}
   .itwarn{background:#FDF6E3;border-color:#E9C46A;color:#7A3E08}.itwarn.itbad{background:#FDECEC;border-color:#F1B8B8;color:#8A1C12}
-  .itprev{color:#5E6873}.itprev pre{background:#F7F8FA;border-color:#E2E6EB;color:#2A3038}
   .itmap{background:#F7F8FA;border-color:#E2E6EB}.itmap>summary{color:#121519}
   .mapgrid label,.itctl label{color:#5E6873}
   .itsel{background:#FFFFFF;color:#121519;border-color:#D5DAE0}
@@ -1123,7 +1125,6 @@ html.gated body{overflow:hidden}
     <div id="it-m-msg"></div>
     <div id="it-m-files"></div>
     <div id="it-prev"></div>
-    <div id="it-m-prev"></div>
   </div>
 
   <div style="height:14px"></div>
@@ -2971,7 +2972,16 @@ function itPriceBook(sheets, todayYmd) {
     e.na = Array.from(new Set((e.na || []).map(itPxWeekMon))).filter(m => nv[m] == null).sort();
   });
   const weeks = Array.from(new Set([].concat(...Array.from(ser.values()).map(e => Object.keys(e.v))))).sort();
-  return { weeks: weeks, rows: order.map(k => ser.get(k)).filter(e => Object.keys(e.v).length), check: check };
+  // v437 시세 없이 재고없음으로만 적힌 브랜드: 시세 계산에는 안 쓰지만 공급 신호(재고없음 브랜드 수)에는 센다
+  const naOnly = [];
+  ser.forEach(e => { if (!Object.keys(e.v).length && e.na.length) naOnly.push({ item: e.item, brand: e.brand, na: e.na }); });
+  Object.keys(naMap).forEach(id => {
+    const ks = Object.keys(naMap[id]);
+    if (ser.has(id) || !ks.length) return;
+    const i = id.indexOf('|');
+    naOnly.push({ item: id.slice(0, i), brand: id.slice(i + 1), na: Array.from(new Set(ks.map(itPxWeekMon))).sort() });
+  });
+  return { weeks: weeks, rows: order.map(k => ser.get(k)).filter(e => Object.keys(e.v).length), naOnly: naOnly, check: check };
 }
 
 // v376 점검 목록의 칸 주소: meta[시트] = { rowNo: [aoa 줄 → 엑셀 줄(0부터)], get: (R, c) => 그 칸 글자 }
@@ -3052,7 +3062,7 @@ function itPriceStats(book) {
       lh = { key: lhKey, n: same.length, min: mn, max: mx, low: same.filter(r => r.last === mn).map(r => r.brand), high: same.filter(r => r.last === mx).map(r => r.brand), skipped: use.length - same.length };
     }
     // 계절지수: 브랜드별로 그 해 평균 대비 각 달 평균(%) → 품목 평균 (2년 이상 자료가 있는 달만)
-    const acc = Array.from({ length: 12 }, () => []);
+    const acc = Array.from({ length: 12 }, () => []), accY = Array.from({ length: 12 }, () => new Set());
     const book1 = book.rows.filter(e => e.item === item);
     book1.forEach(e => {
       const byY = {};
@@ -3062,10 +3072,11 @@ function itPriceStats(book) {
         const ya = ks.reduce((a, k) => a + e.v[k], 0) / ks.length;
         const bm = {};
         ks.forEach(k => { const m = +k.slice(5, 7) - 1; (bm[m] = bm[m] || []).push(e.v[k]); });
-        Object.keys(bm).forEach(m => acc[m].push(mean(bm[m]) / ya * 100));
+        Object.keys(bm).forEach(m => { acc[m].push(mean(bm[m]) / ya * 100); accY[m].add(y); });
       });
     });
-    const season = acc.map(a => a.length >= 2 ? Math.round(mean(a)) : null);
+    // v437 '2년 이상' = 서로 다른 해가 2개 이상 (브랜드가 여럿이어도 한 해뿐이면 계산하지 않음)
+    const season = acc.map((a, m) => accY[m].size >= 2 ? Math.round(mean(a)) : null);
     // v376 이번 주 변동: 이번 주와 바로 앞 주에 둘 다 시세가 있는 같은 브랜드끼리 (가격 비율의 평균), 같은 방향이 이어진 주 수
     let move = null;
     const li = W.length - 1;
@@ -3080,10 +3091,12 @@ function itPriceStats(book) {
     }
     // v376 재고없음 브랜드 수: 최근 12주, 그 주 시세표에 재고없음/#VALUE! 로 적힌 브랜드 수 / 그 주 시세표에 오른 브랜드 수 (월별 시트 이전 주는 알 수 없음)
     const naS = book1.map(e => new Set(e.na || []));
+    const naO = (book.naOnly || []).filter(e => e.item === item).map(e => new Set(e.na || []));
     const naCnt = k => {
       if (!FM || k < FM) return { k: k, out: null, listed: null };
       let o = 0, n = 0;
       book1.forEach((e, ix) => { if (e.v[k] != null) n++; else if (naS[ix].has(k)) o++; });
+      naO.forEach(s => { if (s.has(k)) o++; });
       return { k: k, out: o, listed: o + n };
     };
     const naW = W.slice(-12).map(naCnt), naNow = naW[naW.length - 1];
@@ -3216,13 +3229,15 @@ function itLoadXlsx() {
 function itPxPack(p) {
   const wi = {}; p.book.weeks.forEach((w, i) => { wi[w] = i; });
   return { v: 4, name: p.name, sig: p.sig, include: p.include, at: p.at, fileId: p.fileId || null, fileSize: p.fileSize || null, origWhy: p.origWhy || null, weeks: p.book.weeks, check: p.book.check,
-    rows: p.book.rows.map(e => { const a = new Array(p.book.weeks.length).fill(null); Object.keys(e.v).forEach(k => { a[wi[k]] = e.v[k]; }); return [e.item, e.brand, a, e.na || []]; }) };
+    rows: p.book.rows.map(e => { const a = new Array(p.book.weeks.length).fill(null); Object.keys(e.v).forEach(k => { a[wi[k]] = e.v[k]; }); return [e.item, e.brand, a, e.na || []]; }),
+    naOnly: (p.book.naOnly || []).map(e => [e.item, e.brand, e.na]) };
 }
 function itPxUnpack(d) {
   if (!d || d.v !== 4 || !Array.isArray(d.weeks) || !Array.isArray(d.rows)) return null;
   const rows = d.rows.map(r => { const v = {}; (r[2] || []).forEach((x, i) => { if (x != null && d.weeks[i]) v[d.weeks[i]] = x; }); return { item: r[0], brand: r[1], v: v, src: {}, na: Array.isArray(r[3]) ? r[3].filter(k => typeof k === 'string') : [] }; }).filter(e => Object.keys(e.v).length);
   if (!rows.length) return null;
-  const book = { weeks: d.weeks.slice(), rows: rows, check: d.check || {} };
+  const naOnly = Array.isArray(d.naOnly) ? d.naOnly.filter(r => Array.isArray(r) && typeof r[0] === 'string' && typeof r[1] === 'string' && Array.isArray(r[2])).map(r => ({ item: r[0], brand: r[1], na: r[2].filter(k => typeof k === 'string') })) : [];
+  const book = { weeks: d.weeks.slice(), rows: rows, naOnly: naOnly, check: d.check || {} };
   return { name: d.name, sig: d.sig, include: d.include !== false, at: d.at, fileId: d.fileId || null, fileSize: d.fileSize || null, origWhy: d.origWhy || null, book: book, stats: itPriceStats(book) };
 }
 function itSave() {
@@ -3526,6 +3541,44 @@ function itRenderAll() {
 }
 
 // ── 파일 목록 ──
+// v437 회의 파일 이름 뼈대: 확장자·앞 번호('1.')·끝의 '-사람 이름'·날짜(년·월·일·주)·숫자를 뺀 나머지 ('8월 수입량.jpg' → '수입량')
+function itFileStem(name) {
+  const base = String(name || '').replace(/\.[A-Za-z0-9]{2,5}$/, '').trim();
+  if (!/[A-Za-z가-힣]/.test(base)) return '';                                       // 이름이 숫자뿐
+  return base.replace(/^\d{1,3}\s*[.)_]\s*/, '')
+    .replace(/\s*[-_]\s*[가-힣]{2,4}\s*$/, '')
+    .replace(/\d{2,4}\s*년|\d{1,2}\s*월|\d{1,2}\s*일|\d{1,2}\s*(주간|주차|[째쨰]\s*주|주)/g, ' ')
+    .replace(/\d+/g, ' ').replace(/[\s_\-.,~·()\[\]]+/g, ' ').trim();
+}
+// 뼈대가 같거나 한쪽이 다른 쪽을 품으면(3글자 이상) 한 묶음. 이름이 숫자뿐인 사진끼리도 한 묶음. 묶음 안은 이름 순(숫자는 크기 순)
+function itFileGroups(list) {
+  const gs = [];
+  (list || []).forEach(f => {
+    const st = itFileStem(f.name), k = st.replace(/\s+/g, '').toLowerCase();
+    const key = k ? 't:' + k : f.kind === 'image' ? 'n:image' : 'f:' + f.id;
+    let g = gs.find(x => x.key === key || (k.length >= 3 && x.k.length >= 3 && (x.k.indexOf(k) >= 0 || k.indexOf(x.k) >= 0)));
+    if (!g) { g = { key: key, k: k, stems: {}, files: [] }; gs.push(g); }
+    g.files.push(f);
+    if (st) g.stems[st] = (g.stems[st] || 0) + 1;
+  });
+  gs.forEach(g => {
+    const st = Object.keys(g.stems).sort((a, b) => (g.stems[b] - g.stems[a]) || (b.length - a.length));
+    g.label = st[0] || (g.key === 'n:image' ? '이름이 숫자인 사진' : String(g.files[0].name));
+    const bn = f => String(f.name).replace(/\.[A-Za-z0-9]{2,5}$/, '');
+    g.files.sort((a, b) => bn(a).localeCompare(bn(b), 'ko', { numeric: true }));
+    const vs = g.files.map(f => {                                                       // 파일마다 다른 부분 ('8월', 사람 이름 등)
+      const stem = itFileStem(f.name);
+      if (!stem) return '';
+      let s = String(f.name).replace(/\.[A-Za-z0-9]{2,5}$/, '');
+      const re = new RegExp(stem.split('').filter(c => c.trim()).map(c => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s_\\-.]*'));
+      s = s.replace(re, ' ').replace(/^\s*\d{1,3}\s*[.)_]\s*/, '').replace(/[\s_\-.,~·()\[\]]+/g, ' ').trim();
+      const t = s.match(/^20\d\d(\d\d)(\d\d) (\d\d)(\d\d)\d\d( \d+)?$/);           // 화면 캡처 이름 '캡처_20261214_101010' → 12/14 10:10
+      return t ? t[1] + '/' + t[2] + ' ' + t[3] + ':' + t[4] : s;
+    });
+    g.vary = Array.from(new Set(vs.filter(Boolean))).join(', ');
+  });
+  return gs;
+}
 function itOrigBtns(en, key) {
   return '<button type="button" class="fbtn' + (IT.prevId === key ? ' on' : '') + '" data-act="prev" data-key="' + itEsc(key) + '" aria-expanded="' + (IT.prevId === key) + '">보기</button>' +
     (en.fileId ? '<a class="fbtn" href="/api/files/' + encodeURIComponent(en.fileId) + '?dl=1" download title="원본 파일 내려받기">원본</a>' : '');
@@ -3560,17 +3613,28 @@ function itRenderFiles() {
       '<span class="fm">주간 시세표 · 품목 ' + st.items.length + ' · 브랜드 ' + st.rows.length + ' · ' + itEsc(st.first) + ' ~ ' + itEsc(st.last) + (ck.monthlySheets ? ' · 월별 시트 ' + ck.monthlySheets + '장' : '') + '</span>' +
       itOrigBtns(px, 'px') + '<button data-act="rm-price" title="삭제">✕</button></div>');
   }
-  IT.meeting.forEach(f => chips.push('<div class="fchip"><input type="checkbox" data-mi="' + f.id + '"' + (f.include ? ' checked' : '') + ' title="AI 분석에 포함"><span class="fn1">' + (f.kind === 'image' ? '<span class="fkind">사진</span>' : '<span class="fkind">엑셀</span>') + itEsc(f.name) + '</span>' +
+  const chip = f => '<div class="fchip"><input type="checkbox" data-mi="' + f.id + '"' + (f.include ? ' checked' : '') + ' title="AI 분석에 포함"><span class="fn1">' + (f.kind === 'image' ? '<span class="fkind">사진</span>' : '<span class="fkind">엑셀</span>') + itEsc(f.name) + '</span>' +
     '<span class="fm">' + (f.note ? itEsc(f.note) : f.chars.toLocaleString('ko-KR') + '자' + (f.truncated ? ' · 앞부분만' : '') + (f.chars ? '' : ' · 내용 없음')) + '</span>' +
-    itOrigBtns(f, String(f.id)) + '<button data-act="rm-meeting" data-id="' + f.id + '" title="삭제">✕</button></div>'));
+    itOrigBtns(f, String(f.id)) + '<button data-act="rm-meeting" data-id="' + f.id + '" title="삭제">✕</button></div>';
+  // v437 이름이 비슷한 파일은 한 줄로 묶고 누르면 펼침 (펼친 묶음은 다시 그려도 펼친 채로)
+  const open = IT.fgOpen || (IT.fgOpen = new Set());
+  itFileGroups(IT.meeting).forEach(g => {
+    if (g.files.length < 2) { chips.push(chip(g.files[0])); return; }
+    const n = g.files.length, inc = g.files.filter(f => f.include).length, img = g.files.filter(f => f.kind === 'image').length;
+    const kind = img === n ? '사진' : img ? '사진·엑셀' : '엑셀';
+    chips.push('<details class="fg" data-fg="' + itEsc(g.key) + '"' + (open.has(g.key) ? ' open' : '') + '><summary class="fchip fgs">' +
+      '<input type="checkbox" data-fgc="' + itEsc(g.key) + '"' + (inc === n ? ' checked' : '') + (inc && inc < n ? ' data-mixed="1"' : '') + ' title="이 묶음 파일 모두 AI 분석에 포함" aria-label="' + itEsc(g.label) + ' 묶음 모두 AI 분석에 포함">' +
+      '<span class="fn1"><span class="fkind">' + kind + '</span><b>' + itEsc(g.label) + '</b><span class="fgn">' + n + '개</span></span>' +
+      '<span class="fm">' + itEsc(g.vary) + (inc < n ? (g.vary ? ' · ' : '') + 'AI 포함 ' + inc + '/' + n : '') + '</span><span class="fgt"></span></summary>' +
+      '<div class="fgb">' + g.files.map(chip).join('') + '</div></details>');
+  });
   itEl('it-m-files').innerHTML = chips.join('');
+  itEl('it-m-files').querySelectorAll('input[data-mixed]').forEach(x => { x.indeterminate = true; });
   itRenderPrev();
   const n = IT.meeting.length + (px ? 1 : 0), inc = IT.meeting.filter(f => f.include && f.text).length + (px && px.include ? 1 : 0);
   const st = itEl('it-m-stat');
   st.textContent = n ? ('파일 ' + n + '개 · AI 포함 ' + inc + '개') : '미등록';
   st.className = 'tag ' + (n ? 'tg' : 'tz');
-  itEl('it-m-prev').innerHTML = IT.meeting.filter(f => f.text).map(f =>
-    '<details class="itprev"><summary>' + itEsc(f.name) + (f.kind === 'image' ? ' — AI가 읽은 글자 미리보기 (확인하세요)' : ' — 읽은 내용 미리보기') + '</summary><pre>' + itEsc(f.text.slice(0, 3000)) + (f.text.length > 3000 ? '\n…' : '') + '</pre></details>').join('');
   itSetMsg(IT.msg ? IT.msg.text : '', IT.msg ? IT.msg.level : '');
 }
 
@@ -3639,7 +3703,7 @@ function itNaBox(st, open) {
   const A = list.filter(it => moved(it.na12)), B = list.filter(it => !moved(it.na12));
   return '<section class="sp" id="it-na">' + head + (A.length ? '<ul class="nal">' + A.map(li).join('') + '</ul>' : '<p class="sp-d" style="margin-top:8px">최근 12주 동안 재고없음 브랜드 수가 바뀐 품목은 없습니다.</p>') +
     (B.length ? '<details class="xn" id="it-na-more"' + (open ? ' open' : '') + '><summary>12주 내내 같은 품목 ' + B.length + '개</summary><ul class="nal">' + B.map(li).join('') + '</ul></details>' : '') +
-    '<div class="fn">진한 막대 = 최근 4주. 재고없음으로 적힌 브랜드가 늘면 공급이 빠듯해지는 신호입니다. 시세표에서 아예 빠진 브랜드는 세지 않습니다. 품목 표의 \'재고없음 N개\'는 최근 시세가 끊기고 재고없음으로 바뀐 브랜드 수라 이 숫자와 다를 수 있습니다.</div></section>';
+    '<div class="fn">진한 막대 = 최근 4주. 재고없음으로 적힌 브랜드가 늘면 공급이 빠듯해지는 신호입니다. 시세 없이 재고없음으로만 적힌 브랜드도 세고, 시세표에서 아예 빠진 브랜드는 세지 않습니다. 품목 표의 \'재고없음 N개\'는 최근 시세가 끊기고 재고없음으로 바뀐 브랜드 수라 이 숫자와 다를 수 있습니다.</div></section>';
 }
 // v390 자료 점검 요약 (오른쪽 칸) — 전체 목록은 아래 '엑셀 자료 점검'
 function itCheckSum(ck) {
@@ -3919,7 +3983,10 @@ function itOnClick(e) {
 }
 function itOnChange(e) {
   const el = e.target;
-  if (el.dataset.mi) {
+  if (el.dataset.fgc) {
+    const g = itFileGroups(IT.meeting).find(x => x.key === el.dataset.fgc);
+    if (g) { g.files.forEach(f => { f.include = el.checked; }); itSave(); itRenderFiles(); itRenderAi(); }
+  } else if (el.dataset.mi) {
     const f = IT.meeting.find(x => String(x.id) === el.dataset.mi);
     if (f) { f.include = el.checked; itSave(); itRenderFiles(); itRenderAi(); }
   } else if (el.dataset.px && IT.price) {
@@ -4121,6 +4188,7 @@ function initItems() {
   const page = itEl('page-items');
   page.addEventListener('click', itOnClick);
   page.addEventListener('change', itOnChange);
+  page.addEventListener('toggle', e => { const d = e.target; if (d && d.matches && d.matches('details.fg')) { IT.fgOpen = IT.fgOpen || new Set(); if (d.open) IT.fgOpen.add(d.dataset.fg); else IT.fgOpen.delete(d.dataset.fg); } }, true);
   page.addEventListener('keydown', e => { if (e.target && e.target.id === 'sh-pw' && e.key === 'Enter') { e.preventDefault(); shLogin(); } });
   const isFileDrag = e => e.dataTransfer && Array.from(e.dataTransfer.types || []).indexOf('Files') >= 0;
   window.addEventListener('dragover', e => { if (itActive() && isFileDrag(e)) e.preventDefault(); });
@@ -6157,7 +6225,7 @@ function installPWA() {
   }
 }
 </script>
-<footer class="verline">화면 v436 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v437 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>
