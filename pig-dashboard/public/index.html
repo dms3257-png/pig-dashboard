@@ -150,6 +150,7 @@ header{display:flex;align-items:center;justify-content:space-between;padding:10p
 .rk-i a{color:#e2e8f0;text-decoration:none;font-size:.92rem;line-height:1.55;font-weight:600}
 .rk-i a:hover{color:#93c5fd;text-decoration:underline}
 .rk-m{font-size:.76rem;color:#94a3b8;margin-top:4px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rk-o{font-size:.76rem;color:#94a3b8;margin-top:2px;line-height:1.4;overflow-wrap:anywhere}
 .rk-t{border-radius:4px;padding:1px 6px;font-size:.72rem;font-weight:700}
 .rk-ASF{background:#7f1d1d;color:#fecaca}.rk-FMD{background:#7c2d12;color:#fed7aa}.rk-BAN{background:#713f12;color:#fde68a}.rk-TAR{background:#1e3a5f;color:#bfdbfe}
 .rk-c{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #1e293b;font-size:.88rem}
@@ -490,6 +491,7 @@ details.xn[open]>summary{margin-bottom:2px}
   .cbn{color:#5E6873}.cbb{background:#EEF1F4}.cbv{color:#FFFFFF}
   .cxw th{color:#5E6873;border-bottom-color:#E2E6EB}.cxw td{color:#2A3038;border-bottom-color:#EEF1F4}.cxw td .s{color:#5E6873}
   .rk-f button{background:#FFFFFF;border-color:#D5DAE0;color:#3D4651}.rk-f button.on{background:#121519;border-color:#121519;color:#FFFFFF}
+  .rk-o{color:#5E6873}
   .rk-i{border-bottom-color:#EEF1F4}.rk-i a{color:#121519}.rk-i a:hover{color:#1E6BD6}.rk-m{color:#5E6873}
   .rk-ASF{background:#FDE2E2;color:#8A1C12}.rk-FMD{background:#FDEBD8;color:#7A3E08}.rk-BAN{background:#FDF3C7;color:#6B4E07}.rk-TAR{background:#E3EDFB;color:#163F7A}
   .rk-c{border-bottom-color:#EEF1F4}.rk-c .n{color:#121519}.rk-c .b{background:#EEF1F4}.rk-c .v{color:#3D4651}
@@ -1712,7 +1714,8 @@ function renderRisk() {
   fl.innerHTML = ['ALL'].concat(codes).map(c => '<button type="button" data-rk="' + c + '" class="' + (riskSel === c ? 'on' : '') + '">' + (c === 'ALL' ? '전체 ' + d.items.length : fxEsc(d.counts[c].name) + ' ' + d.counts[c].n) + '</button>').join('');
   const items = d.items.filter(i => riskSel === 'ALL' || i.countries.some(c => c.code === riskSel)).slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));   // 최신 먼저
   const shown = riskAll ? items : items.slice(0, RK_SHOW), more = items.length - shown.length;
-  list.innerHTML = items.length ? shown.map(i => '<div class="rk-i"><a href="' + safeUrl(i.link) + '" target="_blank" rel="noopener noreferrer">' + fxEsc(i.title) + '</a><div class="rk-m"><span>' + fxEsc(i.date) + '</span><span>' + fxEsc(i.source || '') + '</span>' +
+  // v436 영문 제목은 한국어 번역을 크게, 원문을 아래 작게
+  list.innerHTML = items.length ? shown.map(i => '<div class="rk-i"><a href="' + safeUrl(i.link) + '" target="_blank" rel="noopener noreferrer">' + fxEsc(i.ko || i.title) + '</a>' + (i.ko ? '<div class="rk-o" lang="en">' + fxEsc(i.title) + '</div>' : '') + '<div class="rk-m"><span>' + fxEsc(i.date) + '</span><span>' + fxEsc(i.source || '') + '</span>' +
     i.countries.map(c => '<span>' + fxEsc(c.name) + '</span>').join('') + i.topics.map(t => '<span class="rk-t ' + (RK_TOPIC_CLS[t] || '') + '">' + fxEsc(t) + '</span>').join('') + '</div></div>').join('') +
       (more > 0 ? '<button type="button" class="rk-more" data-rkmore="1" aria-expanded="false">더보기 (' + more + '건 더)</button>' : riskAll && items.length > RK_SHOW ? '<button type="button" class="rk-more" data-rkmore="0" aria-expanded="true">접기 (최신 ' + RK_SHOW + '건만 보기)</button>' : '')
     : '<p style="color:#94a3b8;font-size:.86rem;padding:12px 0">최근 30일 동안 조건에 맞는 보도가 없습니다.</p>';
@@ -1721,6 +1724,9 @@ function renderRisk() {
     list.innerHTML = '<p class="fn rk-fr" style="color:#fbbf24;margin:0 0 8px;font-weight:700">최신인지 확인 필요: ' + fxEsc(fr.why) + '</p>' + list.innerHTML;
     if (tgR && !/확인 필요/.test(tgR.textContent)) { tgR.className = 'tag to'; tgR.textContent += ' · 확인 필요'; }
   }
+  const nKo = d.items.filter(i => i.ko).length, nEn = d.items.filter(i => !i.ko && /[A-Za-z]{3}/.test(i.title) && !/[가-힣]/.test(i.title)).length;
+  if (nKo || nEn) list.innerHTML += '<p class="fn rk-trn" style="margin-top:6px">' + (nKo ? '영문 제목 ' + nKo + '건은 AI 자동 번역입니다 (원문은 아래 작은 글씨, 기사를 눌러 원문 확인).' : '') +
+    (nEn ? ' <span style="color:#fbbf24">' + (d.tr && d.tr.pending ? '영문 제목 ' + nEn + '건은 번역 중 — 잠시 뒤 다시 열면 한국어로 보입니다.' : d.tr && !d.tr.ok ? '영문 제목 ' + nEn + '건은 번역하지 못해 원문으로 보입니다 (' + fxEsc(d.tr.error || '') + ').' : '영문 제목 ' + nEn + '건은 번역이 원문과 맞지 않아(숫자가 다르거나 빠짐) 원문으로 보입니다.') + '</span>' : '') + '</p>';
   if (d.feeds && d.feeds.length) list.innerHTML += '<p class="fn" style="margin-top:6px">검색별: ' + d.feeds.map(f => fxEsc(f.name.replace(/ 뉴스$/, '')) + ' ' + (f.ok ? '기사 ' + f.raw + '건 중 ' + f.kept + '건' + (f.newest ? ' (가장 최근 ' + fxEsc(f.newest.slice(5).replace('-', '/')) + ')' : '') + (f.part ? ' (' + fxEsc(f.part) + ')' : '') : '받지 못함')).join(' · ') + '</p>';
   if (d.errors && d.errors.length) list.innerHTML += '<p class="fn" style="color:#fbbf24;margin-top:6px">일부 검색은 받지 못했습니다 (' + d.errors.map(fxEsc).join(' / ') + '). ' + (d.sources && d.sources.length ? fxEsc(d.sources.join('·')) + ' 결과만 보여 줍니다.' : '') + '</p>';
 }
@@ -6151,7 +6157,7 @@ function installPWA() {
   }
 }
 </script>
-<footer class="verline">화면 v435 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v436 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>

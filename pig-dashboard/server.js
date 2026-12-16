@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.26.0
+// server.js - 수안푸드 지육가 대시보드 v3.27.0
+// v3.27.0: 수출국 위험 뉴스 영문 제목을 Gemini 로 한국어 번역(i.ko, 원문 숫자가 번역에 다 있어야 씀, 한 번 번역한 제목은 기억), 화면에 번역 + 원문
 // v3.26.0: 국내 지육가 — 오늘 경매가 진행 중(두수가 앞 경매일의 절반 미만)이면 앞 경매일 확정 값을 대표로, 오늘 값은 '진행 중'으로 따로 · AI 분석 결과에 분석 시각 · 위험 뉴스 일부 검색을 못 받으면 20분 뒤 다시 · CME 선물 현재가에 거래일(전일 종가로 대신하지 않음)
 // v3.25.6: 국내 지육가를 일별 표로 채울 때 3초까지만 기다림(ekapepia 가 막히면 숫자 카드가 십수 초 멈추던 것)
 // v3.25.5: ekapepia 국내 지육가 = '등외제외' 줄의 전국(제주제외) 가격, 날짜는 쪽 안 자료(ymd) — 3.25.1~4 의 첫 줄(1+등급) 가격을 바로잡음, 진단 로그 뺌
@@ -1926,6 +1927,59 @@ function parseRiskRss(xml, lang, nowMs, st) {
   }
   return out;
 }
+// ── v3.27.0 수출국 위험 뉴스 영문 제목 → 한국어 (Gemini) ──
+//  한글이 없는 제목만. 한 번 번역한 제목은 기억(RISK_TR, 서버가 켜져 있는 동안). 화면에는 번역과 원문을 함께 보임.
+//  원문의 숫자(날짜·건수·%)가 번역에 모두 있어야 씀 — 없으면 그 번역은 버리고 원문만(잘못 옮긴 숫자가 보이지 않게)
+const RISK_TR = new Map(), RISK_TR_BAD = new Map();   // 번역이 원문과 맞지 않았던 제목 → 횟수 (모두 두 번까지만 시도)
+const RISK_TR_CFG = { batch: 40, timeoutMs: 60000, waitMs: 20000, max: 3000 };
+const riskTrNeeds = t => /[A-Za-z]{3}/.test(String(t || '')) && !/[가-힣]/.test(String(t || ''));
+function riskTrNumsOk(src, ko) {
+  const nums = x => (String(x).match(/\d+(?:[.,]\d+)*/g) || []).map(n => n.replace(/,/g, ''));
+  const have = nums(ko);
+  return nums(src).every(n => { const i = have.indexOf(n); if (i < 0) return false; have.splice(i, 1); return true; });
+}
+function riskTrPrompt(titles) {
+  return '다음은 냉동 돼지고기 수입 회사가 보는 해외 뉴스 제목입니다. 각 제목을 자연스러운 한국어 뉴스 제목으로 옮기세요.\n' +
+    '규칙:\n- 뜻을 더하거나 빼지 말고, 설명·추측을 덧붙이지 말 것.\n- 숫자·날짜·퍼센트는 원문의 아라비아 숫자 그대로 쓸 것.\n' +
+    '- 나라·지역 이름은 한국어로(Spain 스페인, Catalonia 카탈루냐, Brandenburg 브란덴부르크). 회사·기관 이름은 잘 알려진 한국어 표기가 없으면 원문 그대로.\n' +
+    '- African swine fever(ASF) = 아프리카돼지열병(ASF), foot-and-mouth disease = 구제역, tariff = 관세, ban = 금지, pork = 돼지고기, hog = 돼지.\n' +
+    '- 결과는 JSON 배열 하나만: [{"i":번호,"ko":"번역"}] (다른 글 없이)\n\n제목:\n' + titles.map((t, i) => i + '. ' + t).join('\n');
+}
+function riskTrParse(text, n) {
+  const t = String(text || ''), a = t.indexOf('['), b = t.lastIndexOf(']');
+  if (a < 0 || b <= a) return null;
+  try { const arr = JSON.parse(t.slice(a, b + 1)); return Array.isArray(arr) ? arr.filter(x => x && Number.isInteger(x.i) && x.i >= 0 && x.i < n && typeof x.ko === 'string' && x.ko.trim()) : null; } catch (e) { return null; }
+}
+// items 를 고쳐 씀(i.ko). 결과 { ok, fresh, known, dropped, model, error }
+async function riskTranslate(items, gem) {
+  const st = { ok: true, fresh: 0, known: 0, dropped: 0, model: '', error: '' };
+  const need = [];
+  for (const it of items) {
+    if (!riskTrNeeds(it.title)) continue;
+    if (RISK_TR.has(it.title)) { it.ko = RISK_TR.get(it.title); st.known++; } else if ((RISK_TR_BAD.get(it.title) || 0) < 2 && !need.includes(it.title)) need.push(it.title);
+  }
+  if (!need.length) return st;
+  if (!gem && !process.env.GEMINI_API_KEY) return Object.assign(st, { ok: false, error: 'GEMINI_API_KEY 없음' });
+  try {
+    for (let k = 0; k < need.length; k += RISK_TR_CFG.batch) {
+      const part = need.slice(k, k + RISK_TR_CFG.batch);
+      const r = await (gem || callGemini)(riskTrPrompt(part), { kind: 'ocr', temperature: 0, timeoutMs: RISK_TR_CFG.timeoutMs, maxOutputTokens: 8192 });
+      st.model = r.model || st.model;
+      const arr = riskTrParse(r.text, part.length);
+      if (!arr) throw new Error('번역 결과를 읽지 못함');
+      const got = new Set(arr.map(x => x.i));
+      part.forEach((t, i) => { if (!got.has(i)) RISK_TR_BAD.set(t, (RISK_TR_BAD.get(t) || 0) + 1); });
+      for (const x of arr) {
+        const src = part[x.i], ko = x.ko.trim().slice(0, 300);
+        if (!riskTrNumsOk(src, ko)) { st.dropped++; RISK_TR_BAD.set(src, (RISK_TR_BAD.get(src) || 0) + 1); continue; }
+        if (RISK_TR.size >= RISK_TR_CFG.max) RISK_TR.delete(RISK_TR.keys().next().value);
+        RISK_TR.set(src, ko); st.fresh++;
+      }
+    }
+  } catch (e) { Object.assign(st, { ok: false, error: String(e.message || e).slice(0, 200) }); }
+  for (const it of items) if (!it.ko && RISK_TR.has(it.title)) it.ko = RISK_TR.get(it.title);
+  return st;
+}
 async function fetchRiskNews() {
   const c = aCache.get('risk_news');
   if (c && Date.now() - c.ts < 3 * 3600000) return c.data;
@@ -1980,6 +2034,13 @@ async function fetchRiskNews() {
   }
   const data = { items: items.slice(0, 40), total: items.length, counts, errors, fetchedAt: kstNow(), source: ok.join(' · ') + ' 검색 (RSS)', sources: ok, windowDays: 30, newest: items.length ? items[0].date : '', feeds: gfeeds };
   console.log('[risk-news] 합계 ' + items.length + '건, 가장 최근 기사 ' + (data.newest || '없음') + (errors.length ? ' · 받지 못함: ' + errors.join(' / ') : ''));
+  // v3.27.0 영문 제목 번역: 20초까지 기다리고, 더 걸리면 그대로 보내고 끝나는 대로 같은 자료에 채움(다음 요청부터 보임)
+  data.tr = { ok: true, pending: true };
+  const trP = riskTranslate(data.items).then(st => {
+    data.tr = { ok: st.ok, error: st.error || '', model: st.model || '', dropped: st.dropped };
+    console.log('[risk-news] 제목 번역: ' + (st.ok ? '새로 ' + st.fresh + '건' + (st.model ? '(' + st.model + ')' : '') + ', 기억한 것 ' + st.known + '건' + (st.dropped ? ', 숫자가 원문과 달라 버림 ' + st.dropped + '건' : '') : '실패 — ' + st.error));
+  });
+  await Promise.race([trP, new Promise(r => setTimeout(r, RISK_TR_CFG.waitMs))]);
   // v3.26.0 일부 검색(대개 Google 503)을 못 받았으면 3시간이 아니라 20분 뒤 다시 받음 — 기사 몇 건만 오래 보이지 않게
   aCache.set('risk_news', { data, ts: errors.length ? Date.now() - (3 * 3600000 - 20 * 60000) : Date.now() });
   return data;
@@ -2251,7 +2312,7 @@ app.get('/api/freshness', async (req, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.26.0' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.27.0' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -3812,7 +3873,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.26.0', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.27.0', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -4029,7 +4090,7 @@ app.use((err, req, res, next) => {
 // 테스트에서 불러다 쓸 수 있게 내보냄 (npm start → node server.js 일 때만 실제로 서버를 켬)
 module.exports = {
   app, aCache,
-  _test: { fxForecastRange, lcValidDoc, LC_MAX_ROWS, FILE_KS, prioHedge, HEDGE, IT_JOBS, geminiThinking, GEMINI_CHAINS, geminiChain, geminiAvailable, geminiPick, GEM_LIST, callGemini, parseNaverFxItems, fxPickBasis, naverFxLatest, naverFxHistoryCrawl, naverFxRowsSince, fetchNaverRaw, fetchNaverJson, FX_SOURCES, FX_RETRY, FX_DEBUG, FX_CFG, TIMING_CFG, fetchFxHistory, parseKamisCuts, getKamisCuts, kamisCutsState, kamisCutsText, KAMIS_CUTS, fetchEuPigPrices, parseEuPig, euYmd, euPrice, EU_PIG_ENDPOINTS, pdfTextItems, parseEuPdfPages, fetchEuPigFromPdf, EU_PDF_URL, ocrCalls, OCR_PROMPT, parseRiskRss, riskTag, riskLink, fetchRiskNews, RISK_FEEDS, RISK_RETRY, dataFreshness, FRESH_CFG, freshLog, getFreshness, fetchEkapepiaCurrent, getCurrentPrices, ekaRep, ekaJson, kamisWithDate, yahooCurrent, aiEndpoint, kpTxt, parseCustomsXml, fetchCustomsPork, customsText, ymShift, parseYahooIntraday, fxIntraday, fxRatesAll, naverBondLatest, fxBonds, parseNaverMainNews, parseNewsObjects, parseNewsAnchors, parseStockNaverNews, newsWhen, NEWS_SOURCES, fxNews, buildFxPrompt,
+  _test: { fxForecastRange, lcValidDoc, LC_MAX_ROWS, FILE_KS, prioHedge, HEDGE, IT_JOBS, geminiThinking, GEMINI_CHAINS, geminiChain, geminiAvailable, geminiPick, GEM_LIST, callGemini, parseNaverFxItems, fxPickBasis, naverFxLatest, naverFxHistoryCrawl, naverFxRowsSince, fetchNaverRaw, fetchNaverJson, FX_SOURCES, FX_RETRY, FX_DEBUG, FX_CFG, TIMING_CFG, fetchFxHistory, parseKamisCuts, getKamisCuts, kamisCutsState, kamisCutsText, KAMIS_CUTS, fetchEuPigPrices, parseEuPig, euYmd, euPrice, EU_PIG_ENDPOINTS, pdfTextItems, parseEuPdfPages, fetchEuPigFromPdf, EU_PDF_URL, ocrCalls, OCR_PROMPT, parseRiskRss, riskTag, riskLink, fetchRiskNews, RISK_FEEDS, RISK_RETRY, dataFreshness, FRESH_CFG, freshLog, getFreshness, fetchEkapepiaCurrent, getCurrentPrices, ekaRep, ekaJson, kamisWithDate, yahooCurrent, aiEndpoint, kpTxt, riskTranslate, riskTrNumsOk, riskTrParse, RISK_TR, RISK_TR_BAD, parseCustomsXml, fetchCustomsPork, customsText, ymShift, parseYahooIntraday, fxIntraday, fxRatesAll, naverBondLatest, fxBonds, parseNaverMainNews, parseNewsObjects, parseNewsAnchors, parseStockNaverNews, newsWhen, NEWS_SOURCES, fxNews, buildFxPrompt,
            naverFxDailySince, fxDailyProblems, fxMonthlyFromDaily, getFxMonthly,
            getHistory, getCurrentPrices, analyzeImportTiming, buildTimingPrompt, buildPigPrompt, buildMarketPrompt,
            sanitizeItemsPayload, buildItemsPrompt, callGemini, histCache,
@@ -4039,7 +4100,7 @@ module.exports = {
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.26.0 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.27.0 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {
