@@ -38,6 +38,7 @@
 - `pig-dashboard/public/index.html`: 화면 전체(한 파일).
   - 화면 색·글자 크기(v438): 설정에서 밝게(기본)·어둡게·기기 설정 따름, 글자 작게·보통·크게·아주 크게. 이 기기에만 저장(`localStorage` `suan_ui` {theme, fs}), PC·휴대폰 따로. `<head>` 맨 앞 스크립트가 그리기 전에 `html[data-theme]`·`html[data-fs]`·`color-scheme`·theme-color 를 정함. 글자 크기는 html font-size(13·14·16·18px)라 rem 으로 적은 글자·AI 분석 글(`--ai`)이 함께 바뀜(예전 가−/가+ 는 없앰).
   - CSS 구조(v438): `@media (min-width:641px)` 안에는 **배치만**(크기·여백·글자 크기), 밝은 화면 **색은** `:where([data-theme=light]) 선택자` 로 폭과 관계없이(`:where` 라 우선순위는 그대로). `@media (max-width:640px)` 안의 색은 `:where([data-theme=dark|light])` 로 나눔. 기본(미디어 밖) 규칙 = 어두운 화면. 새 화면 요소를 만들면 어두운 색(기본)과 `:where([data-theme=light])` 밝은 색을 함께 적는다. 차트 색은 `tc()`(LT = 밝은 화면), 화면 색을 바꾸면 `uiRetheme` 이 그린 차트 색도 바로 바꿈(다시 열지 않음).
+  - 아이폰 가장자리(v438): viewport-fit=cover, 머리글·`.page` 좌우 여백 = max(기존 값, env(safe-area-inset-*)), 아래 메뉴·창은 safe-area-inset-bottom 만큼 띄움. 예전 AI 글자 크기(`suan_ai_fs`)는 `suan_ui` 가 없을 때 한 번 글자 크기로 옮김.
   - 메뉴(v438): PC 는 머리글 탭 + 설정 단추(톱니, 오른쪽 위 설정 창). 휴대폰은 아래 메뉴 `.bnav` 타이밍·시장·품목·무역·전체, '전체'(`#allm` dialog)에 화면 5개·보고서 주간/월간/연간·설정·자료 상태(`freshGo`). 설정 창 `#uip`(휴대폰은 아래에서 올라오는 창, 전체 메뉴로 돌아가는 뒤로 단추). 지금 화면 표시는 `switchTab` → `bnSync`(환율·보고서는 '전체').
   - 자료 상태(v434, 수입 타이밍 오른쪽 칸): `/api/freshness` 12줄(초록·노랑·빨강·회색, 늦은 줄을 누르면 그 화면), 머리글 '늦은 자료 N'(늦거나 못 받은 자료가 있을 때만, 누르면 자료 상태로). 로그인 확인(`GATE.done`)이 끝나고 로그인했을 때만 부름. 위험 뉴스 카드는 점검이 노랑이면 '최신인지 확인 필요', 시장 뉴스 태그는 가장 최근 기사 날짜(3일 넘으면 노랑).
   - 첫 화면은 로그인 화면이다. 마지막에 본 탭을 기억한다.

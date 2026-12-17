@@ -6,6 +6,10 @@
 // v438 화면 색·글자 크기: 이 기기에 저장(suan_ui), 화면을 그리기 전에 적용. 화면 색 기본 = 밝게 (PC·휴대폰 같게)
 (function () {
   var u = {}; try { u = JSON.parse(localStorage.getItem('suan_ui') || '{}') || {}; } catch (e) { u = {}; }
+  try {   // 예전 AI 글자 크기(가−/가+: 0 작게 · 1 보통 · 2 크게 · 3 아주 크게)를 고른 적이 있으면 글자 크기로 이어 씀
+    var o = localStorage.getItem('suan_ai_fs');
+    if (o !== null && !localStorage.getItem('suan_ui')) { u = { theme: 'light', fs: ['s', 'm', 'l', 'xl'][+o] || 'm' }; localStorage.setItem('suan_ui', JSON.stringify(u)); }
+  } catch (e) {}
   var t = (u.theme === 'dark' || u.theme === 'system') ? u.theme : 'light';
   var fs = ({ s: 1, m: 1, l: 1, xl: 1 })[u.fs] ? u.fs : 'm';
   var dark = t === 'dark';
@@ -18,7 +22,7 @@
     '<meta name="apple-mobile-web-app-status-bar-style" content="' + (dark ? 'black' : 'default') + '">');
 })();
 </script>
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate, max-age=0">
   <!-- PWA -->
   <link rel="manifest" href="/manifest.webmanifest">
@@ -1031,6 +1035,7 @@ html[data-fs=s]{font-size:13px}html[data-fs=l]{font-size:16px}html[data-fs=xl]{f
   .bnav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:150;background:#0e1520;border-top:1px solid #243041;padding:4px 2px calc(4px + env(safe-area-inset-bottom))}
   footer.verline{padding-bottom:calc(88px + env(safe-area-inset-bottom))}   /* 맨 아래 글이 아래 메뉴에 가리지 않게 */
   .logo{white-space:nowrap}
+  html[data-fs=l] .rul .fb,html[data-fs=xl] .rul .fb{font-size:10.5px}   /* 예상 범위 칸은 좁아 글자를 키우면 잘림 (같은 값이 아래 '2~3개월 뒤'에 있음) */
   html[data-fs=l] .live,html[data-fs=xl] .live{display:none}   /* 글자를 키우면 머리글 자리가 모자라 LIVE 표시는 뺌 */
   html[data-fs=l] .cond li,html[data-fs=xl] .cond li{flex-wrap:wrap}html[data-fs=l] .cond .cn,html[data-fs=xl] .cond .cn{min-width:9em}html[data-fs=l] .cond .cv,html[data-fs=xl] .cond .cv{margin-left:auto}
 }
@@ -1109,6 +1114,10 @@ dialog.sheet::backdrop{background:rgba(5,8,13,.55)}
 :where([data-theme=light]) .uifs{background:#EEF1F4;border-color:#E2E6EB}
 :where([data-theme=light]) .uifs label{color:#3D4651}
 :where([data-theme=light]) .uifs label:has(input:checked){background:#FFFFFF;color:#121519;box-shadow:0 0 0 2px #B07A35}
+/* 아이폰 화면 가장자리(가로 화면의 노치·홈 표시줄) 피하기: viewport-fit=cover 와 함께. 다른 기기는 env()=0 이라 그대로 */
+header{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+@media (min-width:641px){header{padding-left:max(32px,env(safe-area-inset-left));padding-right:max(32px,env(safe-area-inset-right))}.page{padding-left:max(32px,env(safe-area-inset-left));padding-right:max(32px,env(safe-area-inset-right))}}
+@media (max-width:640px){.page{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}}
 </style>
 </head>
 <body>
