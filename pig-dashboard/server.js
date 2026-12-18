@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.27.1
+// server.js - 수안푸드 지육가 대시보드 v3.28.0
+// v3.28.0: 무역 판매가 예측 — 신용장 업체 원산지 찾기(Google·Bing·Yahoo·네이버, /api/lc/origin, 로그 [lc-origin]), 신용장 자료에 판매가 기준(ranges)·업체 원산지(origins)
 // v3.27.1: AI 분석 문체 규칙(AI_STYLE: 보고서 문체, 구어체·비유·질문형 제목 금지), 판정 근거의 구어 문구 두 곳(린호그 보통~저가, 10월 계절)을 평이한 말로
 // v3.27.0: 수출국 위험 뉴스 영문 제목을 Gemini 로 한국어 번역(i.ko, 원문 숫자가 번역에 다 있어야 씀, 한 번 번역한 제목은 기억), 화면에 번역 + 원문
 // v3.26.0: 국내 지육가 — 오늘 경매가 진행 중(두수가 앞 경매일의 절반 미만)이면 앞 경매일 확정 값을 대표로, 오늘 값은 '진행 중'으로 따로 · AI 분석 결과에 분석 시각 · 위험 뉴스 일부 검색을 못 받으면 20분 뒤 다시 · CME 선물 현재가에 거래일(전일 종가로 대신하지 않음)
@@ -2313,7 +2314,7 @@ app.get('/api/freshness', async (req, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.27.1' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.28.0' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -3773,6 +3774,16 @@ function lcValidDoc(d) {
   if (!lcStrMap(d.invBmap, 300, v => lcStr(v, 60) && v.trim() !== '')) return '재고 업체 짝 형식이 맞지 않습니다';
   if (!lcStrMap(d.imap, 2000, v => lcStr(v, 60) && v.trim() !== '')) return '단가표 품목 짝 형식이 맞지 않습니다';
   if (!lcStrMap(d.sale, 500, v => lcFin(v, 1, 1e6))) return '직접 넣은 판매가 형식이 맞지 않습니다';
+  // v3.28.0 판매가 기준(원산지 × 품목 × 등급 → 아래값·위값, 정한 날) · 업체 원산지(사람이 확인한 나라, 업체 기본 등급)
+  if (d.ranges != null) {
+    if (!Array.isArray(d.ranges) || d.ranges.length > 300) return '판매가 기준이 너무 많습니다 (300개까지)';
+    for (const g of d.ranges) {
+      if (!g || typeof g !== 'object' || Array.isArray(g) || !lcStr(g.o, 30) || !g.o.trim() || !lcStr(g.it, 60) || !g.it.trim() || !['', '세보', '베요타'].includes(g.g == null ? '' : g.g)) return '판매가 기준 형식이 맞지 않습니다 (원산지·품목·등급)';
+      if (!lcFin(g.lo, 1, 1e6) || !lcFin(g.hi, 1, 1e6) || g.lo > g.hi) return '판매가 기준의 아래값·위값이 맞지 않습니다 (' + g.o + ' ' + g.it + ')';
+      if (!lcYmd(g.on) || !g.on) return '판매가 기준을 정한 날이 맞지 않습니다';
+    }
+  }
+  if (!lcStrMap(d.origins, 300, v => v && typeof v === 'object' && !Array.isArray(v) && (v.c == null || (lcStr(v.c, 30) && v.c.trim() !== '')) && ['', '세보', '베요타'].includes(v.g == null ? '' : v.g) && lcYmd(v.on) && (v.how == null || ['search', 'manual'].includes(v.how)) && (v.c != null || v.g))) return '업체 원산지 형식이 맞지 않습니다';
   if (d.fileTotal != null && (typeof d.fileTotal !== 'object' || !lcStr(d.fileTotal.label, 40) || !lcFin(d.fileTotal.value, -1e14, 1e14))) return '엑셀 총계 형식이 맞지 않습니다';
   const f = d.file;
   if (f != null && (typeof f !== 'object' || Array.isArray(f) || !lcStr(f.name, 120) || !(f.fileId == null || (lcStr(f.fileId, 20) && /^\d+$/.test(f.fileId))) || !(f.sheet == null || lcStr(f.sheet, 60)) || !(f.origWhy == null || lcStr(f.origWhy, 200)))) return '파일 정보 형식이 맞지 않습니다';
@@ -3850,6 +3861,224 @@ app.post('/api/lc/restore', async (req, res) => {
   } catch (e) { res.status(500).json(teamFailMsg(e)); }
 });
 
+// ── v3.28.0 무역: 신용장 업체 원산지 찾기 ─────────────────────
+// 신용장에는 나라 표시가 없어 업체 이름으로 찾는다: Google(Gemini 의 Google 검색 근거) · Bing · Yahoo · 네이버
+// 찾은 나라는 '제안'일 뿐 — 화면에서 사람이 [맞음]을 눌러야 신용장 자료(origins)에 들어가 계산에 쓰인다. 검색 결과는 team_shared k='lcorg' 에 따로 보관
+const LCORG_DOC = 'lcorg';
+const LCORG_MAX = 300;
+// 업체 이름(검색·짝 맞춤용 열쇠): 업체 칸 → 엑셀 묶음 순서로, 영문이 있으면 영문 부분만 (BONAREA백 → BONAREA, 듀브래톤/DUBRETON → DUBRETON). 화면의 lcSupKey 와 같아야 함 (시험 lc_org_unit)
+function lcSupKey(row) {
+  for (const s of [row && row.brand, row && row.grp]) {
+    const t = String(s == null ? '' : s).trim(); if (!t) continue;
+    const m = t.match(/[A-Za-z][A-Za-z0-9&.' -]*[A-Za-z0-9]|[A-Za-z]{2,}/);
+    if (m) return m[0].trim().replace(/\s+/g, ' ').toUpperCase();
+  }
+  const t = String((row && (row.brand || row.grp)) || '').trim();
+  return t ? t.replace(/\s+/g, ' ') : '';
+}
+// 나라 이름표: 한국어 이름 ← 영문·한글·지역 이름 (검색 결과 글에서 셈)
+const LCORG_COUNTRIES = [
+  ['스페인', /\b(spain|spanish|espa[ñn]a|catalonia|catalu[ñn]a|catalan|barcelona|salamanca|segovia|murcia|arag[oó]n|galicia|extremadura|guijuelo|andalusia)\b|스페인|카탈루냐|바르셀로나/gi],
+  ['독일', /\b(germany|german|deutschland|bavaria|westphalia|lower saxony)\b|독일/gi],
+  ['네덜란드', /\b(netherlands|dutch|holland)\b|네덜란드/gi],
+  ['덴마크', /\b(denmark|danish|jutland)\b|덴마크/gi],
+  ['포르투갈', /\b(portugal|portuguese)\b|포르투갈/gi],
+  ['폴란드', /\b(poland|polish|polska)\b|폴란드/gi],
+  ['오스트리아', /\b(austria|austrian)\b|오스트리아/gi],
+  ['벨기에', /\b(belgium|belgian)\b|벨기에/gi],
+  ['프랑스', /\b(france|french)\b|프랑스/gi],
+  ['이탈리아', /\b(italy|italian)\b|이탈리아/gi],
+  ['아일랜드', /\b(ireland|irish)\b|아일랜드/gi],
+  ['헝가리', /\b(hungary|hungarian)\b|헝가리/gi],
+  ['핀란드', /\b(finland|finnish)\b|핀란드/gi],
+  ['스웨덴', /\b(sweden|swedish)\b|스웨덴/gi],
+  ['영국', /\b(united kingdom|britain|british)\b|영국/gi],
+  ['미국', /\b(united states|u\.s\.a?\.|usa|american)\b|미국/gi],
+  ['캐나다', /\b(canada|canadian|quebec|qu[ée]bec|ontario|manitoba|alberta)\b|캐나다/gi],
+  ['멕시코', /\b(mexico|mexican)\b|멕시코/gi],
+  ['칠레', /\b(chile|chilean)\b|칠레/gi],
+  ['브라질', /\b(brazil|brazilian|brasil)\b|브라질/gi],
+  ['호주', /\b(australia|australian)\b|호주/gi],
+];
+const LCORG_NAMES = LCORG_COUNTRIES.map(x => x[0]);
+// 나라 이름 하나로 맞추기 (Gemini 답 등): 한국어 이름 그대로이거나 이름표에 걸리면 그 나라
+function lcOrgCountryOf(s) {
+  const t = String(s == null ? '' : s).trim(); if (!t) return null;
+  if (LCORG_NAMES.includes(t)) return t;
+  for (const [ko, re] of LCORG_COUNTRIES) { re.lastIndex = 0; if (re.test(t)) { re.lastIndex = 0; return ko; } }
+  return null;
+}
+// 검색 결과 글들(texts) → 나라 세기. 결과 2개 이상에 나오고 다음 나라의 2배 이상일 때만 그 나라
+function lcOrgVote(texts) {
+  const cnt = new Map();
+  texts.forEach(tx => {
+    const seen = new Set();
+    LCORG_COUNTRIES.forEach(([ko, re]) => { re.lastIndex = 0; if (re.test(tx)) seen.add(ko); re.lastIndex = 0; });
+    seen.forEach(ko => cnt.set(ko, (cnt.get(ko) || 0) + 1));
+  });
+  const list = Array.from(cnt.entries()).sort((a, b) => b[1] - a[1]);
+  const top = list[0], second = list[1];
+  if (!top) return { c: null, why: '결과에 나라 이름이 없음', counts: [] };
+  if (top[1] < 2) return { c: null, why: '나라가 결과 한 개에만 나옴 (' + top[0] + ')', counts: list.slice(0, 3) };
+  if (second && top[1] < second[1] * 2) return { c: null, why: '나라가 엇갈림 (' + list.slice(0, 3).map(x => x[0] + ' ' + x[1]).join(' · ') + ')', counts: list.slice(0, 3) };
+  return { c: top[0], why: '', counts: list.slice(0, 3) };
+}
+const lcOrgStrip = s => String(s == null ? '' : s).replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+const LCORG_UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', 'Accept-Language': 'ko-KR,ko;q=0.9,en;q=0.8' };
+async function lcOrgGet(url, opts, fetcher) {
+  const f = fetcher || ((u, o) => fetch(u, o));
+  const r = await f(url, Object.assign({ headers: LCORG_UA, signal: AbortSignal.timeout(12000) }, opts || {}));
+  const text = await r.text();
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return text;
+}
+// Google: Gemini 의 Google 검색 근거(grounding). 근거 링크가 없으면 나라를 쓰지 않음
+async function lcOrgGoogle(name, fetcher) {
+  const KEY = process.env.GEMINI_API_KEY;
+  if (!KEY) return { s: 'Google', c: null, why: 'GEMINI_API_KEY 없음', links: [] };
+  const models = geminiPick(geminiChain('ocr'), await geminiAvailable(fetcher)).slice(0, 3);
+  const prompt = '돼지고기를 한국에 수출하는 업체(또는 브랜드) "' + name + '"는 어느 나라 업체입니까? Google 검색 결과에 근거해, 이 업체가 수출하는 돼지고기를 생산하는 나라를 찾으세요.\n' +
+    '반드시 JSON 한 줄로만 답하세요: {"country":"나라 이름(한국어)","company":"찾은 회사 정식 이름","evidence":"근거 한 문장"}\n근거를 찾지 못했거나 같은 이름의 다른 회사뿐이면 country 를 "" 로 두세요. 짐작하지 마세요.';
+  const errs = [];
+  const f = fetcher || ((u, o) => fetch(u, o));
+  for (const model of models) {
+   let think = geminiThinking(model, 'low');
+   for (let k = 0; k < 2; k++) {
+    try {
+      const r = await f(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${KEY}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: Object.assign({ temperature: 0, maxOutputTokens: 4096 }, think ? { thinkingConfig: think } : {}) }),
+        signal: AbortSignal.timeout(60000),
+      });
+      const d = await r.json();
+      if (!r.ok) { const m = String(d?.error?.message || r.status); if (r.status === 400 && think && /thinking/i.test(m)) { think = null; continue; } errs.push(model + ': ' + m.slice(0, 120)); break; }
+      const cand = d.candidates?.[0] || {};
+      const text = (cand.content?.parts || []).map(p => p?.text || '').join('').trim();
+      const chunks = (cand.groundingMetadata?.groundingChunks || []).map(c => c && c.web).filter(w => w && w.uri);
+      const links = chunks.slice(0, 4).map(w => ({ t: String(w.title || '').slice(0, 80), u: String(w.uri).slice(0, 600) }));
+      let j = null; const m = text.match(/\{[\s\S]*\}/); if (m) { try { j = JSON.parse(m[0]); } catch (e) {} }
+      if (!j) return { s: 'Google', c: null, why: '답을 읽지 못함', links: links, model: model };
+      const c = lcOrgCountryOf(j.country);
+      if (!chunks.length) return { s: 'Google', c: null, why: '검색 근거 링크가 없음' + (j.country ? ' (답: ' + String(j.country).slice(0, 20) + ')' : ''), links: [], model: model };
+      if (!c) return { s: 'Google', c: null, why: j.country ? '나라 이름을 알아보지 못함: ' + String(j.country).slice(0, 20) : '근거를 찾지 못함', links: links, model: model };
+      return { s: 'Google', c: c, why: '', note: String(j.company || '').slice(0, 80), ev: String(j.evidence || '').slice(0, 200), links: links, model: model };
+    } catch (e) { errs.push(model + ': ' + (e.name === 'TimeoutError' ? '응답 시간 초과' : e.message).slice(0, 120)); break; }
+   }
+  }
+  return { s: 'Google', c: null, why: '검색 실패: ' + (errs.join(' / ') || '쓸 수 있는 모델 없음'), links: [] };
+}
+// Bing: 웹 검색 RSS
+async function lcOrgBing(name, fetcher) {
+  try {
+    const xml = await lcOrgGet('https://www.bing.com/search?format=rss&count=20&q=' + encodeURIComponent('"' + name + '" pork'), null, fetcher);
+    const items = (xml.match(/<item>[\s\S]*?<\/item>/g) || []).map(it => ({ t: lcOrgStrip((it.match(/<title>([\s\S]*?)<\/title>/) || [])[1]), u: lcOrgStrip((it.match(/<link>([\s\S]*?)<\/link>/) || [])[1]), d: lcOrgStrip((it.match(/<description>([\s\S]*?)<\/description>/) || [])[1]) }));
+    if (!items.length) return { s: 'Bing', c: null, why: '검색 결과 없음', links: [], n: 0 };
+    const v = lcOrgVote(items.map(x => x.t + ' ' + x.d));
+    return { s: 'Bing', c: v.c, why: v.why, links: items.slice(0, 3).map(x => ({ t: x.t.slice(0, 80), u: x.u.slice(0, 600) })), n: items.length };
+  } catch (e) { return { s: 'Bing', c: null, why: '검색 실패: ' + e.message.slice(0, 100), links: [] }; }
+}
+// Yahoo: 검색 결과 쪽(HTML)에서 제목·요약 글
+async function lcOrgYahoo(name, fetcher) {
+  try {
+    const html = await lcOrgGet('https://search.yahoo.com/search?n=20&p=' + encodeURIComponent('"' + name + '" pork'), null, fetcher);
+    const blocks = html.split(/<li[^>]*>\s*<div[^>]*class="[^"]*\balgo\b/).slice(1);
+    const items = blocks.map(b => ({ t: lcOrgStrip((b.match(/<h3[^>]*>([\s\S]*?)<\/h3>/) || [])[1]), u: ((b.match(/<a[^>]+href="([^"]+)"/) || [])[1] || '').slice(0, 600), d: lcOrgStrip((b.match(/class="[^"]*compText[^"]*"[^>]*>([\s\S]*?)<\/div>/) || [])[1]) })).filter(x => x.t);
+    if (!items.length) return { s: 'Yahoo', c: null, why: /captcha|consent|unusual traffic/i.test(html) ? '검색이 막힘 (확인 쪽)' : '검색 결과를 읽지 못함', links: [], n: 0 };
+    const v = lcOrgVote(items.map(x => x.t + ' ' + x.d));
+    return { s: 'Yahoo', c: v.c, why: v.why, links: items.slice(0, 3).map(x => ({ t: x.t.slice(0, 80), u: x.u })), n: items.length };
+  } catch (e) { return { s: 'Yahoo', c: null, why: '검색 실패: ' + e.message.slice(0, 100), links: [] }; }
+}
+// 네이버: 검색 API 키(Render 환경변수 NAVER_CLIENT_ID·NAVER_CLIENT_SECRET)가 있으면 API, 없으면 검색 결과 쪽(HTML)
+async function lcOrgNaver(name, fetcher) {
+  const q = name + ' 돼지고기';
+  try {
+    const id = process.env.NAVER_CLIENT_ID, sec = process.env.NAVER_CLIENT_SECRET;
+    if (id && sec) {
+      const t = await lcOrgGet('https://openapi.naver.com/v1/search/webkr.json?display=20&query=' + encodeURIComponent(q), { headers: Object.assign({}, LCORG_UA, { 'X-Naver-Client-Id': id, 'X-Naver-Client-Secret': sec }) }, fetcher);
+      const items = (JSON.parse(t).items || []).map(x => ({ t: lcOrgStrip(x.title), u: String(x.link || '').slice(0, 600), d: lcOrgStrip(x.description) }));
+      if (!items.length) return { s: '네이버', c: null, why: '검색 결과 없음', links: [], n: 0 };
+      const v = lcOrgVote(items.map(x => x.t + ' ' + x.d));
+      return { s: '네이버', c: v.c, why: v.why, links: items.slice(0, 3).map(x => ({ t: x.t.slice(0, 80), u: x.u })), n: items.length };
+    }
+    const html = await lcOrgGet('https://search.naver.com/search.naver?where=web&query=' + encodeURIComponent(q), null, fetcher);
+    const body = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ');
+    // 검색 결과 한 건씩: 제목 링크(class 에 title/link_tit) 주변 글
+    const parts = body.split(/<(?:li|div)[^>]*class="[^"]*(?:bx|total_wrap|api_txt_lines)[^"]*"/).slice(1).map(lcOrgStrip).filter(x => x.length >= 8 && x.toUpperCase().includes(name.toUpperCase().slice(0, 4)));
+    if (!parts.length) return { s: '네이버', c: null, why: /captcha|자동입력/i.test(html) ? '검색이 막힘 (확인 쪽)' : '업체 이름이 나온 결과 없음', links: [], n: 0 };
+    const v = lcOrgVote(parts.map(x => x.slice(0, 600)));
+    return { s: '네이버', c: v.c, why: v.why, links: [{ t: '네이버 검색: ' + q, u: 'https://search.naver.com/search.naver?query=' + encodeURIComponent(q) }], n: parts.length };
+  } catch (e) { return { s: '네이버', c: null, why: '검색 실패: ' + e.message.slice(0, 100), links: [] }; }
+}
+// 출처들 → 제안: 가장 많은 출처가 고른 나라. st = agree(2곳 이상 같고 다른 나라 없음) · mixed(엇갈림) · one(1곳) · none
+function lcOrgCombine(src) {
+  const by = new Map();
+  src.forEach(x => { if (x.c) by.set(x.c, (by.get(x.c) || 0) + 1); });
+  const list = Array.from(by.entries()).sort((a, b) => b[1] - a[1]);
+  if (!list.length) return { c: null, agree: 0, st: 'none' };
+  const [c, n] = list[0];
+  if (list.length > 1) return { c: list[1][1] === n ? null : c, agree: n, st: 'mixed', alt: list.map(x => x[0] + ' ' + x[1]).join(' · ') };
+  return { c: c, agree: n, st: n >= 2 ? 'agree' : 'one' };
+}
+async function lcOrgSearchOne(name, fetcher) {
+  const src = await Promise.all([lcOrgGoogle(name, fetcher), lcOrgBing(name, fetcher), lcOrgYahoo(name, fetcher), lcOrgNaver(name, fetcher)]);
+  const cb = lcOrgCombine(src);
+  console.log(`[lc-origin] ${name}: ` + src.map(x => x.s + ' ' + (x.c || '없음 (' + x.why + ')')).join(' · ') + ` → ${cb.c ? '제안 ' + cb.c + ' (' + cb.agree + '곳' + (cb.st === 'mixed' ? ', 엇갈림 ' + cb.alt : '') + ')' : cb.st === 'mixed' ? '엇갈림 ' + cb.alt : '찾지 못함'}`);
+  return Object.assign({ at: kstStamp(new Date()), src: src.map(x => ({ s: x.s, c: x.c || null, why: x.why || '', note: x.note || '', links: (x.links || []).filter(l => l && /^https?:\/\//i.test(String(l.u || ''))) })) }, cb);
+}
+async function lcOrgLoad() {
+  const r = (await teamQ('SELECT rev, body FROM team_shared WHERE k = $1', [LCORG_DOC])).rows[0];
+  let d = null; try { d = r ? JSON.parse(r.body) : null; } catch (e) {}
+  return { rev: r ? r.rev : 0, sug: d && d.sug && typeof d.sug === 'object' ? d.sug : {} };
+}
+let lcOrgLock = Promise.resolve();
+// 검색 결과를 합쳐 저장 (여러 요청이 겹쳐도 하나씩)
+function lcOrgSave(add) {
+  const job = lcOrgLock.then(async () => {
+    const cur = await lcOrgLoad();
+    const sug = Object.assign({}, cur.sug, add);
+    const keys = Object.keys(sug);
+    if (keys.length > LCORG_MAX) keys.sort((a, b) => String(sug[a].at || '') < String(sug[b].at || '') ? -1 : 1).slice(0, keys.length - LCORG_MAX).forEach(k => delete sug[k]);
+    const body = JSON.stringify({ v: 1, sug: sug });
+    await teamQ('INSERT INTO team_shared (k, rev, body, note, by_name) VALUES ($1, 1, $2, $3, $4) ON CONFLICT (k) DO UPDATE SET rev = team_shared.rev + 1, body = EXCLUDED.body, note = EXCLUDED.note, updated_at = now()',
+      [LCORG_DOC, body, '업체 원산지 검색 ' + Object.keys(sug).length + '곳', '검색']);
+    return sug;
+  });
+  lcOrgLock = job.catch(() => {});
+  return job;
+}
+const lcOrgNameOk = n => typeof n === 'string' && n.trim().length >= 2 && n.length <= 60;
+app.get('/api/lc/origin', async (req, res) => {
+  if (!teamAuth(req, res)) return;
+  res.setHeader('Cache-Control', 'no-store');
+  try { const d = await lcOrgLoad(); res.json({ ok: true, sug: d.sug, naver: !!(process.env.NAVER_CLIENT_ID && process.env.NAVER_CLIENT_SECRET) }); }
+  catch (e) { res.status(500).json(teamFailMsg(e)); }
+});
+// 업체 이름 몇 개씩 찾기 (화면이 남은 이름을 나눠 차례로 보냄 — 한 번에 4곳까지)
+app.post('/api/lc/origin/search', async (req, res) => {
+  const u = teamAuth(req, res); if (!u) return;
+  if (!teamSameOrigin(req)) return res.status(403).json({ ok: false, error: '다른 사이트에서 온 요청은 받지 않습니다' });
+  const names = Array.isArray(req.body && req.body.names) ? req.body.names.filter(lcOrgNameOk).map(n => n.trim()).slice(0, 4) : [];
+  if (!names.length) return res.status(400).json({ ok: false, error: '찾을 업체 이름이 없습니다' });
+  try {
+    const add = {};
+    for (const n of names) add[n] = await lcOrgSearchOne(n);
+    const sug = await lcOrgSave(add);
+    res.json({ ok: true, sug: sug, done: names });
+  } catch (e) { res.status(500).json(teamFailMsg(e)); }
+});
+// 서버 시작 때: 올라가 있는 신용장 업체 중 아직 찾지 않은 곳을 미리 찾아 둠 (배포 후 로그 [lc-origin] 으로 검색이 되는지 확인)
+async function lcOrgPreload() {
+  if (!teamEnabled().enabled) return;
+  try {
+    const doc = await lcGetDoc(), rows = doc.data && Array.isArray(doc.data.rows) ? doc.data.rows : [];
+    const names = Array.from(new Set(rows.map(lcSupKey).filter(lcOrgNameOk)));
+    const have = (await lcOrgLoad()).sug;
+    const todo = names.filter(n => !have[n]).slice(0, 30);
+    console.log(`[lc-origin] 신용장 업체 ${names.length}곳, 이미 찾음 ${names.length - todo.length}곳, 지금 찾을 곳 ${todo.length}곳`);
+    for (const n of todo) { const one = await lcOrgSearchOne(n); await lcOrgSave({ [n]: one }); await new Promise(z => setTimeout(z, 2500)); }
+  } catch (e) { console.warn('[lc-origin] 미리 찾기 실패: ' + e.message); }
+}
+
 // ── 정적 파일 ─────────────────────────────────────────
 app.get('/', (_, res) => res.redirect(302, '/pig'));
 
@@ -3877,7 +4106,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.27.1', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.28.0', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -4099,12 +4328,13 @@ module.exports = {
            getHistory, getCurrentPrices, analyzeImportTiming, buildTimingPrompt, buildPigPrompt, buildMarketPrompt,
            sanitizeItemsPayload, buildItemsPrompt, callGemini, histCache,
            teamParseUsers, teamToken, teamUserFrom, TEAM, TEAM_FAILS, teamValid, teamNote, teamLocked,
-           impNormTable, impChecks, impValidDoc, impSupply, IMP_PROMPT, impItem, FILES, filesGcSoon, impPromptText, itemsAnalysisHandler, itemsNumCheck, buildItemsPrompt, aiJobStart },
+           impNormTable, impChecks, impValidDoc, impSupply, IMP_PROMPT, impItem, FILES, filesGcSoon, impPromptText, itemsAnalysisHandler, itemsNumCheck, buildItemsPrompt, aiJobStart,
+           lcValidDoc, lcSupKey, lcOrgVote, lcOrgCombine, lcOrgCountryOf, lcOrgSearchOne, lcOrgGoogle, lcOrgBing, lcOrgYahoo, lcOrgNaver, lcOrgLoad, lcOrgSave, lcOrgPreload },
 };
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.27.1 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.28.0 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {
@@ -4114,7 +4344,8 @@ if (require.main === module) {
         getKamisCuts(), getHistory('USDKRW'), getHistory('EURKRW'),
         fetchRiskNews(),
       ]).then(rs => console.log(`✅ 프리로드: ${rs.filter(r=>r.status==='fulfilled').length}/${rs.length} 성공`))
-        .then(() => freshTick());   // v3.25.0 자료 신선도 첫 점검
+        .then(() => freshTick())   // v3.25.0 자료 신선도 첫 점검
+        .then(() => lcOrgPreload());   // v3.28.0 신용장 업체 원산지 미리 찾기
       setInterval(freshTick, FRESH_CFG.tickMs).unref();
     }, 2000);
   });
