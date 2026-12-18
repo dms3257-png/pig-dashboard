@@ -1940,7 +1940,7 @@ function renderTimingMain(json, uH) {
     const P = v => ((v - lo) / (hi - lo) * 100).toFixed(2) + '%', W = (x, y) => ((y - x) / (hi - lo) * 100).toFixed(2) + '%';
     const zone = now < a ? '유리' : now > b ? '부담' : now <= m ? '중심 아래' : '중심 위';
     const crx = json.criteria || {};
-    rul = '<div class="rul-h"><b>원/달러는 판정 기준의 어디쯤인가</b>' + (crx.expired ? '<span class="rul-old" style="color:#fbbf24;font-size:.74rem;font-weight:700;margin-left:6px">' + fxEsc(crx.setOn || '') + '에 정한 기준 · 검토일 ' + fxEsc(crx.reviewOn || '') + ' 지남</span>' : '') + '<span class="rul-lg"><span><i></i>지금</span>' + (prev ? '<span><i class="p"></i>' + prev.days + '일 전</span>' : '') + (hasFu ? '<span><i class="f"></i>2~3개월 뒤 예상</span>' : '') + '</span></div>' +
+    rul = '<div class="rul-h"><b>원/달러 판정 구간</b>' + (crx.expired ? '<span class="rul-old" style="color:#fbbf24;font-size:.74rem;font-weight:700;margin-left:6px">' + fxEsc(crx.setOn || '') + '에 정한 기준 · 검토일 ' + fxEsc(crx.reviewOn || '') + ' 지남</span>' : '') + '<span class="rul-lg"><span><i></i>지금</span>' + (prev ? '<span><i class="p"></i>' + prev.days + '일 전</span>' : '') + (hasFu ? '<span><i class="f"></i>2~3개월 뒤 예상</span>' : '') + '</span></div>' +
       '<div class="rul" role="img" aria-label="원/달러 ' + n1(now) + '원, 지금 ' + zone + ' 구간. 유리 ' + n1(a) + ' 중심 ' + n1(m) + ' 부담 ' + n1(b) + (prev ? ', ' + prev.days + '일 전 ' + n1(prev.v) : '') + (hasFu ? ', 2~3개월 뒤 예상 ' + n1(fu.low) + '~' + n1(fu.high) : '') + '">' +
       (hasFu ? '<div class="fb" style="left:' + P(+fu.low) + ';width:' + W(+fu.low, +fu.high) + '" title="2~3개월 뒤 예상 ' + n1(fu.low) + ' ~ ' + n1(fu.high) + '원">예상 ' + n0(fu.low) + ' ~ ' + n0(fu.high) + '</div>' : '') +
       '<div class="tr"><span class="z1" style="width:' + W(lo, a) + '"></span><span class="z2" style="width:' + W(a, b) + '"></span><span class="z3" style="flex:1"></span></div>' +
@@ -6644,7 +6644,7 @@ function installPWA() {
   <p class="uin">이 기기에만 저장됩니다. PC와 휴대폰은 따로 정합니다.</p>
   <button type="button" class="uirst" onclick="uiReset()">처음 설정으로 (밝게 · 보통)</button>
 </dialog>
-<footer class="verline">화면 v439 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v440 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>

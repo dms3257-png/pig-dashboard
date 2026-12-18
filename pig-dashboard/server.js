@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.27.0
+// server.js - 수안푸드 지육가 대시보드 v3.27.1
+// v3.27.1: AI 분석 문체 규칙(AI_STYLE: 보고서 문체, 구어체·비유·질문형 제목 금지), 판정 근거의 구어 문구 두 곳(린호그 보통~저가, 10월 계절)을 평이한 말로
 // v3.27.0: 수출국 위험 뉴스 영문 제목을 Gemini 로 한국어 번역(i.ko, 원문 숫자가 번역에 다 있어야 씀, 한 번 번역한 제목은 기억), 화면에 번역 + 원문
 // v3.26.0: 국내 지육가 — 오늘 경매가 진행 중(두수가 앞 경매일의 절반 미만)이면 앞 경매일 확정 값을 대표로, 오늘 값은 '진행 중'으로 따로 · AI 분석 결과에 분석 시각 · 위험 뉴스 일부 검색을 못 받으면 20분 뒤 다시 · CME 선물 현재가에 거래일(전일 종가로 대신하지 않음)
 // v3.25.6: 국내 지육가를 일별 표로 채울 때 3초까지만 기다림(ekapepia 가 막히면 숫자 카드가 십수 초 멈추던 것)
@@ -1576,7 +1577,7 @@ async function analyzeImportTiming() {
       analysis.push({ msg: `✅ CME Lean Hog ${lh}¢/lb — 역사적 저가. 지금 계약 후 2~3달 수령 시 가격 상승 전 매입` });
     } else if (lh < cfg.lh.low) {
       signals.buy += 1;
-      analysis.push({ msg: `🟡 CME Lean Hog ${lh}¢/lb — 보통~저가. 괜찮은 진입 시점` });
+      analysis.push({ msg: `🟡 CME Lean Hog ${lh}¢/lb — 보통~저가 구간` });
     } else if (lh > cfg.lh.high) {
       signals.wait += 2;
       analysis.push({ msg: `⚠️ CME Lean Hog ${lh}¢/lb — 고가권. 조정 후 매입 검토` });
@@ -1605,7 +1606,7 @@ async function analyzeImportTiming() {
     7:'복날 특수 → 8월까지 강세 지속',
     8:'여름 성수기 마무리 → 추석 준비 시작',
     9:'추석 수요 → 10월 이후 하락 가능',
-    10:'추석 이후 비수기 → 저가 매입 기회',
+    10:'추석 이후 비수기 → 가격 약세 가능',
     11:'연말·김장 수요 → 12월 성수기 준비',
     12:'연말 성수기 → 설 명절 재고 선매입',
   };
@@ -2312,7 +2313,7 @@ app.get('/api/freshness', async (req, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.27.0' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.27.1' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -2686,11 +2687,13 @@ app.get('/api/analysis/fx', async (_, res) => {
 });
 
 // AI 분석들
+// v3.27.1 모든 AI 분석 글의 문체 — 구어체·비유·질문형 제목('어디까지 버티나', '어디쯤인가')을 쓰지 않게
+const AI_STYLE = '\n\n【문체】 보고서 문체(~습니다, ~함)로 쓰세요. 구어체·비유·질문형 표현(예: "어디까지 버티나", "어디쯤인가", "지금 사도 될까", "기회", "괜찮은 시점")은 쓰지 말고, 제목은 명사형(예: "품목별 손익분기", "판정 구간 내 위치")으로 쓰세요.';
 async function aiEndpoint(cacheKey, ttl, promptFn, res) {
   const hit = aCache.get(cacheKey);
   if (hit && Date.now()-hit.ts < ttl) return res.json({ analysis:hit.analysis, cached:true, model:hit.model, generatedAt: hit.at || null });
   try {
-    const prompt = await promptFn();
+    const prompt = (await promptFn()) + AI_STYLE;
     const { text, model } = await callGemini(prompt, { timeoutMs: 90000, deadlineMs: 150000 });
     const at = kstNow();   // v3.26.0 언제 분석했는지 화면에 보이게
     aCache.set(cacheKey, { analysis:text, ts:Date.now(), model, at });
@@ -3053,6 +3056,7 @@ ${c.imports.text}`);
 8. 회의 자료가 있으면 거래처 요청·재고·가격·클레임·계획 언급을 근거로 쓰고, 원문 인용은 20자 이내로 짧게 하세요.
 9. 위험 보도는 제목만 받았으므로 "~라는 보도가 있음"으로 전하고 날짜를 붙이세요.
 10. 확정적 표현(반드시, 100%) 대신 조건과 근거를 함께 쓰세요. 이 분석은 의사결정 참고용입니다.
+11. 보고서 문체(~습니다, ~함)로 쓰고, 구어체·비유·질문형 표현(예: "어디까지 버티나", "어디쯤인가", "지금 사도 될까")은 쓰지 마세요. 제목은 명사형으로 쓰세요.
 
 【출력 형식 — 한국어 Markdown, 5,000~9,000자. 아래 제목을 그대로 쓰세요】
 ### 0. 결론 요약
@@ -3873,7 +3877,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.27.0', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.27.1', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -4100,7 +4104,7 @@ module.exports = {
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.27.0 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.27.1 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {
