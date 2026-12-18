@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.28.0
+// server.js - 수안푸드 지육가 대시보드 v3.28.1
+// v3.28.1: 업체 원산지 찾기 — Google AI 검색(할당량 초과)·Bing 웹·Yahoo 검색 쪽이 안 되면 Google·Bing·Yahoo 뉴스 RSS 로, 오류 글 줄임, 검색 방식 판(sv)이 오르면 서버 시작 때 다시 찾음
 // v3.28.0: 무역 판매가 예측 — 신용장 업체 원산지 찾기(Google·Bing·Yahoo·네이버, /api/lc/origin, 로그 [lc-origin]), 신용장 자료에 판매가 기준(ranges)·업체 원산지(origins)
 // v3.27.1: AI 분석 문체 규칙(AI_STYLE: 보고서 문체, 구어체·비유·질문형 제목 금지), 판정 근거의 구어 문구 두 곳(린호그 보통~저가, 10월 계절)을 평이한 말로
 // v3.27.0: 수출국 위험 뉴스 영문 제목을 Gemini 로 한국어 번역(i.ko, 원문 숫자가 번역에 다 있어야 씀, 한 번 번역한 제목은 기억), 화면에 번역 + 원문
@@ -2314,7 +2315,7 @@ app.get('/api/freshness', async (req, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.28.0' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.28.1' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -3866,6 +3867,20 @@ app.post('/api/lc/restore', async (req, res) => {
 // 찾은 나라는 '제안'일 뿐 — 화면에서 사람이 [맞음]을 눌러야 신용장 자료(origins)에 들어가 계산에 쓰인다. 검색 결과는 team_shared k='lcorg' 에 따로 보관
 const LCORG_DOC = 'lcorg';
 const LCORG_MAX = 300;
+const LCORG_SV = 2;   // 검색 방식 판 — 올리면 서버 시작 때 예전 판으로 찾은 업체를 다시 찾음 (2: 뉴스 RSS 대신 찾기 추가)
+// 검색 오류 글 줄이기 (구글 안내 문구·긴 설명 빼고)
+const lcOrgErr = m => String(m == null ? '' : m).replace(/You exceeded your current quota[\s\S]*/i, '할당량 초과').replace(/\s*For more information[\s\S]*$/i, '').slice(0, 100);
+// RSS 글 → [{t 제목, u 링크, d 요약}]
+const lcOrgRss = xml => (String(xml).match(/<item>[\s\S]*?<\/item>/g) || []).map(it => ({ t: lcOrgStrip((it.match(/<title>([\s\S]*?)<\/title>/) || [])[1]), u: lcOrgStrip((it.match(/<link>([\s\S]*?)<\/link>/) || [])[1]), d: lcOrgStrip((it.match(/<description>([\s\S]*?)<\/description>/) || [])[1]) })).filter(x => x.t);
+// RSS 검색 하나 → 출처 결과
+async function lcOrgRssSrc(label, url, fetcher) {
+  try {
+    const items = lcOrgRss(await lcOrgGet(url, null, fetcher));
+    if (!items.length) return { s: label, c: null, why: '검색 결과 없음', links: [], n: 0 };
+    const v = lcOrgVote(items.map(x => x.t + ' ' + x.d));
+    return { s: label, c: v.c, why: v.why, links: items.slice(0, 3).map(x => ({ t: x.t.slice(0, 80), u: x.u.slice(0, 600) })), n: items.length };
+  } catch (e) { return { s: label, c: null, why: '검색 실패: ' + lcOrgErr(e.message), links: [] }; }
+}
 // 업체 이름(검색·짝 맞춤용 열쇠): 업체 칸 → 엑셀 묶음 순서로, 영문이 있으면 영문 부분만 (BONAREA백 → BONAREA, 듀브래톤/DUBRETON → DUBRETON). 화면의 lcSupKey 와 같아야 함 (시험 lc_org_unit)
 function lcSupKey(row) {
   for (const s of [row && row.brand, row && row.grp]) {
@@ -3934,6 +3949,14 @@ async function lcOrgGet(url, opts, fetcher) {
 }
 // Google: Gemini 의 Google 검색 근거(grounding). 근거 링크가 없으면 나라를 쓰지 않음
 async function lcOrgGoogle(name, fetcher) {
+  const ai = await lcOrgGoogleAi(name, fetcher);
+  if (ai.c || !/^검색 실패|GEMINI_API_KEY 없음/.test(ai.why)) return ai;
+  // AI 검색(할당량 등)이 안 되면 Google 뉴스 RSS 로
+  const nw = await lcOrgRssSrc('Google 뉴스', 'https://news.google.com/rss/search?q=' + encodeURIComponent('"' + name + '" pork') + '&hl=en-US&gl=US&ceid=US:en', fetcher);
+  if (!nw.c) nw.why = (nw.why || '없음') + ' · AI 검색: ' + ai.why.replace(/^검색 실패: /, '');
+  return nw;
+}
+async function lcOrgGoogleAi(name, fetcher) {
   const KEY = process.env.GEMINI_API_KEY;
   if (!KEY) return { s: 'Google', c: null, why: 'GEMINI_API_KEY 없음', links: [] };
   const models = geminiPick(geminiChain('ocr'), await geminiAvailable(fetcher)).slice(0, 3);
@@ -3951,7 +3974,7 @@ async function lcOrgGoogle(name, fetcher) {
         signal: AbortSignal.timeout(60000),
       });
       const d = await r.json();
-      if (!r.ok) { const m = String(d?.error?.message || r.status); if (r.status === 400 && think && /thinking/i.test(m)) { think = null; continue; } errs.push(model + ': ' + m.slice(0, 120)); break; }
+      if (!r.ok) { const m = String(d?.error?.message || r.status); if (r.status === 400 && think && /thinking/i.test(m)) { think = null; continue; } errs.push(model + ': ' + lcOrgErr(m)); break; }
       const cand = d.candidates?.[0] || {};
       const text = (cand.content?.parts || []).map(p => p?.text || '').join('').trim();
       const chunks = (cand.groundingMetadata?.groundingChunks || []).map(c => c && c.web).filter(w => w && w.uri);
@@ -3965,17 +3988,20 @@ async function lcOrgGoogle(name, fetcher) {
     } catch (e) { errs.push(model + ': ' + (e.name === 'TimeoutError' ? '응답 시간 초과' : e.message).slice(0, 120)); break; }
    }
   }
-  return { s: 'Google', c: null, why: '검색 실패: ' + (errs.join(' / ') || '쓸 수 있는 모델 없음'), links: [] };
+  const uniq = Array.from(new Set(errs.map(x => x.replace(/^[^:]+: /, ''))));
+  return { s: 'Google', c: null, why: '검색 실패: ' + (uniq.length === 1 && errs.length > 1 ? uniq[0] + ' (모델 ' + errs.length + '개)' : errs.join(' / ') || '쓸 수 있는 모델 없음'), links: [] };
 }
 // Bing: 웹 검색 RSS
 async function lcOrgBing(name, fetcher) {
   try {
     const xml = await lcOrgGet('https://www.bing.com/search?format=rss&count=20&q=' + encodeURIComponent('"' + name + '" pork'), null, fetcher);
     const items = (xml.match(/<item>[\s\S]*?<\/item>/g) || []).map(it => ({ t: lcOrgStrip((it.match(/<title>([\s\S]*?)<\/title>/) || [])[1]), u: lcOrgStrip((it.match(/<link>([\s\S]*?)<\/link>/) || [])[1]), d: lcOrgStrip((it.match(/<description>([\s\S]*?)<\/description>/) || [])[1]) }));
-    if (!items.length) return { s: 'Bing', c: null, why: '검색 결과 없음', links: [], n: 0 };
-    const v = lcOrgVote(items.map(x => x.t + ' ' + x.d));
-    return { s: 'Bing', c: v.c, why: v.why, links: items.slice(0, 3).map(x => ({ t: x.t.slice(0, 80), u: x.u.slice(0, 600) })), n: items.length };
-  } catch (e) { return { s: 'Bing', c: null, why: '검색 실패: ' + e.message.slice(0, 100), links: [] }; }
+    if (items.length) {
+      const v = lcOrgVote(items.map(x => x.t + ' ' + x.d));
+      if (v.c) return { s: 'Bing', c: v.c, why: v.why, links: items.slice(0, 3).map(x => ({ t: x.t.slice(0, 80), u: x.u.slice(0, 600) })), n: items.length };
+    }
+  } catch (e) {}
+  return lcOrgRssSrc('Bing 뉴스', 'https://www.bing.com/news/search?q=' + encodeURIComponent('"' + name + '" pork') + '&format=rss&setlang=en-US&cc=US', fetcher);
 }
 // Yahoo: 검색 결과 쪽(HTML)에서 제목·요약 글
 async function lcOrgYahoo(name, fetcher) {
@@ -3983,10 +4009,13 @@ async function lcOrgYahoo(name, fetcher) {
     const html = await lcOrgGet('https://search.yahoo.com/search?n=20&p=' + encodeURIComponent('"' + name + '" pork'), null, fetcher);
     const blocks = html.split(/<li[^>]*>\s*<div[^>]*class="[^"]*\balgo\b/).slice(1);
     const items = blocks.map(b => ({ t: lcOrgStrip((b.match(/<h3[^>]*>([\s\S]*?)<\/h3>/) || [])[1]), u: ((b.match(/<a[^>]+href="([^"]+)"/) || [])[1] || '').slice(0, 600), d: lcOrgStrip((b.match(/class="[^"]*compText[^"]*"[^>]*>([\s\S]*?)<\/div>/) || [])[1]) })).filter(x => x.t);
-    if (!items.length) return { s: 'Yahoo', c: null, why: /captcha|consent|unusual traffic/i.test(html) ? '검색이 막힘 (확인 쪽)' : '검색 결과를 읽지 못함', links: [], n: 0 };
+    if (!items.length) throw new Error(/captcha|consent|unusual traffic/i.test(html) ? '검색이 막힘' : '결과를 읽지 못함');
     const v = lcOrgVote(items.map(x => x.t + ' ' + x.d));
-    return { s: 'Yahoo', c: v.c, why: v.why, links: items.slice(0, 3).map(x => ({ t: x.t.slice(0, 80), u: x.u })), n: items.length };
-  } catch (e) { return { s: 'Yahoo', c: null, why: '검색 실패: ' + e.message.slice(0, 100), links: [] }; }
+    if (v.c) return { s: 'Yahoo', c: v.c, why: v.why, links: items.slice(0, 3).map(x => ({ t: x.t.slice(0, 80), u: x.u })), n: items.length };
+  } catch (e) { var yErr = lcOrgErr(e.message); }
+  const nw = await lcOrgRssSrc('Yahoo 뉴스', 'https://news.search.yahoo.com/rss?p=' + encodeURIComponent('"' + name + '" pork'), fetcher);
+  if (!nw.c && typeof yErr === 'string') nw.why += ' · 검색 쪽: ' + yErr;
+  return nw;
 }
 // 네이버: 검색 API 키(Render 환경변수 NAVER_CLIENT_ID·NAVER_CLIENT_SECRET)가 있으면 API, 없으면 검색 결과 쪽(HTML)
 async function lcOrgNaver(name, fetcher) {
@@ -4007,7 +4036,7 @@ async function lcOrgNaver(name, fetcher) {
     if (!parts.length) return { s: '네이버', c: null, why: /captcha|자동입력/i.test(html) ? '검색이 막힘 (확인 쪽)' : '업체 이름이 나온 결과 없음', links: [], n: 0 };
     const v = lcOrgVote(parts.map(x => x.slice(0, 600)));
     return { s: '네이버', c: v.c, why: v.why, links: [{ t: '네이버 검색: ' + q, u: 'https://search.naver.com/search.naver?query=' + encodeURIComponent(q) }], n: parts.length };
-  } catch (e) { return { s: '네이버', c: null, why: '검색 실패: ' + e.message.slice(0, 100), links: [] }; }
+  } catch (e) { return { s: '네이버', c: null, why: '검색 실패: ' + lcOrgErr(e.message), links: [] }; }
 }
 // 출처들 → 제안: 가장 많은 출처가 고른 나라. st = agree(2곳 이상 같고 다른 나라 없음) · mixed(엇갈림) · one(1곳) · none
 function lcOrgCombine(src) {
@@ -4023,7 +4052,7 @@ async function lcOrgSearchOne(name, fetcher) {
   const src = await Promise.all([lcOrgGoogle(name, fetcher), lcOrgBing(name, fetcher), lcOrgYahoo(name, fetcher), lcOrgNaver(name, fetcher)]);
   const cb = lcOrgCombine(src);
   console.log(`[lc-origin] ${name}: ` + src.map(x => x.s + ' ' + (x.c || '없음 (' + x.why + ')')).join(' · ') + ` → ${cb.c ? '제안 ' + cb.c + ' (' + cb.agree + '곳' + (cb.st === 'mixed' ? ', 엇갈림 ' + cb.alt : '') + ')' : cb.st === 'mixed' ? '엇갈림 ' + cb.alt : '찾지 못함'}`);
-  return Object.assign({ at: kstStamp(new Date()), src: src.map(x => ({ s: x.s, c: x.c || null, why: x.why || '', note: x.note || '', links: (x.links || []).filter(l => l && /^https?:\/\//i.test(String(l.u || ''))) })) }, cb);
+  return Object.assign({ sv: LCORG_SV, at: kstStamp(new Date()), src: src.map(x => ({ s: x.s, c: x.c || null, why: x.why || '', note: x.note || '', links: (x.links || []).filter(l => l && /^https?:\/\//i.test(String(l.u || ''))) })) }, cb);
 }
 async function lcOrgLoad() {
   const r = (await teamQ('SELECT rev, body FROM team_shared WHERE k = $1', [LCORG_DOC])).rows[0];
@@ -4073,7 +4102,7 @@ async function lcOrgPreload() {
     const doc = await lcGetDoc(), rows = doc.data && Array.isArray(doc.data.rows) ? doc.data.rows : [];
     const names = Array.from(new Set(rows.map(lcSupKey).filter(lcOrgNameOk)));
     const have = (await lcOrgLoad()).sug;
-    const todo = names.filter(n => !have[n]).slice(0, 30);
+    const todo = names.filter(n => !have[n] || (have[n].sv || 1) < LCORG_SV).slice(0, 30);
     console.log(`[lc-origin] 신용장 업체 ${names.length}곳, 이미 찾음 ${names.length - todo.length}곳, 지금 찾을 곳 ${todo.length}곳`);
     for (const n of todo) { const one = await lcOrgSearchOne(n); await lcOrgSave({ [n]: one }); await new Promise(z => setTimeout(z, 2500)); }
   } catch (e) { console.warn('[lc-origin] 미리 찾기 실패: ' + e.message); }
@@ -4106,7 +4135,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.28.0', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.28.1', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -4329,12 +4358,12 @@ module.exports = {
            sanitizeItemsPayload, buildItemsPrompt, callGemini, histCache,
            teamParseUsers, teamToken, teamUserFrom, TEAM, TEAM_FAILS, teamValid, teamNote, teamLocked,
            impNormTable, impChecks, impValidDoc, impSupply, IMP_PROMPT, impItem, FILES, filesGcSoon, impPromptText, itemsAnalysisHandler, itemsNumCheck, buildItemsPrompt, aiJobStart,
-           lcValidDoc, lcSupKey, lcOrgVote, lcOrgCombine, lcOrgCountryOf, lcOrgSearchOne, lcOrgGoogle, lcOrgBing, lcOrgYahoo, lcOrgNaver, lcOrgLoad, lcOrgSave, lcOrgPreload },
+           lcValidDoc, lcSupKey, lcOrgVote, lcOrgCombine, lcOrgCountryOf, lcOrgSearchOne, lcOrgGoogle, lcOrgGoogleAi, lcOrgBing, lcOrgYahoo, lcOrgNaver, lcOrgLoad, lcOrgSave, lcOrgPreload },
 };
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.28.0 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.28.1 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {
