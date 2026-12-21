@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.28.1
+// server.js - 수안푸드 지육가 대시보드 v3.29.0
+// v3.29.0: AI 분석 응답 정리 — 실패는 결과 글이 아니라 {ok:false,error}(그림 문자 없음), 걸린 시간·자료 시각·보낸 자료(inputs)·숫자 확인(numCheck) 돌려줌, ?fresh=1 새로 분석·같은 분석 겹치면 한 번만, 타이밍 AI 에 판정 기준 검토일 지남·앱 판정·결론 줄·린호그 근월물 알림
 // v3.28.1: 업체 원산지 찾기 — Google AI 검색(할당량 초과)·Bing 웹·Yahoo 검색 쪽이 안 되면 Google·Bing·Yahoo 뉴스 RSS 로, 오류 글 줄임, 검색 방식 판(sv)이 오르면 서버 시작 때 다시 찾음
 // v3.28.0: 무역 판매가 예측 — 신용장 업체 원산지 찾기(Google·Bing·Yahoo·네이버, /api/lc/origin, 로그 [lc-origin]), 신용장 자료에 판매가 기준(ranges)·업체 원산지(origins)
 // v3.27.1: AI 분석 문체 규칙(AI_STYLE: 보고서 문체, 구어체·비유·질문형 제목 금지), 판정 근거의 구어 문구 두 곳(린호그 보통~저가, 10월 계절)을 평이한 말로
@@ -103,6 +104,11 @@ function kstNow() {
   return new Date(Date.now() + 9 * 3600000)
     .toISOString().replace('T', ' ').substring(0, 19) + ' KST';
 }
+// v3.29.0 화면·AI 로 보내는 글에서 그림 문자를 모두 뺌 (앞쪽만이 아니라 글 전체)
+const EMO_ALL = /[\u2600-\u27BF\u2B00-\u2BFF\u{1F000}-\u{1FAFF}\u{1F1E6}-\u{1F1FF}\uFE0F\u200D]/gu;
+function noEmoS(t) { return String(t == null ? '' : t).replace(EMO_ALL, '').replace(/ {2,}/g, ' ').trim(); }
+// aCache 항목을 받은 시각 (KST 글자). 없으면 null
+function aCacheAt(key) { const c = aCache.get(key); return c && c.ts ? new Date(c.ts + 9 * 3600000).toISOString().replace('T', ' ').substring(0, 19) + ' KST' : null; }
 function dedupeByTime(rows) {
   const m = new Map();
   for (const r of rows || []) { if (r?.time) m.set(r.time, r); }
@@ -1746,19 +1752,39 @@ function fxTxt(c) {
 const trTxt = t => t ? `${t.dir} (${t.pct}%)` : '자료 없음';
 const fcTxt = f => (f && f.base) ? `${f.low}~${f.high}원 (기준: ${f.base})` : '자료 없음';
 
-function buildTimingPrompt(timing, current) {
+// v3.29.0 AI 분석에 보낸 자료를 화면에도 그대로 보이게: 프롬프트에 넣는 글자와 같은 글자로 inputs 를 만든다
+// (aiIn: name 이름 · value 프롬프트에 들어간 글자 그대로 · date 자료 날짜 · ok 받았는지 · key 자료 신선도 항목)
+const aiIn = (key, name, value, date, ok) => ({ key: key || null, name, value: String(value), date: date || null, ok: ok !== false });
+// 앱 판정 이름 (그림 문자·설명 뺀 이름) — AI 결론 줄과 글자 그대로 비교한다
+const TIMING_LABELS = ['지금 계약 권장', '조건부 매입', '중립', '계약 대기 권장', '판단 보류'];
+function timingVerdictLabel(v) { const t = noEmoS(v).split(' — ')[0].trim(); return TIMING_LABELS.includes(t) ? t : null; }
+function timingAiPieces(timing, current) {
   const { trends, forecasts, importCost } = timing;
-  return `당신은 수안푸드(한국 냉동 돼지고기 지육 수입 전문업체)의 수석 구매 전략 분석가입니다.
+  const c = current || {};
+  const usdS = fxTxt(c.USDKRW), eurS = fxTxt(c.EURKRW);
+  const lh = c.LH;
+  // 린호그는 근월물 연속(Yahoo HE=F) 값 — 계약 월을 지어내지 않게 이름에 적는다
+  const lhS = lh && lh.price ? lh.price + '¢/lb' + (lh.date ? ' (' + lh.date + ' 거래일, 근월물 연속 HE=F)' : ' (거래일 확인 안 됨, 근월물 연속 HE=F)') : '자료 없음(수집 실패)';
+  const kpS = kpTxt(c.KAMIS) || '자료 없음(수집 실패)';
+  const fcU = fcTxt(forecasts.usd), fcE = fcTxt(forecasts.eur);
+  const sup = timing.supply;
+  const supS = sup && sup.ok ? noEmoS(sup.why) + ' → ' + (sup.pts > 0 ? '지금 계약 +' + sup.pts : sup.pts < 0 ? '대기 +' + (-sup.pts) : '0') + '점' : '반영 안 됨: ' + noEmoS((sup && sup.why) || '자료 없음');
+  const facs = (timing.factors || []).map(f => ({ f, s: `${f.name}: ${f.ok ? (f.pts > 0 ? '+' : '') + f.pts + '점' : '제외'} — ${noEmoS(f.why)}` }));
+  const cr = timing.criteria;
+  const crHead = cr ? `매매기준율, ${cr.setOn} 설정, 검토일 ${cr.reviewOn}${cr.expired ? ' — 검토일이 지났음: 기준을 다시 정해야 하고 거시 보정은 꺼져 있음. 이 기준을 지금 기준처럼 쓰지 말고 검토일이 지났다고 밝힐 것' : ''}` : '';
+  const vLabel = timingVerdictLabel(timing.verdict);
+  const vS = noEmoS(timing.verdict || '') || '자료 없음';
+  const prompt = `당신은 수안푸드(한국 냉동 돼지고기 지육 수입 전문업체)의 수석 구매 전략 분석가입니다.
 
 【현재 시장 데이터 — ${kstNow()}】
-- USD/KRW: ${fxTxt(current?.USDKRW)} | 30일 추세: ${trTxt(trends.usd)}
-- EUR/KRW: ${fxTxt(current?.EURKRW)} | 30일 추세: ${trTxt(trends.eur)}
-- CME Lean Hog: ${current?.LH?.price ? current.LH.price + '¢/lb' : '자료 없음(수집 실패)'} | 30일 추세: ${trTxt(trends.lh)}
-- 국내 지육 도매가: ${kpTxt(current?.KAMIS) || '자료 없음(수집 실패)'}
+- USD/KRW: ${usdS} | 30일 추세: ${trTxt(trends.usd)}
+- EUR/KRW: ${eurS} | 30일 추세: ${trTxt(trends.eur)}
+- CME Lean Hog: ${lhS} | 30일 추세: ${trTxt(trends.lh)}
+- 국내 지육 도매가: ${kpS}
 
 【2~3개월 후 예측】
-- USD/KRW 예측 범위: ${fcTxt(forecasts.usd)}
-- EUR/KRW 예측 범위: ${fcTxt(forecasts.eur)}
+- USD/KRW 예측 범위: ${fcU}
+- EUR/KRW 예측 범위: ${fcE}
 
 【수입 원가 시뮬레이션】
 - 현재 환율 기준 수입원가: ${importCost.currentKrwPerKg||'N/A'}원/kg
@@ -1768,18 +1794,26 @@ function buildTimingPrompt(timing, current) {
 수안푸드 조건: 계약 후 2~3개월 뒤 선적·결제. 주요 수입국: 미국(USD), EU(EUR/USD).
 
 【월별 돈육 수입량 (주 근거)】
-- ${timing.supply && timing.supply.ok ? timing.supply.why + ' → ' + (timing.supply.pts > 0 ? '지금 계약 +' + timing.supply.pts : timing.supply.pts < 0 ? '대기 +' + (-timing.supply.pts) : '0') + '점' : '반영 안 됨: ' + ((timing.supply && timing.supply.why) || '자료 없음')}
+- ${supS}
 
 【보조 근거 점수 (앱 판정에 ±${timing.secondary ? timing.secondary.cap : 2}점까지 반영)】
-${(timing.factors || []).map(f => `- ${f.name}: ${f.ok ? (f.pts > 0 ? '+' : '') + f.pts + '점' : '제외'} — ${f.why}`).join('\n') || '- 없음'}
+${facs.map(x => '- ' + x.s).join('\n') || '- 없음'}
 
-【판정 기준 (매매기준율, ${timing.criteria ? timing.criteria.setOn : '?'} 설정)】
-${timing.criteria ? `- USD/KRW 유리 ${timing.criteria.usd.favor} 미만 · 중심 ${timing.criteria.usd.center} · 부담 ${timing.criteria.usd.burden} 초과
-- EUR/KRW 유리 ${timing.criteria.eur.favor} 미만 · 중심 ${timing.criteria.eur.center} · 부담 ${timing.criteria.eur.burden} 초과
-${timing.criteria.rationale.map(r => '- ' + r).join('\n')}` : '- 없음'}
+【판정 기준 (${crHead || '없음'})】
+${cr ? `- USD/KRW 유리 ${cr.usd.favor} 미만 · 중심 ${cr.usd.center} · 부담 ${cr.usd.burden} 초과
+- EUR/KRW 유리 ${cr.eur.favor} 미만 · 중심 ${cr.eur.center} · 부담 ${cr.eur.burden} 초과
+${cr.rationale.map(r => '- ' + r).join('\n')}` : '- 없음'}
 (참고용 시나리오 기준이며 투자 자문이 아님을 답변에 명시)
 
+【앱 판정】 ${vS}
+
+【쓰는 규칙】
+- CME Lean Hog 는 근월물 연속 값입니다. "2월물"처럼 계약 월을 적지 마세요.
+- 숫자는 위 자료에 적힌 값만 쓰고, 계산한 값은 "(계산: …)"으로 밝히세요.
+
 분석 (한국어 Markdown, 700~900자):
+### 결론
+첫 줄은 "결론: " 다음에 ${TIMING_LABELS.join(' · ')} 중 하나를 글자 그대로 쓰세요. 다음 줄에 근거를 한두 문장으로 쓰고, 앱 판정과 다르게 본다면 그 이유를 적으세요.
 ### 1. 현재 수입 타이밍 판단
 ### 2. 2~3개월 후 환율 시나리오 (낙관/기본/비관)
 ### 3. 구체적 실행 전략
@@ -1788,20 +1822,69 @@ ${timing.criteria.rationale.map(r => '- ' + r).join('\n')}` : '- 없음'}
 - 미국 vs EU 우선순위
 ### 4. 주요 리스크
 `;
+  const fxDate = x => (x && x.date) || null, okP = x => !!(x && x.price);
+  const inputs = [
+    aiIn('fx', '원/달러', usdS, fxDate(c.USDKRW), okP(c.USDKRW)),
+    aiIn('fx', '원/유로', eurS, fxDate(c.EURKRW), okP(c.EURKRW)),
+    aiIn('lh', 'CME 린호그', lhS, lh && lh.date, okP(lh)),
+    aiIn('kpork', '국내 지육 경락가', kpS, c.KAMIS && c.KAMIS.date, okP(c.KAMIS)),
+    aiIn('fx', '2~3개월 뒤 원/달러 예측', fcU, null, !!(forecasts.usd && forecasts.usd.base)),
+    aiIn('imports', '월별 돈육 수입량', supS, null, !!(sup && sup.ok)),
+    ...facs.filter(x => x.f.key !== 'season' && x.f.key !== 'forecast').map(x => aiIn({ kamis: 'kamis', eu: 'eu', feed: 'feed' }[x.f.key] || null, x.f.name, x.s, null, !!x.f.ok)),
+  ];
+  // 결론 아래 숫자 칸: 서버가 받은 값만 (AI 글에서 뽑지 않음). 날짜·기준을 같이 적는다
+  const facts = [];
+  const fx1 = n => Number(n).toLocaleString('en-US', { maximumFractionDigits: 1 });
+  const u = c.USDKRW;
+  if (u && u.price) {
+    const std = u.basis === 'std' && cr && cr.usd && cr.usd.burden != null;
+    const d = std ? Math.round((u.price - cr.usd.burden) * 10) / 10 : null;
+    facts.push({ name: '원/달러', date: u.date || null, value: fx1(u.price) + '원', note: d == null ? (u.basisLabel || '') : (d > 0 ? '부담 기준보다 +' + fx1(d) : d < 0 ? '부담 기준보다 ' + fx1(d) : '부담 기준과 같음'), warn: std && cr.expired ? '검토일 지난 기준' : '' });
+  }
+  if (lh && lh.price) facts.push({ name: 'CME 린호그', date: lh.date || null, value: lh.price + ' ¢/lb', note: trends.lh ? '30일 추세 ' + (trends.lh.pct > 0 ? '+' : '') + trends.lh.pct + '%' : '', warn: '' });
+  if (forecasts.usd && forecasts.usd.base) facts.push({ name: '2~3개월 뒤 예상', date: null, value: fx1(forecasts.usd.low) + '~' + fx1(forecasts.usd.high) + '원', note: '가운데 ' + fx1(forecasts.usd.base), warn: '' });
+  return { prompt, inputs, facts, verdict: { label: vLabel, text: vS, labels: TIMING_LABELS }, dataAt: aCacheAt('current') };
 }
+function buildTimingPrompt(timing, current) { return timingAiPieces(timing, current).prompt; }
 
-function buildPigPrompt(period, histData, current) {
+function buildPigPrompt(period, histData, current, out) {
   const label = {weekly:'주간',monthly:'월간',yearly:'연간'}[period]||period;
   const fmt = rows => (rows||[]).slice(-12).map(r=>`${ymdFromUnix(r.time)}: ${r.close}`).join(', ')||'없음';
+  const lh = current?.LH;
+  const lhS = lh?.price ? lh.price + '¢/lb' + (lh.date ? ' (' + lh.date + ')' : '') : '자료 없음';
+  const kpS = kpTxt(current?.KAMIS) || '자료 없음';
+  const usdS = fxTxt(current?.USDKRW), eurS = fxTxt(current?.EURKRW);
+  const cuts = kamisCutsText();
+  if (out) {
+    // 이력은 마지막 값(프롬프트에 그대로 들어간 '날짜: 값')을 보이고, 날짜는 그 마지막 날
+    const last = (k, rows) => { const r = (rows || []).slice(-12); const z = r[r.length - 1]; return z ? aiIn(k.key, k.name + ' (' + r.length + '개)', ymdFromUnix(z.time) + ': ' + z.close, ymdFromUnix(z.time), true) : aiIn(k.key, k.name, '없음', null, false); };
+    out.inputs = [
+      aiIn('lh', 'CME 린호그', lhS, lh?.date, !!lh?.price),
+      aiIn('kpork', '국내 지육 경락가', kpS, current?.KAMIS?.date, !!current?.KAMIS?.price),
+      aiIn('fx', '원/달러', usdS, current?.USDKRW?.date, !!current?.USDKRW?.price),
+      aiIn('fx', '원/유로', eurS, current?.EURKRW?.date, !!current?.EURKRW?.price),
+      last({ key: 'lh', name: '린호그 이력' }, histData.LH),
+      last({ key: 'feed', name: '옥수수 이력' }, histData.ZC),
+      last({ key: 'feed', name: '대두 이력' }, histData.ZS),
+      last({ key: 'kpork', name: '국내 지육가 이력' }, histData.KAMIS),
+      aiIn('kamis', 'KAMIS 부위별 가격', cuts || '자료 없음', kamisCutsState.data && kamisCutsState.data.date, !!cuts),
+    ];
+    out.dataAt = aCacheAt('current');
+  }
   return `수안푸드 돼지고기 지육 수입 ${label} 분석
 
-현재: LH ${current?.LH?.price ? current.LH.price + '¢/lb' + (current.LH.date ? ' (' + current.LH.date + ')' : '') : '자료 없음'}, 국내도매가 ${kpTxt(current?.KAMIS) || '자료 없음'}, USD ${fxTxt(current?.USDKRW)}, EUR ${fxTxt(current?.EURKRW)}
+현재: LH ${lhS}, 국내도매가 ${kpS}, USD ${usdS}, EUR ${eurS}
 LH 이력: ${fmt(histData.LH)}
 옥수수: ${fmt(histData.ZC)}
 대두: ${fmt(histData.ZS)}
 국내도매가: ${fmt(histData.KAMIS)}
-${kamisCutsText() ? '국내 부위별 가격: ' + kamisCutsText() + '\n' : ''}
+국내 부위별 가격: ${cuts || '자료 없음'}
+
+CME Lean Hog(LH)는 근월물 연속 값입니다. "2월물"처럼 계약 월을 적지 마세요.
+
 분석 (한국어 Markdown, 600~800자):
+### 결론
+핵심 결론을 한두 문장으로 쓰세요.
 ### 1. ${label} 지육가 동향
 ### 2. 사료 원료가 영향
 ### 3. 환율·수입 비용 종합
@@ -1809,21 +1892,37 @@ ${kamisCutsText() ? '국내 부위별 가격: ' + kamisCutsText() + '\n' : ''}
 `;
 }
 
-function buildMarketPrompt(current, extra) {
+function buildMarketPrompt(current, extra, out) {
   const ex = extra || {};
   const risk = ex.risk && ex.risk.items && ex.risk.items.length
     ? ex.risk.items.slice(0, 20).map(i => `- ${i.date} [${(i.countries || []).map(c => c.name).join('·')} / ${(i.topics || []).join('·')}] ${i.title} (${i.source || '출처 미상'})`).join('\n')
     : '자료 없음' + (ex.riskError ? ' (' + ex.riskError + ')' : '');
   const eu = ex.eu && ex.eu.byCountry ? Object.entries(ex.eu.byCountry).map(([c, v]) => `${c} ${v.price}€/100kg(${v.week} 주)`).join(', ') : '자료 없음';
+  const cus = ex.customs ? customsText(ex.customs) : '자료 없음' + (ex.customsError ? ' (' + ex.customsError + ')' : '');
+  const cuts = kamisCutsText();
+  const usdS = fxTxt(current?.USDKRW), eurS = fxTxt(current?.EURKRW);
+  if (out) {
+    const ri = ex.risk && ex.risk.items && ex.risk.items.length ? ex.risk.items.slice(0, 20) : [];
+    const euW = ex.eu && ex.eu.byCountry ? (Object.values(ex.eu.byCountry)[0] || {}).week : null;
+    out.inputs = [
+      aiIn('fx', '원/달러', usdS, current?.USDKRW?.date, !!current?.USDKRW?.price),
+      aiIn('fx', '원/유로', eurS, current?.EURKRW?.date, !!current?.EURKRW?.price),
+      aiIn('kamis', 'KAMIS 부위별 가격', cuts || '자료 없음', kamisCutsState.data && kamisCutsState.data.date, !!cuts),
+      aiIn('eu', 'EU 지육가', eu, euW, eu !== '자료 없음'),
+      ri.length ? aiIn('risk', '수출국 위험 뉴스 (' + ri.length + '건)', ri[0].title, ri[0].date, true) : aiIn('risk', '수출국 위험 뉴스', risk, null, false),
+      aiIn('customs', '관세청 수입 통계', cus, null, !!ex.customs),
+    ];
+    out.dataAt = aCacheAt('current');
+  }
   return `한국 냉동 수입 돼지고기 시장 분석 (${kstNow()})
 
 【받은 자료 — 이것만 근거로 쓰세요】
-A. 환율: USD/KRW ${fxTxt(current?.USDKRW)}, EUR/KRW ${fxTxt(current?.EURKRW)}
-B. 국내 부위별 가격(KAMIS): ${kamisCutsText() || '자료 없음'}
+A. 환율: USD/KRW ${usdS}, EUR/KRW ${eurS}
+B. 국내 부위별 가격(KAMIS): ${cuts || '자료 없음'}
 C. EU 국가별 지육가(Class S): ${eu}
 D. 수출국 위험 뉴스 제목 (최근 30일, Google 뉴스 검색 — 제목만이며 본문은 확인 안 됨):
 ${risk}
-E. 국가별 수입량·수입 단가 통계 (관세청): ${ex.customs ? customsText(ex.customs) : '자료 없음' + (ex.customsError ? ' (' + ex.customsError + ')' : '')}
+E. 국가별 수입량·수입 단가 통계 (관세청): ${cus}
 
 【규칙】
 1. 숫자는 A~E에 적힌 값만 인용하세요. 수입량·점유율·국가별 단가·전년 대비 증감 같은 통계를 만들어내지 마세요. 자료가 없으면 "자료 없음"이라고 쓰세요.
@@ -1831,6 +1930,8 @@ E. 국가별 수입량·수입 단가 통계 (관세청): ${ex.customs ? customs
 3. 투자·매매 권유가 아니라 수입 실무 참고용 시나리오로 쓰세요.
 
 분석 (한국어 Markdown, 900~1300자):
+### 결론
+핵심 결론을 한두 문장으로 쓰세요.
 ### 1. 수출국 위험 점검 (질병·수입 금지·관세 보도, 국가별)
 ### 2. 국가별 수입 동향 (E의 관세청 통계: 물량·단가·전년 대비 — 자료 없으면 생략)
 ### 3. 환율·EU 지육가·국내 가격으로 본 수입 여건
@@ -2315,7 +2416,7 @@ app.get('/api/freshness', async (req, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.28.1' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.29.0' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -2640,11 +2741,14 @@ app.get('/api/fx-news', async (_, res) => {
   try { res.json({ ok: true, data: await fxNews() }); } catch (e) { res.json({ ok: false, error: e.message }); }
 });
 
-function buildFxPrompt(x) {
+function buildFxPrompt(x, out) {
   const L = [`한국 원화 환율 시장 분석 (${kstNow()}) — 냉동 돼지고기를 수입하는 회사(결제는 계약 2~3개월 뒤 달러·유로)의 실무 참고용
 
 【받은 자료 — 이것만 근거로 쓰세요】`];
-  const ln = (k, v) => L.push('- ' + k + ': ' + v);
+  const ins = [];
+  // 프롬프트 한 줄 = 화면의 '쓴 자료' 한 줄 (글자 그대로)
+  const FK = k => /국채|금리차/.test(k) ? 'bond' : 'fx';
+  const ln = (k, v) => { L.push('- ' + k + ': ' + v); ins.push(aiIn(FK(k), k, v, null, !/^자료 없음/.test(String(v)))); };
   ['USDKRW', 'EURKRW'].forEach(p => { const c = x.cur && x.cur[p]; ln(FX_NAMES[p] + ' 현재', c && c.price != null && c.source !== 'fallback' ? fxTxt(c) : '자료 없음'); });
   ['USDKRW', 'EURKRW', 'DXY'].forEach(s => {
     const d = x.intra[s];
@@ -2660,6 +2764,9 @@ function buildFxPrompt(x) {
   L.push('- 시장 뉴스 제목 (네이버 금융 주요뉴스, 제목만 — 본문 미확인):');
   if (x.news && x.news.items.length) x.news.items.slice(0, 10).forEach(n => L.push('  · ' + n.title + (n.press ? ' (' + n.press + (n.when ? ', ' + n.when : '') + ')' : '')));
   else L.push('  · 자료 없음' + (x.newsErr ? ' (' + x.newsErr + ')' : ''));
+  if (x.news && x.news.items.length) ins.push(aiIn('fxnews', '시장 뉴스 제목 (' + Math.min(10, x.news.items.length) + '건)', x.news.items[0].title, null, true));
+  else ins.push(aiIn('fxnews', '시장 뉴스 제목', '자료 없음' + (x.newsErr ? ' (' + x.newsErr + ')' : ''), null, false));
+  if (out) { out.inputs = ins; out.dataAt = aCacheAt('current'); }
   L.push(`
 【규칙】
 1. 숫자는 위 자료에 적힌 값만 인용하세요. 없는 수치(외환보유액·금리 전망치 등)를 만들지 마세요. 자료가 없으면 "자료 없음"이라고 쓰세요.
@@ -2667,6 +2774,8 @@ function buildFxPrompt(x) {
 3. 환율을 예측하거나 매매를 권유하지 말고, 조건과 근거를 함께 쓴 실무 참고용 시나리오로 쓰세요.
 
 분석 (한국어 Markdown, 800~1,100자):
+### 결론
+핵심 결론을 한두 문장으로 쓰세요.
 ### 1. 지금 환율 상황 (USD·EUR, 최근 5일 흐름)
 ### 2. 달러 강약과 금리 (DXY·한미 금리차)
 ### 3. 원화에 영향을 준 소식 (뉴스 제목 기반)
@@ -2674,7 +2783,7 @@ function buildFxPrompt(x) {
 ### 5. 판단의 한계`);
   return L.join('\n');
 }
-app.get('/api/analysis/fx', async (_, res) => {
+app.get('/api/analysis/fx', async (req, res) => {
   await aiEndpoint('ai_fx', 30 * 60000, async () => {
     const x = { intra: {}, intraErr: {} };
     await Promise.all([
@@ -2684,64 +2793,95 @@ app.get('/api/analysis/fx', async (_, res) => {
       withTimeout(fxNews().then(d => { x.news = d; }).catch(e => { x.newsErr = e.message; }), 10000),
       withTimeout(getFxMonthly(`${+kstNow().slice(0, 4) - 1}-01`).then(d => { x.fx = d; }), 20000),
     ]);
-    return buildFxPrompt(x);
-  }, res);
+    const o = {}; o.prompt = buildFxPrompt(x, o); return o;
+  }, res, req);
 });
 
 // AI 분석들
 // v3.27.1 모든 AI 분석 글의 문체 — 구어체·비유·질문형 제목('어디까지 버티나', '어디쯤인가')을 쓰지 않게
 const AI_STYLE = '\n\n【문체】 보고서 문체(~습니다, ~함)로 쓰세요. 구어체·비유·질문형 표현(예: "어디까지 버티나", "어디쯤인가", "지금 사도 될까", "기회", "괜찮은 시점")은 쓰지 말고, 제목은 명사형(예: "품목별 손익분기", "판정 구간 내 위치")으로 쓰세요.';
-async function aiEndpoint(cacheKey, ttl, promptFn, res) {
-  const hit = aCache.get(cacheKey);
-  if (hit && Date.now()-hit.ts < ttl) return res.json({ analysis:hit.analysis, cached:true, model:hit.model, generatedAt: hit.at || null });
-  try {
-    const prompt = (await promptFn()) + AI_STYLE;
-    const { text, model } = await callGemini(prompt, { timeoutMs: 90000, deadlineMs: 150000 });
-    const at = kstNow();   // v3.26.0 언제 분석했는지 화면에 보이게
-    aCache.set(cacheKey, { analysis:text, ts:Date.now(), model, at });
-    res.json({ analysis:text, cached:false, model, generatedAt: at });
-  } catch (e) {
-    res.json({ analysis:`⚠️ AI 분석 실패: ${e.message}`, fallback:true });
+// v3.29.0 AI 분석 응답 (모든 /api/analysis/* 같은 모양)
+//  성공: { ok:true, analysis, model, generatedAt, cached, ttlMin, elapsedMs(서버가 실제 분석에 쓴 시간, 이전 결과도 그때 값),
+//         dataAt(분석에 쓴 시세를 받은 시각), inputs[](AI 에 보낸 자료 — 프롬프트 글자 그대로), numCheck{total,missing[]},
+//         facts[](타이밍만: 결론 아래 숫자 칸 — 서버 값), verdict(타이밍만: 앱 판정) }
+//  실패: { ok:false, error(서버 사유, 그림 문자 없음), at } — 결과 글처럼 보내지 않음
+//  ?fresh=1 이전 결과를 건너뛰고 새로 물음 · ?inputs=1 AI 를 부르지 않고 보낼 자료만 돌려줌 · 같은 분석이 진행 중이면 그 결과를 같이 씀
+const aInflight = new Map();
+function aiFreshMark(inputs) {
+  const fc = aCache.get('freshness'); const map = {};
+  if (fc && fc.data && fc.data.items) fc.data.items.forEach(o => { map[o.key] = o; });
+  return (inputs || []).map(x => { const f = x.key && map[x.key]; return f ? { ...x, fresh: f.status, freshWhy: f.why } : x; });
+}
+async function aiEndpoint(cacheKey, ttl, promptFn, res, req) {
+  const q = (req && req.query) || {};
+  const ttlMin = Math.round(ttl / 60000);
+  if (q.inputs === '1') {
+    try { const r = await promptFn(); const o = typeof r === 'string' ? { inputs: [] } : r; return res.json({ ok: true, inputsOnly: true, inputs: aiFreshMark(o.inputs), dataAt: o.dataAt || null, ttlMin }); }
+    catch (e) { return res.json({ ok: false, error: noEmoS(e.message), at: kstNow() }); }
   }
+  const hit = aCache.get(cacheKey);
+  if (q.fresh !== '1' && hit && Date.now() - hit.ts < ttl && hit.payload) return res.json({ ...hit.payload, cached: true });
+  if (!aInflight.has(cacheKey)) {
+    aInflight.set(cacheKey, (async () => {
+      try {
+        const r = await promptFn();
+        const o = typeof r === 'string' ? { prompt: r } : r;
+        const prompt = o.prompt + AI_STYLE;
+        const t0 = Date.now();
+        const { text, model } = await callGemini(prompt, { timeoutMs: 90000, deadlineMs: 150000 });
+        const elapsedMs = Date.now() - t0;
+        const at = kstNow();   // v3.26.0 언제 분석했는지 화면에 보이게
+        const nc = numCheckCore(text, o.prompt);
+        const payload = { ok: true, analysis: text, model, generatedAt: at, ttlMin, elapsedMs, dataAt: o.dataAt || null,
+          inputs: aiFreshMark(o.inputs), numCheck: { total: nc.total, missing: nc.miss.slice(0, 12).map(([k, ctx]) => ({ num: k, ctx })) },
+          facts: o.facts || null, verdict: o.verdict || null };
+        aCache.set(cacheKey, { analysis: text, ts: Date.now(), model, at, payload });
+        return { ...payload, cached: false };
+      } catch (e) {
+        return { ok: false, error: noEmoS(e.message) || '알 수 없는 오류', at: kstNow() };
+      } finally { aInflight.delete(cacheKey); }
+    })());
+  }
+  res.json(await aInflight.get(cacheKey));
 }
 
-app.get('/api/analysis/timing', async (_, res) => {
+app.get('/api/analysis/timing', async (req, res) => {
   await aiEndpoint('ai_t', 20*60000, async () => {
     const [timing, cur] = await Promise.all([analyzeImportTiming(), getCurrentPrices()]);
-    return buildTimingPrompt(timing, cur);
-  }, res);
+    return timingAiPieces(timing, cur);
+  }, res, req);
 });
 
-app.get('/api/analysis/weekly', async (_, res) => {
+app.get('/api/analysis/weekly', async (req, res) => {
   await aiEndpoint('ai_w', 30*60000, async () => {
     const [cur,lh,zc,zs,k] = await Promise.all([getCurrentPrices(), getHistory('LH').then(r=>filterByPeriod(r,'weekly')), getHistory('ZC').then(r=>filterByPeriod(r,'weekly')), getHistory('ZS').then(r=>filterByPeriod(r,'weekly')), getHistory('KAMIS').then(r=>filterByPeriod(r,'weekly'))]);
-    return buildPigPrompt('weekly',{LH:lh,ZC:zc,ZS:zs,KAMIS:k},cur);
-  }, res);
+    const o = {}; o.prompt = buildPigPrompt('weekly',{LH:lh,ZC:zc,ZS:zs,KAMIS:k},cur,o); return o;
+  }, res, req);
 });
 
-app.get('/api/analysis/monthly', async (_, res) => {
+app.get('/api/analysis/monthly', async (req, res) => {
   await aiEndpoint('ai_m', 60*60000, async () => {
     const [cur,lh,zc,zs,k] = await Promise.all([getCurrentPrices(), getHistory('LH').then(r=>filterByPeriod(r,'monthly')), getHistory('ZC').then(r=>filterByPeriod(r,'monthly')), getHistory('ZS').then(r=>filterByPeriod(r,'monthly')), getHistory('KAMIS').then(r=>filterByPeriod(r,'monthly'))]);
-    return buildPigPrompt('monthly',{LH:lh,ZC:zc,ZS:zs,KAMIS:k},cur);
-  }, res);
+    const o = {}; o.prompt = buildPigPrompt('monthly',{LH:lh,ZC:zc,ZS:zs,KAMIS:k},cur,o); return o;
+  }, res, req);
 });
 
-app.get('/api/analysis/yearly', async (_, res) => {
+app.get('/api/analysis/yearly', async (req, res) => {
   await aiEndpoint('ai_y', 3*3600000, async () => {
     const [cur,lh,zc,zs,k] = await Promise.all([getCurrentPrices(), getHistory('LH'), getHistory('ZC'), getHistory('ZS'), getHistory('KAMIS')]);
-    return buildPigPrompt('yearly',{LH:lh.slice(-25),ZC:zc.slice(-15),ZS:zs.slice(-15),KAMIS:k.slice(-15)},cur);
-  }, res);
+    const o = {}; o.prompt = buildPigPrompt('yearly',{LH:lh.slice(-25),ZC:zc.slice(-15),ZS:zs.slice(-15),KAMIS:k.slice(-15)},cur,o); return o;
+  }, res, req);
 });
 
-app.get('/api/analysis/market', async (_, res) => {
+app.get('/api/analysis/market', async (req, res) => {
   await aiEndpoint('ai_mkt', 6*3600000, async () => {
     const cur = await getCurrentPrices();
     const extra = {};
     try { extra.risk = await fetchRiskNews(); } catch (e) { extra.riskError = e.message; }
     try { extra.customs = await fetchCustomsPork(); } catch (e) { extra.customsError = e.message; }
     const eu = aCache.get('eu_pig'); if (eu && eu.data) extra.eu = eu.data;
-    return buildMarketPrompt(cur, extra);
-  }, res);
+    const o = {}; o.prompt = buildMarketPrompt(cur, extra, o); return o;
+  }, res, req);
 });
 
 // ════════════════════════════════════════════════════
@@ -3139,7 +3279,8 @@ async function itemsOcrHandler(req, res) {
 app.post('/api/items/ocr', (req, res) => (req.body && req.body.async ? aiJobStart(req, res, itemsOcrHandler) : itemsOcrHandler(req, res)));
 
 // AI 분석에 나온 숫자를 보낸 자료(프롬프트)와 맞춰 봄 — 자료에서 찾지 못한 숫자는 목록으로 알림 (계산값은 '(계산: …)'으로 적게 함)
-function itemsNumCheck(text, prompt) {
+// AI 글 속 숫자를 보낸 자료(프롬프트)에서 찾아봄 — 품목 전략(글 끝 '자동 숫자 확인')과 v3.29.0 다른 AI 분석(numCheck) 이 같이 씀
+function numCheckCore(text, prompt) {
   const norm = x => { const n = Number(String(x).replace(/,/g, '').replace(/^\+/, '')); return Number.isFinite(n) ? n : null; };
   const pool = new Set();
   (String(prompt).match(/[-+]?\d[\d,]*(?:\.\d+)?/g) || []).forEach(x => { const n = norm(x); if (n == null) return; pool.add(n); pool.add(Math.abs(n)); pool.add(Math.round(n)); pool.add(Math.round(Math.abs(n))); pool.add(+n.toFixed(1)); pool.add(+Math.abs(n).toFixed(1)); });
@@ -3159,8 +3300,11 @@ function itemsNumCheck(text, prompt) {
     const ok = pool.has(n) || pool.has(Math.abs(n)) || pool.has(Math.round(n)) || pool.has(+n.toFixed(1)) || pool.has(+Math.abs(n).toFixed(1));
     if (!ok) { const k = m[1] + (unit || ''); if (!seen.has(k)) seen.set(k, body.slice(Math.max(0, m.index - 14), m.index + m[0].length + 6).replace(/\s+/g, ' ').trim()); }
   }
+  return { total, miss: [...seen.entries()] };
+}
+function itemsNumCheck(text, prompt) {
+  const { total, miss } = numCheckCore(text, prompt);
   if (!total) return '';
-  const miss = [...seen.entries()];
   return '\n\n### 자동 숫자 확인\n' + (miss.length
     ? `분석에 나온 숫자 ${total}개 중 ${miss.length}개는 보낸 자료에서 그대로 찾지 못했습니다. AI가 계산한 값이거나 잘못 옮긴 값일 수 있으니 확인하세요:\n` + miss.slice(0, 20).map(([k, c]) => `- **${k}** — "…${c}…"`).join('\n') + (miss.length > 20 ? `\n- 외 ${miss.length - 20}개` : '')
     : `분석에 나온 숫자 ${total}개를 모두 보낸 자료(시세표·환율·수입량·회의 자료 등)에서 확인했습니다.`);
@@ -4135,7 +4279,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.28.1', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.29.0', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -4354,7 +4498,7 @@ module.exports = {
   app, aCache,
   _test: { fxForecastRange, lcValidDoc, LC_MAX_ROWS, FILE_KS, prioHedge, HEDGE, IT_JOBS, geminiThinking, GEMINI_CHAINS, geminiChain, geminiAvailable, geminiPick, GEM_LIST, callGemini, parseNaverFxItems, fxPickBasis, naverFxLatest, naverFxHistoryCrawl, naverFxRowsSince, fetchNaverRaw, fetchNaverJson, FX_SOURCES, FX_RETRY, FX_DEBUG, FX_CFG, TIMING_CFG, fetchFxHistory, parseKamisCuts, getKamisCuts, kamisCutsState, kamisCutsText, KAMIS_CUTS, fetchEuPigPrices, parseEuPig, euYmd, euPrice, EU_PIG_ENDPOINTS, pdfTextItems, parseEuPdfPages, fetchEuPigFromPdf, EU_PDF_URL, ocrCalls, OCR_PROMPT, parseRiskRss, riskTag, riskLink, fetchRiskNews, RISK_FEEDS, RISK_RETRY, dataFreshness, FRESH_CFG, freshLog, getFreshness, fetchEkapepiaCurrent, getCurrentPrices, ekaRep, ekaJson, kamisWithDate, yahooCurrent, aiEndpoint, kpTxt, riskTranslate, riskTrNumsOk, riskTrParse, RISK_TR, RISK_TR_BAD, parseCustomsXml, fetchCustomsPork, customsText, ymShift, parseYahooIntraday, fxIntraday, fxRatesAll, naverBondLatest, fxBonds, parseNaverMainNews, parseNewsObjects, parseNewsAnchors, parseStockNaverNews, newsWhen, NEWS_SOURCES, fxNews, buildFxPrompt,
            naverFxDailySince, fxDailyProblems, fxMonthlyFromDaily, getFxMonthly,
-           getHistory, getCurrentPrices, analyzeImportTiming, buildTimingPrompt, buildPigPrompt, buildMarketPrompt,
+           getHistory, getCurrentPrices, analyzeImportTiming, buildTimingPrompt, timingAiPieces, timingVerdictLabel, TIMING_LABELS, buildPigPrompt, buildMarketPrompt, numCheckCore, noEmoS, aInflight,
            sanitizeItemsPayload, buildItemsPrompt, callGemini, histCache,
            teamParseUsers, teamToken, teamUserFrom, TEAM, TEAM_FAILS, teamValid, teamNote, teamLocked,
            impNormTable, impChecks, impValidDoc, impSupply, IMP_PROMPT, impItem, FILES, filesGcSoon, impPromptText, itemsAnalysisHandler, itemsNumCheck, buildItemsPrompt, aiJobStart,
@@ -4363,7 +4507,7 @@ module.exports = {
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.28.1 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.29.0 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {

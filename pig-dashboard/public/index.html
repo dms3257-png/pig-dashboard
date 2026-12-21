@@ -141,7 +141,7 @@ header{display:flex;align-items:center;justify-content:space-between;padding:10p
 .abox td{padding:8px 10px;border-bottom:1px solid #1e293b;color:#e2e8f0}
 .abox hr{border:none;border-top:1px solid #334155;margin:16px 0}
 @media(max-width:750px){.abox{padding:16px 16px;max-height:85vh}}
-.aph{font-size:calc(var(--ai)*.9);color:#94a3b8;text-align:center;padding:28px 0;line-height:1.7}.aph{font-size:.78rem;color:#475569;text-align:center;padding:24px 0}
+.aerr{color:#f87171;font-weight:600}.aph{font-size:calc(var(--ai)*.9);color:#94a3b8;text-align:center;padding:28px 0;line-height:1.7}.aph{font-size:.78rem;color:#475569;text-align:center;padding:24px 0}
 /* 수입국 바 */
 .cbr{display:flex;align-items:center;gap:8px;margin-bottom:7px}
 .cbn{width:90px;font-size:.72rem;color:#94a3b8;flex-shrink:0;text-align:right}
@@ -544,6 +544,7 @@ html:where([data-theme=light]),:where([data-theme=light]) body{background:#F3F5F
 :where([data-theme=light]) .abox td{color:#2A3038;border-color:#E2E6EB}
 :where([data-theme=light]) .abox hr{border-top-color:#E2E6EB}
 :where([data-theme=light]) .aph{color:#5E6873}
+:where([data-theme=light]) .aerr{color:#B42318}
 :where([data-theme=light]) .cbn{color:#5E6873}
 :where([data-theme=light]) .cbb{background:#EEF1F4}
 :where([data-theme=light]) .cbv{color:#FFFFFF}
@@ -1964,6 +1965,9 @@ function renderTable(id, rows, unit, max=8) {
 // 글 앞에 붙은 이모지 떼기 (서버 판정 문구의 🟡 등)
 const EMO_LEAD = /^[\s\u2600-\u27BF\u2B00-\u2BFF\u{1F000}-\u{1FAFF}\u{1F1E6}-\u{1F1FF}\uFE0F\u200D]+/u;
 function noEmo(t) { return String(t == null ? '' : t).replace(EMO_LEAD, ''); }
+// v443 글 전체의 그림 문자를 뺌 (AI 글·서버 실패 사유)
+const EMO_ALL = /[\u2600-\u27BF\u2B00-\u2BFF\u{1F000}-\u{1FAFF}\u{1F1E6}-\u{1F1FF}\uFE0F\u200D]/gu;
+function noEmoAll(t) { return String(t == null ? '' : t).replace(EMO_ALL, '').replace(/ {2,}/g, ' ').trim(); }
 // ─── 타이밍 메인 렌더 ────────────────────────────────
 let TJ = null;   // 마지막 타이밍 분석 (오른쪽 칸·그래프 구간에 씀)
 function renderTimingMain(json, uH) {
@@ -2289,16 +2293,19 @@ async function runAI(period) {
   box.innerHTML = '<p class="aph">Gemini AI가 분석 중입니다. 잠시 기다려주세요...</p>';
   try {
     const j = await fetch('/api/analysis/' + period).then(r => r.json());
+    // v443 실패는 결과 글처럼 보이지 않게 (서버 사유 그대로, 그림 문자 없이)
+    if (j.ok === false || j.fallback) { if (badge) badge.textContent = '실패'; throw new Error(noEmoAll(j.error || String(j.analysis || '').replace(/^[^:]*AI 분석 실패:\s*/, '')) || '알 수 없는 오류'); }
+    const txt = noEmoAll(j.analysis || '분석 결과 없음');
     if (typeof marked !== 'undefined') {
-      box.innerHTML = safeHtml(marked.parse(j.analysis || '분석 결과 없음'));
+      box.innerHTML = safeHtml(marked.parse(txt));
     } else {
-      box.innerHTML = '<pre style="white-space:pre-wrap;font-size:inherit;font-family:inherit;color:#e2e8f0;line-height:1.85">' + fxEsc(j.analysis||'') + '</pre>';
+      box.innerHTML = '<pre style="white-space:pre-wrap;font-size:inherit;font-family:inherit;color:#e2e8f0;line-height:1.85">' + fxEsc(txt) + '</pre>';
     }
     // v435 언제 분석했는지 (캐시면 그때 시각)
     const at = j.generatedAt ? String(j.generatedAt).slice(5, 16).replace('-', '/') : '';
     if (badge) badge.textContent = j.model ? j.model + (at ? ' · ' + at + ' 분석' : '') + (j.cached ? ' (이전 결과)' : '') : (j.fallback ? 'fallback' : '—');
   } catch(e) {
-    box.innerHTML = `<p style="color:#f87171">AI 분석 실패: ${fxEsc(e.message)}</p>`;
+    box.innerHTML = `<p class="aerr">AI 분석 실패: ${fxEsc(noEmoAll(e.message))}</p>`; if (badge && badge.textContent !== '실패') badge.textContent = '실패';
   } finally {
     btn.disabled = false;
     btn.textContent = '분석 실행';
@@ -7091,7 +7098,7 @@ function installPWA() {
   <p class="uin">이 기기에만 저장됩니다. PC와 휴대폰은 따로 정합니다.</p>
   <button type="button" class="uirst" onclick="uiReset()">처음 설정으로 (밝게 · 보통)</button>
 </dialog>
-<footer class="verline">화면 v442 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v443 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>
