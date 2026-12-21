@@ -457,6 +457,7 @@ details.xn[open]>summary{margin-bottom:2px}
 .rul-lg i.p{background:#7d8794}.rul-lg i.f{width:14px;height:8px;border:1px dashed #9aa4b2;background:none}
 .rul{position:relative;height:112px}
 .rul .fb{position:absolute;top:0;height:24px;border:1px dashed #9aa4b2;border-radius:6px;font-size:var(--t12);color:#cbd5e1;display:flex;align-items:center;padding:0 8px;white-space:nowrap;overflow:hidden;box-sizing:border-box}
+t-nb{white-space:nowrap}.asof{word-break:keep-all}
 .rul .fb{container-type:inline-size}@container (max-width:6.6em){.rul .fb span{display:none}}   /* v445 예상 칸이 좁아 숫자가 다 안 들어가면 글자를 빼고 칸만 (같은 값이 아래 '2~3개월 뒤'에) */
 .rul .tr{position:absolute;left:0;right:0;top:42px;height:16px;display:flex;border-radius:8px;overflow:hidden}
 .rul .tr span{height:100%}.rul .z1{background:#1f8a6a}.rul .z2{background:#334155}.rul .z3{background:#c46a1c}
@@ -1816,6 +1817,26 @@ function startTab() {
   if (!TAB_NAMES.includes(t)) { try { t = localStorage.getItem('suan_tab') || ''; } catch (e) { t = ''; } }
   return TAB_NAMES.includes(t) ? t : 'timing';
 }
+// v446 날짜·시각·'N일 전'이 줄 중간에서 끊기지 않게 ('2026-12-' / '02', '19' / '일 전'): 화면에 새로 들어온 글자에서 찾아 줄바꿈 없는 t-nb 로 감쌈 (글자는 그대로, flex·grid 칸 안 글자는 건드리지 않음)
+const NOB_RX = /\d{4}-\d{2}(?:-\d{2})?|\d{1,2}\/\d{1,2}(?:\([월화수목금토일]\))?|\d{1,2}:\d{2}|\d+(?:일|주|개월|시간|분) 전/g;
+const NOB_SKIP = 'script,style,textarea,select,option,canvas,svg,t-nb,.imp-up,[contenteditable]';   // t-nb: span 을 꾸미는 규칙이 닿지 않게 따로 이름
+function nobText(n) {
+  const p = n.parentElement, t = n.nodeValue; if (!p || !t || p.closest(NOB_SKIP)) return;
+  NOB_RX.lastIndex = 0; if (!NOB_RX.test(t)) return;
+  if (/flex|grid/.test(getComputedStyle(p).display)) return;   // 묶음(flex·grid) 안 글자는 나누면 칸이 갈라짐
+  NOB_RX.lastIndex = 0; const f = document.createDocumentFragment(); let last = 0, m;
+  while ((m = NOB_RX.exec(t))) { if (m.index > last) f.appendChild(document.createTextNode(t.slice(last, m.index))); const sp = document.createElement('t-nb'); sp.textContent = m[0]; f.appendChild(sp); last = m.index + m[0].length; }
+  if (last < t.length) f.appendChild(document.createTextNode(t.slice(last)));
+  p.replaceChild(f, n);
+}
+function nobScan(root) {
+  if (root.nodeType === 3) return nobText(root);
+  if (root.nodeType !== 1 || root.closest(NOB_SKIP)) return;
+  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), list = [];
+  for (let n = tw.nextNode(); n; n = tw.nextNode()) list.push(n);
+  list.forEach(nobText);
+}
+document.addEventListener('DOMContentLoaded', () => { try { new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.isConnected) nobScan(n); }).observe(document.body, { childList: true, subtree: true }); nobScan(document.body); } catch (e) {} });
 document.addEventListener('DOMContentLoaded', () => { aiInitCards(); const t = startTab(); if (t !== 'timing') pickTab(t); });
 function switchTab(name, btn) {
   document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
@@ -7296,7 +7317,7 @@ function installPWA() {
   <p class="uin">이 기기에만 저장됩니다. PC와 휴대폰은 따로 정합니다.</p>
   <button type="button" class="uirst" onclick="uiReset()">처음 설정으로 (밝게 · 보통)</button>
 </dialog>
-<footer class="verline">화면 v445 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v446 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>
