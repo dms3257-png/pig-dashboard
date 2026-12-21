@@ -117,31 +117,85 @@ header{display:flex;align-items:center;justify-content:space-between;padding:10p
 .dt tr:last-child td{border-bottom:none}
 .dt td.dd{color:#64748b;font-size:.72rem}
 .cu{color:#4ade80;font-weight:600}.cd{color:#f87171;font-weight:600}
-/* AI */
-.abtn{width:100%;padding:12px;background:#1e293b;color:#cbd5e1;border:1px solid #334155;border-radius:8px;font-size:1rem;font-weight:700;cursor:pointer;transition:all .2s;margin-bottom:10px}
-.abtn:hover{background:#334155;color:#e2e8f0}.abtn:disabled{opacity:.5;cursor:not-allowed}
-.amdl{font-size:.74rem;padding:2px 7px;border-radius:4px;background:#1e293b;color:#64748b;border:1px solid #334155}
-/* AI 분석 글씨: 본문 기본 약 16px (--ai), 헤더의 가−/가+ 로 조절. 줄 간격·문단 간격을 넓혀 긴 글도 읽기 편하게 */
-:root{--ai:1.14rem}
-.abox{background:#0f172a;border-radius:10px;padding:20px 22px;min-height:96px;max-height:80vh;overflow-y:auto;font-size:var(--ai);line-height:1.85;color:#e2e8f0;word-break:keep-all;overflow-wrap:anywhere}
-.abox h1,.abox h2{font-size:calc(var(--ai)*1.3);color:#93c5fd;margin:18px 0 8px;font-weight:700;line-height:1.4}
-.abox h3{font-size:calc(var(--ai)*1.18);color:#60a5fa;margin:22px 0 8px;padding-bottom:6px;border-bottom:1px solid #1e3a5f;font-weight:700;line-height:1.45}
-.abox h3:first-child,.abox h1:first-child,.abox h2:first-child{margin-top:0}
-.abox h4{font-size:calc(var(--ai)*1.06);color:#93c5fd;margin:14px 0 6px;font-weight:700;line-height:1.5}
-.abox p{font-size:var(--ai);color:#e2e8f0;line-height:1.85;margin-bottom:12px}
-.abox ul,.abox ol{padding-left:1.4em;margin-bottom:12px}
-.abox li{font-size:var(--ai);color:#e2e8f0;line-height:1.85;margin-bottom:5px}
-.abox li::marker{color:#60a5fa}
-.abox strong{color:#fff;font-weight:700}
+/* AI (v444 시안 7: 글자 7단계 --t12~--t40, 'AI 분석' 버튼은 진한 금색, 결과 칸 안 스크롤 없음) */
+:root{--t12:calc(12rem / 14);--t14:1rem;--t16:calc(16rem / 14);--t18:calc(18rem / 14);--t24:calc(24rem / 14);--t28:2rem;--t40:calc(40rem / 14);--ai:var(--t16)}
+button,input,select,textarea{font-family:inherit}
+.abtn{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:auto;min-height:44px;padding:0 20px;margin:0;border:0;border-radius:10px;background:#D6A25E;color:#121519;font-size:var(--t16);font-weight:600;line-height:1.3;cursor:pointer}
+.abtn:hover{background:#E2B577;color:#121519}.abtn:disabled{opacity:.5;cursor:not-allowed}
+.abtn2{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid #3A4A5E;border-radius:10px;background:transparent;color:#E8EDF3;font-size:var(--t14);font-weight:600;line-height:1.3;cursor:pointer}
+.abtn2:hover{background:#1e293b}
+.amdl{font-size:var(--t12);padding:1px 7px;border-radius:4px;background:#1e293b;color:#94a3b8;border:1px solid #334155;font-weight:400;white-space:nowrap}
+.aic{word-break:keep-all}
+.aic .aih{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 20px;margin-bottom:16px}
+.aih-t{flex:1 1 260px;min-width:0}
+.ait{margin:0;font-size:var(--t18);font-weight:800;line-height:1.3;color:#f1f5f9}
+.aid{margin:4px 0 0;font-size:var(--t14);line-height:1.5;color:#94a3b8}
+.aia{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.aicopied{font-size:var(--t14);color:#94a3b8}
+.aist,.airun{background:#0f172a;border-radius:12px;padding:16px 18px}
+.aist-t{margin:0 0 10px;font-size:var(--t14);line-height:1.5;color:#cbd5e1}
+.aichips{display:flex;flex-wrap:wrap;gap:8px}
+.aichip{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border:1px solid #334155;border-radius:16px;background:#1e293b;font-size:var(--t14);color:#e2e8f0}
+.aicap{margin:10px 0 0;font-size:var(--t12);line-height:1.5;color:#94a3b8}
+.ainote{margin:0 0 12px}
+.airun-h{display:flex;align-items:baseline;gap:12px;font-size:var(--t16);font-weight:600;color:#e2e8f0}
+.airun-h b{font-size:var(--t28);font-weight:800;line-height:1.3;font-variant-numeric:tabular-nums}
+.aibar{height:6px;border-radius:3px;background:#243041;position:relative;overflow:hidden;margin-top:12px}
+.aibar i{position:absolute;top:0;bottom:0;left:-30%;width:30%;border-radius:3px;background:#D6A25E;animation:aibar 1.6s ease-in-out infinite}
+@keyframes aibar{from{left:-30%}to{left:100%}}
+@media (prefers-reduced-motion:reduce){.aibar i{animation:none;left:35%}}
+.aierr{display:flex;gap:12px;align-items:flex-start;background:#2a1408;border:1px solid #7c3a12;border-radius:12px;padding:14px 16px;color:#f1f5f9;margin-bottom:4px}
+.aierr b{font-size:var(--t16);font-weight:600}.aierr p{margin:4px 0 0;font-size:var(--t14);line-height:1.5;color:#e2e8f0}
+.aiic{flex:none;margin-top:2px}.aiic-okb{fill:#123524}.aiic-ok{stroke:#4ade80}.aiic-w{stroke:#F0A15A}.aiic-wf{fill:#F0A15A}
+.aicache{margin-bottom:16px}.aicache .aicap{margin-top:6px}
+.aitag{display:inline-flex;align-items:center;min-height:28px;padding:0 10px;border-radius:6px;background:#1e293b;font-size:var(--t14);font-weight:600;color:#e2e8f0}
+.aigrid{display:flex;flex-wrap:wrap;gap:24px 40px;align-items:flex-start}
+.airead{flex:999 1 480px;max-width:680px;min-width:0;display:flex;flex-direction:column;gap:20px}
+.aiside{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:14px;font-size:var(--t14);line-height:1.5;color:#e2e8f0}
+.aisec+.aisec{border-top:1px solid #334155;padding-top:14px}
+.aiside-h{margin:0 0 8px;font-size:var(--t14);font-weight:600;color:#cbd5e1}
+.aiside dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0}
+.aiside dt{color:#94a3b8}.aiside dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.aip{margin:0}.ailine{display:flex;gap:8px;align-items:flex-start}
+.aiwarn{color:#F0A15A;font-weight:600}
+.aidt{margin-top:8px}.aidt summary{cursor:pointer;font-weight:600;color:#cbd5e1;min-height:32px;display:flex;align-items:center}
+.aidt ul{margin:6px 0 0;padding-left:1.1em;display:flex;flex-direction:column;gap:4px}.aidt .aino{color:#94a3b8}
+.aicl{background:#2a2112;border-radius:12px;padding:18px 20px;color:#f1f5f9}
+.aicl-k{font-size:var(--t14);font-weight:600;color:#D6A25E}
+.aicl-h{margin-top:4px;font-size:var(--t24);font-weight:800;line-height:1.3}
+.aicl-s p{margin:6px 0 0;font-size:var(--t16);line-height:1.7;color:#e2e8f0}
+.aicl-v{margin-top:10px;font-size:var(--t14);line-height:1.5;color:#cbd5e1}
+.aifx-k{font-size:var(--t12);line-height:1.5;color:#94a3b8;margin-bottom:8px}
+.aifx-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.aifx-c{border:1px solid #334155;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.aifx-n{font-size:var(--t14);font-weight:600;color:#cbd5e1}.aifx-v{font-size:var(--t18);font-weight:800;line-height:1.3;color:#f1f5f9;font-variant-numeric:tabular-nums}
+.aifx-s{font-size:var(--t12);line-height:1.5;color:#94a3b8}.aifx-s.aifx-w{color:#F0A15A}
+.aiprev{border-top:1px solid #334155;padding-top:16px;margin-top:16px}
+.aiprev-k{font-size:var(--t12);color:#94a3b8;margin-bottom:12px}
+/* AI 글 (마크다운) — 본문 16 · 줄 간격 1.7, 소제목 18, 표도 본문 크기 */
+.abox{font-size:var(--t16);line-height:1.7;color:#e2e8f0;word-break:keep-all;overflow-wrap:anywhere;max-width:680px}
+.abox>:first-child{margin-top:0}
+.abox h1,.abox h2,.abox h3{font-size:var(--t18);color:#f1f5f9;margin:22px 0 10px;padding-top:18px;border-top:1px solid #334155;font-weight:800;line-height:1.3}
+.abox>h1:first-child,.abox>h2:first-child,.abox>h3:first-child{padding-top:0;border-top:0}
+.abox h4{font-size:var(--t16);color:#e2e8f0;margin:14px 0 6px;font-weight:800;line-height:1.5}
+.abox p{font-size:var(--t16);color:#e2e8f0;line-height:1.7;margin:0 0 12px}
+.abox ul,.abox ol{padding-left:1.3em;margin:0 0 12px}
+.abox li{font-size:var(--t16);color:#e2e8f0;line-height:1.7;margin-bottom:6px}
+.abox li::marker{color:#D6A25E}
+.abox strong{color:#fff;font-weight:800}
 .abox em{color:#fde68a;font-style:normal}
-.abox blockquote{border-left:3px solid #2563eb;background:#111c33;padding:8px 14px;margin:0 0 12px;color:#cbd5e1}
+.abox blockquote{border-left:3px solid #D6A25E;background:none;padding:2px 0 2px 14px;margin:0 0 12px;color:#cbd5e1}
 .abox code{background:#1e293b;border-radius:4px;padding:1px 6px;font-size:.92em;color:#fcd34d}
-.abox table{width:100%;border-collapse:collapse;margin:6px 0 14px;font-size:calc(var(--ai)*.92)}
-.abox th{background:#1e293b;color:#93c5fd;padding:8px 10px;text-align:left;border-bottom:1px solid #334155}
-.abox td{padding:8px 10px;border-bottom:1px solid #1e293b;color:#e2e8f0}
+.aitw{overflow-x:auto;margin:6px 0 14px;border:1px solid #334155;border-radius:10px}
+.abox table{width:100%;border-collapse:separate;border-spacing:0;font-size:var(--t16)}
+.abox>table{display:block;overflow-x:auto;margin:6px 0 14px}
+.abox th{background:#1e293b;color:#94a3b8;padding:10px 14px;text-align:left;font-size:var(--t14);font-weight:600;border-bottom:1px solid #334155;white-space:nowrap}
+.abox td{padding:10px 14px;border-bottom:1px solid #243041;color:#e2e8f0;vertical-align:top}
+.abox tr:last-child td{border-bottom:0}
 .abox hr{border:none;border-top:1px solid #334155;margin:16px 0}
-@media(max-width:750px){.abox{padding:16px 16px;max-height:85vh}}
-.aerr{color:#f87171;font-weight:600}.aph{font-size:calc(var(--ai)*.9);color:#94a3b8;text-align:center;padding:28px 0;line-height:1.7}.aph{font-size:.78rem;color:#475569;text-align:center;padding:24px 0}
+.aph{font-size:var(--t14);color:#94a3b8;padding:12px 0;line-height:1.5}
+.aerr{color:#f87171;font-weight:600}
+@media (max-width:640px){.aia{width:100%}.aia>button{flex:1 1 0}.abox table{font-size:var(--t14)}.aifx-g{grid-template-columns:1fr}.aist,.airun{padding:14px}}
 /* 수입국 바 */
 .cbr{display:flex;align-items:center;gap:8px;margin-bottom:7px}
 .cbn{width:90px;font-size:.72rem;color:#94a3b8;flex-shrink:0;text-align:right}
@@ -236,13 +290,6 @@ details.fg[open]>.fgs .fgt::after{content:'접기'}
 .itadv summary{cursor:pointer}
 .itfx>summary{cursor:pointer;font-size:.74rem;color:#94a3b8;line-height:1.6}
 .itfx .tscroll{margin-top:8px;max-height:260px;overflow-y:auto}
-.abox table{border-collapse:collapse;width:100%;font-size:.74rem;margin:8px 0;display:block;overflow-x:auto}
-.abox th{background:#1e293b;color:#94a3b8;padding:5px 8px;border:1px solid #334155;text-align:left;white-space:nowrap}
-.abox td{padding:5px 8px;border:1px solid #334155;color:#cbd5e1;vertical-align:top}
-.abox blockquote{border-left:3px solid #334155;padding-left:10px;color:#94a3b8;margin:6px 0}
-.abox code{background:#1e293b;padding:1px 4px;border-radius:3px;font-size:.74rem}
-.abox h2{font-size:.95rem;color:#f1f5f9;margin:14px 0 6px;font-weight:700}
-.abox h1{font-size:1rem;color:#f1f5f9;margin:14px 0 6px;font-weight:700}
 @media(max-width:750px){.itmain{font-size:.7rem;min-width:860px}.mapgrid{grid-template-columns:1fr 1fr}}
 /* 주간 시세표 분석 */
 .pxmain tbody tr{cursor:pointer}
@@ -476,7 +523,6 @@ details.xn[open]>summary{margin-bottom:2px}
   #kpi-timing .kpi,#kpi-market .kpi,#kpi-weekly .kpi,#kpi-monthly .kpi,#kpi-yearly .kpi,#fx-kpi .kpi{padding:16px 20px}
   .kl{font-weight:700}
   .kv{font-weight:800}
-  .abtn{border:0;border-radius:10px}
   .tgrid{border-radius:12px}
   /* 품목 전략 */
   /* 새 구성 */.rpsw{border:0}
@@ -527,21 +573,50 @@ html:where([data-theme=light]),:where([data-theme=light]) body{background:#F3F5F
 :where([data-theme=light]) .dt td.dd{color:#5E6873}
 :where([data-theme=light]) .dt tr.stale td{color:#9AA3AD}
 :where([data-theme=light]) .alist li{color:#2A3038;border-bottom-color:#EEF1F4}
-:where([data-theme=light]) .abtn{background:#121519;color:#FFFFFF}
-:where([data-theme=light]) .abtn:hover{background:#2A2F36;color:#FFFFFF}
+:where([data-theme=light]) .abtn{background:#8A5A1F;color:#FFFFFF}
+:where([data-theme=light]) .abtn:hover{background:#74491A;color:#FFFFFF}
+:where([data-theme=light]) .abtn2{background:#FFFFFF;border-color:#D5DBE1;color:#121519}
+:where([data-theme=light]) .abtn2:hover{background:#F3F5F7}
 :where([data-theme=light]) .amdl{background:#FFFFFF;border-color:#E2E6EB;color:#5E6873}
-:where([data-theme=light]) .abox{background:#F7F8FA;color:#121519;border:1px solid #EEF1F4}
-:where([data-theme=light]) .abox h1,:where([data-theme=light]) .abox h2{color:#121519}
-:where([data-theme=light]) .abox h3{color:#121519;border-bottom-color:#E2E6EB}
-:where([data-theme=light]) .abox h4{color:#3D4651}
+:where([data-theme=light]) .ait{color:#121519}
+:where([data-theme=light]) .aid,:where([data-theme=light]) .aicap,:where([data-theme=light]) .aicopied,:where([data-theme=light]) .aifx-k,:where([data-theme=light]) .aifx-s,:where([data-theme=light]) .aiprev-k,:where([data-theme=light]) .aiside dt{color:#5E6873}
+:where([data-theme=light]) .aist,:where([data-theme=light]) .airun{background:#F7F8FA}
+:where([data-theme=light]) .aist-t{color:#2A3038}
+:where([data-theme=light]) .aichip{background:#FFFFFF;border-color:#E2E6EB;color:#121519}
+:where([data-theme=light]) .airun-h{color:#121519}
+:where([data-theme=light]) .aibar{background:#E2E6EB}
+:where([data-theme=light]) .aibar i{background:#B07A35}
+:where([data-theme=light]) .aierr{background:#FDF3EC;border-color:#F1CFB6;color:#121519}
+:where([data-theme=light]) .aierr p{color:#2A3038}
+:where([data-theme=light]) .aiic-okb{fill:#E6F2EA}
+:where([data-theme=light]) .aiic-ok{stroke:#1E7A4C}
+:where([data-theme=light]) .aiic-w{stroke:#B5560B}
+:where([data-theme=light]) .aiic-wf{fill:#B5560B}
+:where([data-theme=light]) .aiwarn,:where([data-theme=light]) .aifx-s.aifx-w{color:#B5560B}
+:where([data-theme=light]) .aitag{background:#EEF1F4;color:#2A3038}
+:where([data-theme=light]) .aiside{color:#121519}
+:where([data-theme=light]) .aiside-h,:where([data-theme=light]) .aidt summary{color:#3D4651}
+:where([data-theme=light]) .aisec+.aisec,:where([data-theme=light]) .aiprev{border-color:#E2E6EB}
+:where([data-theme=light]) .aidt .aino{color:#5E6873}
+:where([data-theme=light]) .aicl{background:#FBF6EE;color:#121519}
+:where([data-theme=light]) .aicl-k{color:#8A5A1F}
+:where([data-theme=light]) .aicl-s p{color:#2A3038}
+:where([data-theme=light]) .aicl-v{color:#3D4651}
+:where([data-theme=light]) .aifx-c{border-color:#E2E6EB}
+:where([data-theme=light]) .aifx-n{color:#3D4651}
+:where([data-theme=light]) .aifx-v{color:#121519}
+:where([data-theme=light]) .abox{color:#121519}
+:where([data-theme=light]) .abox h1,:where([data-theme=light]) .abox h2,:where([data-theme=light]) .abox h3{color:#121519;border-top-color:#E2E6EB}
+:where([data-theme=light]) .abox h4{color:#2A3038}
 :where([data-theme=light]) .abox p,:where([data-theme=light]) .abox li{color:#2A3038}
 :where([data-theme=light]) .abox li::marker{color:#B07A35}
 :where([data-theme=light]) .abox strong{color:#121519}
 :where([data-theme=light]) .abox em{color:#A9530A}
-:where([data-theme=light]) .abox blockquote{background:#FFFFFF;border-left-color:#B07A35;color:#3D4651}
+:where([data-theme=light]) .abox blockquote{border-left-color:#B07A35;color:#3D4651}
 :where([data-theme=light]) .abox code{background:#EEF1F4;color:#7A3E08}
-:where([data-theme=light]) .abox th{background:#EEF1F4;color:#3D4651;border-color:#E2E6EB}
-:where([data-theme=light]) .abox td{color:#2A3038;border-color:#E2E6EB}
+:where([data-theme=light]) .aitw{border-color:#E2E6EB}
+:where([data-theme=light]) .abox th{background:#F7F8FA;color:#5E6873;border-color:#E2E6EB}
+:where([data-theme=light]) .abox td{color:#2A3038;border-color:#EEF1F4}
 :where([data-theme=light]) .abox hr{border-top-color:#E2E6EB}
 :where([data-theme=light]) .aph{color:#5E6873}
 :where([data-theme=light]) .aerr{color:#B42318}
@@ -1336,9 +1411,8 @@ header{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,e
   </div>
 
   <div class="card">
-    <div class="ch"><span class="ct" style="font-size:.9rem">AI 수입 타이밍 심층 분석</span><span class="amdl" id="m-timing">—</span></div>
-    <button class="abtn" id="b-timing" onclick="runAI('timing')">환율 추세 + 지육가 + 결제 시점 종합 AI 분석 실행</button>
-    <div class="abox" id="ai-timing"><p class="aph">환율 추세·CME 선물·계절성을 종합해 2~3개월 후 최적 계약 시점을 분석합니다.</p></div>
+    <div class="aih"><div class="aih-t"><h2 class="ait">AI 종합 분석</h2><p class="aid">환율 추세 · CME 선물 · 계절성으로 2~3개월 뒤 계약 시점을 봅니다</p></div><div class="aia" id="aia-timing"></div></div>
+    <div class="aibody" id="ai-timing"></div>
   </div>
   </div>
   <aside class="tl-side" id="tl-side" aria-label="확인할 것과 자료 상태"><section class="sp"><h2>확인할 것</h2><div class="lding"><span class="spin" aria-hidden="true"></span> 확인 중...</div></section></aside>
@@ -1373,9 +1447,8 @@ header{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,e
     <p class="fn" style="margin-top:8px">※ Google·Bing 뉴스 검색에서 제목에 <b>주요 수출국</b>과 <b>위험 주제(아프리카돼지열병·구제역·수입 금지·관세)</b>가 함께 들어간 기사를 모았습니다. 수출국 이름이 없어도 돼지고기 수입 금지·관세 기사는 '그 밖'으로 보입니다. 제목만 보여주며 내용·사실 여부는 원문과 공식 발표(<a href="https://www.qia.go.kr" target="_blank" rel="noopener noreferrer" style="color:#60a5fa">농림축산검역본부</a>, <a href="https://www.woah.org/en/disease/african-swine-fever/" target="_blank" rel="noopener noreferrer" style="color:#60a5fa">WOAH</a>)로 확인하세요.</p>
   </div>
   <div class="card">
-    <div class="ch"><span class="ct" style="font-size:.9rem">수입육 시장 AI 통합 분석</span><span class="amdl" id="m-market">—</span></div>
-    <button class="abtn" id="b-market" onclick="runAI('market')">AI 분석 실행 (수출국 위험 보도·환율·EU 지육가·국내 가격 종합)</button>
-    <div class="abox" id="ai-market"><p class="aph">실제로 받은 자료(수출국 위험 보도 제목·환율·EU 지육가·KAMIS 가격)만으로 분석합니다. 수입 통계는 아직 연결 전이라 숫자를 만들지 않습니다.</p></div>
+    <div class="aih"><div class="aih-t"><h2 class="ait">AI 시장 분석</h2><p class="aid">수출국 위험 보도 · 환율 · EU 지육가 · 국내 가격 · 관세청 통계로 수입 여건을 봅니다</p></div><div class="aia" id="aia-market"></div></div>
+    <div class="aibody" id="ai-market"></div>
   </div>
 </div>
 
@@ -1397,9 +1470,8 @@ header{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,e
     <div class="card"><div class="ch"><span class="ct">국내 부위별 가격</span><span class="tag tz" id="tag-cuts-weekly">확인 중</span></div><div id="cuts-weekly"><div class="lding"><span class="spin" aria-hidden="true"></span></div></div></div>
   </div>
   <div class="card">
-    <div class="ch"><span class="ct" style="font-size:.9rem">주간 AI 분석</span><span class="amdl" id="m-weekly">—</span></div>
-    <button class="abtn" id="b-weekly" onclick="runAI('weekly')">주간 지육가·사료·환율 AI 분석</button>
-    <div class="abox" id="ai-weekly"><p class="aph">주간 지육가·사료 원료·환율을 종합 분석합니다.</p></div>
+    <div class="aih"><div class="aih-t"><h2 class="ait">주간 AI 분석</h2><p class="aid">주간 지육가 · 사료 원료 · 환율을 종합합니다</p></div><div class="aia" id="aia-weekly"></div></div>
+    <div class="aibody" id="ai-weekly"></div>
   </div>
 </div>
 
@@ -1416,9 +1488,8 @@ header{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,e
     <div class="card"><div class="ch"><span class="ct">CME Lean Hog 월간 시세표</span><span class="tag tz" id="rng-mlh">—</span></div><div id="tbl-mlh"><div class="lding"><span class="spin" aria-hidden="true"></span></div></div></div>
   </div>
   <div class="card">
-    <div class="ch"><span class="ct" style="font-size:.9rem">월간 AI 분석</span><span class="amdl" id="m-monthly">—</span></div>
-    <button class="abtn" id="b-monthly" onclick="runAI('monthly')">월간 지육가·매입 타이밍 AI 분석</button>
-    <div class="abox" id="ai-monthly"><p class="aph">월간 지육가 동향 및 매입 타이밍을 분석합니다.</p></div>
+    <div class="aih"><div class="aih-t"><h2 class="ait">월간 AI 분석</h2><p class="aid">월간 지육가 흐름과 매입 시점을 봅니다</p></div><div class="aia" id="aia-monthly"></div></div>
+    <div class="aibody" id="ai-monthly"></div>
   </div>
 </div>
 
@@ -1439,9 +1510,8 @@ header{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,e
     <div class="card"><div class="ch"><span class="ct">대두 선물 1년</span><span class="tag tp">ZS=F</span></div><div class="cw"><canvas id="yc-zs"></canvas></div></div>
   </div>
   <div class="card">
-    <div class="ch"><span class="ct" style="font-size:.9rem">연간 AI 분석</span><span class="amdl" id="m-yearly">—</span></div>
-    <button class="abtn" id="b-yearly" onclick="runAI('yearly')">연간 지육가·사료·환율 종합 트렌드 AI 분석</button>
-    <div class="abox" id="ai-yearly"><p class="aph">1년간 지육가·사료·환율 종합 트렌드를 분석합니다.</p></div>
+    <div class="aih"><div class="aih-t"><h2 class="ait">연간 AI 분석</h2><p class="aid">1년간 지육가 · 사료 · 환율 흐름을 봅니다</p></div><div class="aia" id="aia-yearly"></div></div>
+    <div class="aibody" id="ai-yearly"></div>
   </div>
 </div>
 
@@ -1468,9 +1538,8 @@ header{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,e
       <div id="fx-news"><div class="lding"><span class="spin" aria-hidden="true"></span></div></div>
   </div>
   <div class="card">
-    <div class="ch"><span class="ct" style="font-size:.9rem">AI 환율 분석</span><span class="amdl" id="m-fx">—</span></div>
-    <button class="abtn" id="b-fx" onclick="runAI('fx')">환율·달러인덱스·금리·뉴스 종합 AI 분석</button>
-    <div class="abox" id="ai-fx"><p class="aph">실제로 받은 환율·달러인덱스·국채 금리·뉴스 제목만으로 분석합니다. 수입 결제 관점의 체크포인트를 정리합니다.</p></div>
+    <div class="aih"><div class="aih-t"><h2 class="ait">AI 환율 분석</h2><p class="aid">환율 · 달러인덱스 · 금리 · 뉴스 제목으로 결제 시점 체크포인트를 정리합니다</p></div><div class="aia" id="aia-fx"></div></div>
+    <div class="aibody" id="ai-fx"></div>
   </div>
 </div>
 
@@ -1502,10 +1571,9 @@ header{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,e
   <div id="it-save-warn"></div>
   <div id="it-px"></div>
 
-  <div class="card" id="it-ai-card">
-    <div class="ch"><span class="ct" style="font-size:.9rem">AI 품목 전략 — 품목·브랜드·매입 시기</span><span class="amdl" id="it-ai-model">—</span></div>
+  <div class="card aic" id="it-ai-card">
+    <div class="aih"><div class="aih-t"><h2 class="ait">AI 품목 전략</h2><p class="aid">주간 시세표와 주간회의 자료로 품목 · 브랜드 · 매입 시기를 봅니다 <span class="amdl" id="it-ai-model">—</span></p></div><div class="aia"><button class="abtn" id="it-ai-btn" type="button" data-act="ai-run" disabled>AI 분석</button></div></div>
     <div id="it-ai-note"></div>
-    <button class="abtn" id="it-ai-btn" data-act="ai-run" style="margin-top:10px" disabled>AI 품목 전략 분석 실행</button>
     <div class="abox" id="it-ai-box"><p class="aph">주간회의 자료를 올리면 실행할 수 있습니다.</p></div>
   </div>
 
@@ -1742,13 +1810,14 @@ function startTab() {
   if (!TAB_NAMES.includes(t)) { try { t = localStorage.getItem('suan_tab') || ''; } catch (e) { t = ''; } }
   return TAB_NAMES.includes(t) ? t : 'timing';
 }
-document.addEventListener('DOMContentLoaded', () => { const t = startTab(); if (t !== 'timing') pickTab(t); });
+document.addEventListener('DOMContentLoaded', () => { aiInitCards(); const t = startTab(); if (t !== 'timing') pickTab(t); });
 function switchTab(name, btn) {
   document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
   document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
   document.getElementById('page-' + name).classList.add('active');
   btn.classList.add('active');
   bnSync(name);
+  aiPageShown(name);   // v444 AI 카드: 이 화면의 '보낼 자료'
   try { localStorage.setItem('suan_tab', name); } catch (e) {}   // v393: 새로고침해도 이 탭으로
   document.querySelectorAll('.rpsw button').forEach(b => b.setAttribute('aria-pressed', b.dataset.rpn === name ? 'true' : 'false'));
   if (name === 'timing') { SIDEPX = undefined; renderSide(); }
@@ -2283,33 +2352,156 @@ async function loadPeriod(period) {
 // v438 AI 분석 글자 크기는 화면 설정의 글자 크기(html font-size)를 따름 — 예전 가−/가+ 값은 지움
 try { localStorage.removeItem('suan_ai_fs'); } catch (e) {}
 
-async function runAI(period) {
-  const btn   = document.getElementById('b-' + period);
-  const box   = document.getElementById('ai-' + period);
-  const badge = document.getElementById('m-' + period);
-  if (!btn || !box) return;
-  btn.disabled = true;
-  btn.textContent = 'AI 분석 중...';
-  box.innerHTML = '<p class="aph">Gemini AI가 분석 중입니다. 잠시 기다려주세요...</p>';
-  try {
-    const j = await fetch('/api/analysis/' + period).then(r => r.json());
-    // v443 실패는 결과 글처럼 보이지 않게 (서버 사유 그대로, 그림 문자 없이)
-    if (j.ok === false || j.fallback) { if (badge) badge.textContent = '실패'; throw new Error(noEmoAll(j.error || String(j.analysis || '').replace(/^[^:]*AI 분석 실패:\s*/, '')) || '알 수 없는 오류'); }
-    const txt = noEmoAll(j.analysis || '분석 결과 없음');
-    if (typeof marked !== 'undefined') {
-      box.innerHTML = safeHtml(marked.parse(txt));
-    } else {
-      box.innerHTML = '<pre style="white-space:pre-wrap;font-size:inherit;font-family:inherit;color:#e2e8f0;line-height:1.85">' + fxEsc(txt) + '</pre>';
+// ─── AI 분석 카드 (v444, 시안 7) ─────────────────────────
+// 상태: idle(처음) · run(분석 중) · done(결과) · err(실패). 결과는 서버가 준 값만 보인다 — AI 결론 칸은 AI 글에 '### 결론'이 있을 때만,
+// 결론 아래 숫자 칸(facts)·분석 정보·쓴 자료(inputs)·숫자 확인(numCheck)은 서버 응답 그대로. 실패는 결과처럼 보이지 않고, 이전 결과는 그 시각과 함께 남긴다.
+const AI_KINDS = ['timing', 'market', 'fx', 'weekly', 'monthly', 'yearly'];
+const AIS = {};
+function aiS(p) { return AIS[p] || (AIS[p] = { st: 'idle', res: null, err: null, t0: 0, tick: null, ctrl: null, inputs: null, inBusy: false, inTry: 0, note: '' }); }
+// 지난번 걸린 시간: 서버가 알려 준 elapsedMs 만 기억 (이 기기)
+function aiLastMs(p, v) { try { const o = JSON.parse(localStorage.getItem('suan_ai_last') || '{}'); if (v != null) { o[p] = v; localStorage.setItem('suan_ai_last', JSON.stringify(o)); } return o[p] || null; } catch (e) { return null; } }
+function aiHM(s) { const m = String(s || '').match(/^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)/); if (!m) return ''; const t = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10); return (m[1] + '-' + m[2] + '-' + m[3] === t ? '' : (+m[2]) + '/' + (+m[3]) + ' ') + m[4] + ':' + m[5]; }
+function aiMD(d) { const m = String(d || '').match(/^(\d{4})-(\d\d)-(\d\d)/); return m ? (+m[2]) + '/' + (+m[3]) : String(d || ''); }
+function aiDur(ms) { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? s + '초' : Math.floor(s / 60) + '분 ' + (s % 60) + '초'; }
+function aiClock(ms) { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+function aiTtl(min) { return min >= 60 ? Math.round(min / 60) + '시간' : min + '분'; }
+function aiEsc(s) { return fxEsc(noEmoAll(s)); }
+function aiWrapTables(h) { return String(h).replace(/<table>/g, '<div class="aitw"><table>').replace(/<\/table>/g, '</table></div>'); }
+function aiMd(md) { const t = noEmoAll(md || ''); try { return typeof marked !== 'undefined' ? aiWrapTables(safeHtml(marked.parse(t))) : '<p>' + fxEsc(t).replace(/\n/g, '<br>') + '</p>'; } catch (e) { return '<p>' + fxEsc(t) + '</p>'; } }
+// AI 글 맨 앞 '### 결론' 절을 떼어 냄. '결론: 이름' 줄이 있으면 그 이름. 없으면 결론 칸 없이 글 그대로
+function aiSplit(md) {
+  const L = String(md || '').replace(/\r/g, '').split('\n'); let i = 0;
+  while (i < L.length && !L[i].trim()) i++;
+  if (i >= L.length || !/^#{1,4}\s*\**\s*결론\s*\**\s*$/.test(L[i].trim())) return { concl: null, body: String(md || '') };
+  let j = i + 1; while (j < L.length && !/^#{1,4}\s/.test(L[j].trim())) j++;
+  const sec = L.slice(i + 1, j); let label = null;
+  const k = sec.findIndex(x => x.trim());
+  if (k >= 0) { const m = sec[k].trim().replace(/\*\*/g, '').match(/^결론\s*[:：]\s*(.+)$/); if (m) { label = m[1].trim().replace(/[.。]+$/, ''); sec.splice(k, 1); } }
+  return { concl: { label, text: sec.join('\n').trim() }, body: L.slice(j).join('\n') };
+}
+const AI_SVG = {
+  stop: '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="2" width="10" height="10" rx="1.5" fill="currentColor"></rect></svg>',
+  copy: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"></rect><path d="M11 3.5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h.5" fill="none" stroke="currentColor" stroke-width="1.5"></path></svg>',
+  again: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>',
+  ok: '<svg class="aiic" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8" class="aiic-okb"></circle><path d="M5.5 9.2l2.3 2.3 4.7-4.8" fill="none" class="aiic-ok" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"></path></svg>',
+  warn: '<svg class="aiic" width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="none" class="aiic-w" stroke-width="1.75"></circle><path d="M10 5.5v5.5" class="aiic-w" stroke-width="1.75" stroke-linecap="round"></path><circle cx="10" cy="14" r="1.1" class="aiic-wf"></circle></svg>',
+};
+function aiActions(p) {
+  const s = aiS(p), b = (cls, act, label, icon) => '<button type="button" class="' + cls + '" data-aiact="' + act + '" data-aip="' + p + '">' + (icon || '') + label + '</button>';
+  if (s.st === 'run') return b('abtn2', 'stop', '멈추기', AI_SVG.stop);
+  if (s.st === 'err') return '<button type="button" class="abtn" id="b-' + p + '" data-aiact="run" data-aip="' + p + '">다시 시도</button>';
+  if (s.st === 'done' && s.res) return b('abtn2', 'copy', '복사', AI_SVG.copy) + b('abtn2', 'fresh', s.res.cached ? '새로 분석' : '다시 분석', AI_SVG.again) + '<span class="aicopied" id="aicp-' + p + '" role="status" aria-live="polite"></span>';
+  return '<button type="button" class="abtn" id="b-' + p + '" data-aiact="run" data-aip="' + p + '">AI 분석</button>';
+}
+function aiChips(inputs) {
+  const ok = inputs.filter(x => x.ok), no = inputs.filter(x => !x.ok);
+  return (ok.length ? '<div class="aichips">' + ok.map(x => '<span class="aichip">' + aiEsc(x.name) + (x.date ? ' · ' + aiMD(x.date) : '') + '</span>').join('') + '</div>' : '') +
+    (no.length ? '<p class="aicap">빠지는 자료: ' + no.map(x => aiEsc(x.name) + ' (' + aiEsc(String(x.value).replace(/^반영 안 됨:\s*/, '').slice(0, 40)) + ')').join(' · ') + '</p>' : '');
+}
+function aiResult(p, j, prev) {
+  const sp = aiSplit(j.analysis || '');
+  let h = '';
+  if (sp.concl) {
+    const v = j.verdict;
+    let vl = '';
+    if (v && (v.label || v.text)) {
+      const app = v.label || v.text, labs = v.labels || [];
+      const cmp = v.label && sp.concl.label && labs.includes(sp.concl.label) ? (sp.concl.label === v.label ? ' · 같은 판정' : ' · AI 결론과 다른 판정') : '';
+      vl = '<div class="aicl-v">앱 판정: <b>' + aiEsc(app) + '</b>' + cmp + '</div>';
     }
-    // v435 언제 분석했는지 (캐시면 그때 시각)
-    const at = j.generatedAt ? String(j.generatedAt).slice(5, 16).replace('-', '/') : '';
-    if (badge) badge.textContent = j.model ? j.model + (at ? ' · ' + at + ' 분석' : '') + (j.cached ? ' (이전 결과)' : '') : (j.fallback ? 'fallback' : '—');
-  } catch(e) {
-    box.innerHTML = `<p class="aerr">AI 분석 실패: ${fxEsc(noEmoAll(e.message))}</p>`; if (badge && badge.textContent !== '실패') badge.textContent = '실패';
-  } finally {
-    btn.disabled = false;
-    btn.textContent = '분석 실행';
+    h += '<div class="aicl"><div class="aicl-k">AI 결론</div>' + (sp.concl.label ? '<div class="aicl-h">' + aiEsc(sp.concl.label) + '</div>' : '') + (sp.concl.text ? '<div class="aicl-s">' + aiMd(sp.concl.text) + '</div>' : '') + vl + '</div>';
   }
+  if (j.facts && j.facts.length) h += '<div class="aifx"><div class="aifx-k">받은 자료 값 (AI가 쓴 숫자가 아니라 서버가 받은 값)</div><div class="aifx-g">' + j.facts.map(f =>
+    '<div class="aifx-c"><div class="aifx-n">' + aiEsc(f.name) + (f.date ? ' · ' + aiMD(f.date) : '') + '</div><div class="aifx-v">' + aiEsc(f.value) + '</div>' +
+    (f.note || f.warn ? '<div class="aifx-s' + (f.warn ? ' aifx-w' : '') + '">' + aiEsc([f.note, f.warn].filter(Boolean).join(' · ')) + '</div>' : '') + '</div>').join('') + '</div></div>';
+  h += '<div class="abox aimd">' + aiMd(sp.body) + '</div>';
+  // 오른쪽: 분석 정보 · 숫자 확인 · 쓴 자료 (서버 값만)
+  let side = '<div class="aisec"><h3 class="aiside-h">분석 정보</h3><dl>' + (j.generatedAt ? '<dt>분석</dt><dd>' + aiEsc(aiHM(j.generatedAt)) + '</dd>' : '') +
+    (j.elapsedMs != null ? '<dt>걸린 시간</dt><dd>' + aiDur(j.elapsedMs) + '</dd>' : '') + (j.model ? '<dt>AI</dt><dd>' + aiEsc(j.model) + '</dd>' : '') +
+    (j.dataAt ? '<dt>자료 기준</dt><dd>' + aiEsc(aiHM(j.dataAt)) + ' 시세</dd>' : '') + '</dl></div>';
+  const nc = j.numCheck;
+  if (nc && nc.total) side += '<div class="aisec"><h3 class="aiside-h">숫자 확인</h3>' + (nc.missing && nc.missing.length
+    ? '<div class="ailine">' + AI_SVG.warn + '<span>글 속 숫자 ' + nc.total + '개 중 ' + nc.missing.length + '개는 보낸 자료에서 그대로 찾지 못함 — AI가 계산했거나 잘못 옮긴 값일 수 있음</span></div><details class="aidt"><summary>숫자별로 보기</summary><ul>' + nc.missing.map(m => '<li><b>' + aiEsc(m.num) + '</b> ' + aiEsc(m.ctx) + '</li>').join('') + '</ul></details>'
+    : '<div class="ailine">' + AI_SVG.ok + '<span>글 속 숫자 ' + nc.total + '개 모두 보낸 자료에서 찾음</span></div>') + '</div>';
+  const ins = j.inputs || [];
+  if (ins.length) {
+    const ok = ins.filter(x => x.ok), no = ins.filter(x => !x.ok), late = ok.filter(x => x.fresh === 'warn' || x.fresh === 'fail');
+    const known = ok.length && ok.every(x => x.fresh);
+    side += '<div class="aisec"><h3 class="aiside-h">쓴 자료</h3><p class="aip">' + ok.length + '가지' + (late.length ? ' · <span class="aiwarn">늦은 자료 ' + late.length + '</span>' : known ? ' · 모두 최신' : '') + '</p>' +
+      (no.length ? '<p class="aicap">빠진 자료: ' + no.map(x => aiEsc(x.name)).join(' · ') + '</p>' : '') +
+      '<details class="aidt"><summary>자료별로 보기</summary><ul>' + ins.map(x => '<li' + (x.ok ? '' : ' class="aino"') + '>' + aiEsc(x.name) + (x.date ? ' · ' + aiMD(x.date) : '') + (x.ok ? (x.fresh === 'warn' || x.fresh === 'fail' ? ' · <span class="aiwarn">늦음</span>' : '') : ' · 빠짐') + '</li>').join('') + '</ul></details></div>';
+  }
+  return '<div class="aires' + (prev ? ' aiprev' : '') + '">' + (prev ? '<div class="aiprev-k">이전 결과 · ' + aiEsc(aiHM(j.generatedAt)) + ' 분석</div>' : '') +
+    '<div class="aigrid"><div class="airead">' + h + '</div><aside class="aiside" aria-label="분석 정보">' + side + '</aside></div></div>';
+}
+function aiRender(p) {
+  const s = aiS(p), box = document.getElementById('ai-' + p), act = document.getElementById('aia-' + p);
+  if (!box || !act) return;
+  act.innerHTML = aiActions(p);
+  let h = '';
+  if (s.st === 'idle') {
+    h = '<div class="aist"><p class="aist-t">누르면 아래 자료로 분석합니다</p>' + (s.inputs ? aiChips(s.inputs) : s.inBusy ? '<p class="aicap">보낼 자료 확인 중</p>' : '') + '</div>';
+    if (s.note) h = '<p class="aicap ainote">' + aiEsc(s.note) + '</p>' + h;
+  } else if (s.st === 'run') {
+    const last = aiLastMs(p);
+    h = '<div class="airun" role="status"><div class="airun-h"><span>분석 중</span><b id="ait-' + p + '">' + aiClock(Date.now() - s.t0) + '</b></div><div class="aibar" aria-hidden="true"><i></i></div><p class="aicap">' + (last ? '지난번 ' + aiDur(last) + ' 걸림 · ' : '') + '다른 화면으로 옮겨도 계속됩니다</p></div>' + (s.res ? aiResult(p, s.res, true) : '');
+  } else if (s.st === 'err') {
+    h = '<div class="aierr" role="alert">' + AI_SVG.warn + '<div><b>분석하지 못했습니다' + (s.err && s.err.at ? ' · ' + aiEsc(aiHM(s.err.at)) : '') + '</b><p>' + aiEsc(s.err ? s.err.msg : '') + '</p>' +
+      (s.res ? '<p>이전 결과(' + aiEsc(aiHM(s.res.generatedAt)) + ')는 아래에 그대로 둡니다</p>' : '') + '</div></div>' + (s.res ? aiResult(p, s.res, true) : '');
+  } else if (s.res) {
+    const j = s.res;
+    if (s.note) h += '<p class="aicap ainote">' + aiEsc(s.note) + '</p>';
+    if (j.cached) h += '<div class="aicache"><span class="aitag">' + aiTtl(j.ttlMin || 20) + ' 안에 한 분석 · ' + aiEsc(aiHM(j.generatedAt)) + '</span><p class="aicap">그때 결과를 다시 보여 줍니다. 그 뒤 바뀐 시세는 들어 있지 않으니, 새로 물으려면 \'새로 분석\'을 누릅니다.</p></div>';
+    h += aiResult(p, j, false);
+  }
+  box.innerHTML = h;
+}
+async function runAI(p, fresh) {
+  const s = aiS(p);
+  if (s.st === 'run') return;
+  s.st = 'run'; s.err = null; s.note = ''; s.t0 = Date.now();
+  s.ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  clearInterval(s.tick); s.tick = setInterval(() => { const el = document.getElementById('ait-' + p); if (el) el.textContent = aiClock(Date.now() - s.t0); }, 1000);
+  aiRender(p);
+  try {
+    const r = await fetch('/api/analysis/' + p + (fresh ? '?fresh=1' : ''), s.ctrl ? { signal: s.ctrl.signal } : undefined);
+    let j = null; try { j = await r.json(); } catch (e) { throw new Error('서버 응답을 읽지 못함 (HTTP ' + r.status + ')'); }
+    if (!j || j.ok === false || j.fallback) { const e = new Error(noEmoAll((j && (j.error || String(j.analysis || '').replace(/^[^:]*AI 분석 실패:\s*/, ''))) || '알 수 없는 오류')); e.at = j && j.at; throw e; }
+    s.res = j; s.st = 'done';
+    if (!j.cached && j.elapsedMs) aiLastMs(p, j.elapsedMs);
+    if (j.inputs && j.inputs.length) s.inputs = j.inputs;
+  } catch (e) {
+    if (e.name === 'AbortError') { s.st = s.res ? 'done' : 'idle'; s.note = '화면에서 기다리기를 멈췄습니다. 서버가 끝낸 분석은 다시 누르면 이전 결과로 받습니다.'; }
+    else { s.st = 'err'; s.err = { msg: noEmoAll(e.message) || '알 수 없는 오류', at: e.at || null }; }
+  } finally { clearInterval(s.tick); s.tick = null; s.ctrl = null; aiRender(p); }
+}
+function aiStop(p) { const s = aiS(p); if (s.ctrl) s.ctrl.abort(); }
+function aiCopy(p) {
+  const s = aiS(p), j = s.res; if (!j) return;
+  const txt = noEmoAll(j.analysis || '') + '\n\n(' + [aiHM(j.generatedAt) + ' 분석', j.model].filter(Boolean).join(' · ') + ')';
+  const done = ok => { const el = document.getElementById('aicp-' + p); if (el) { el.textContent = ok ? '복사했습니다' : '복사하지 못했습니다'; setTimeout(() => { if (el) el.textContent = ''; }, 2500); } };
+  const old = () => { try { const t = document.createElement('textarea'); t.value = txt; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove(); done(ok); } catch (e) { done(false); } };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(() => done(true), old); else old();
+}
+// 처음 화면의 '보낼 자료' (AI 는 부르지 않음). 로그인 확인이 끝나고, 그 카드가 있는 화면을 볼 때만
+function aiLoadInputs(p) {
+  const s = aiS(p);
+  if (s.inputs || s.inBusy || s.st !== 'idle') return;
+  const G = window.GATE;
+  if (!G || !G.done) { if (s.inTry++ < 20) setTimeout(() => aiLoadInputs(p), 700); return; }
+  if (G.lock && !G.user) return;
+  s.inBusy = true; aiRender(p);
+  fetch('/api/analysis/' + p + '?inputs=1').then(r => r.ok ? r.json() : null).then(j => { if (j && j.ok && j.inputs) s.inputs = j.inputs; }).catch(() => {}).finally(() => { s.inBusy = false; if (s.st === 'idle') aiRender(p); });
+}
+function aiPageShown(name) { const pg = document.getElementById('page-' + name); if (!pg) return; AI_KINDS.forEach(p => { const b = document.getElementById('ai-' + p); if (b && pg.contains(b)) aiLoadInputs(p); }); }
+function aiInitCards() {
+  AI_KINDS.forEach(p => { const b = document.getElementById('ai-' + p); if (!b) return; const c = b.closest('.card'); if (c) c.classList.add('aic'); aiRender(p); });
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-aiact]'); if (!t) return;
+    const p = t.dataset.aip, a = t.dataset.aiact;
+    if (a === 'run') runAI(p); else if (a === 'fresh') runAI(p, true); else if (a === 'stop') aiStop(p); else if (a === 'copy') aiCopy(p);
+  });
+  const act = document.querySelector('.page.active'); if (act) aiPageShown(act.id.replace(/^page-/, ''));
 }
 
 // ─── 초기화 ──────────────────────────────────────────
@@ -4358,7 +4550,7 @@ function itRenderAi() {
   const hasPx = !!pk.payload.price;
   const can = !!(hasPx || pk.meeting.text.trim());
   btn.disabled = IT.aiBusy || !can;
-  btn.textContent = IT.aiBusy ? 'AI가 분석 중입니다 (보통 1~2분)…' : (IT.ai ? 'AI 품목 전략 다시 실행' : 'AI 품목 전략 분석 실행');
+  btn.textContent = IT.aiBusy ? '분석 중' : (IT.ai ? '다시 분석' : 'AI 분석');
   const parts = [];
   if (hasPx) parts.push('주간 시세표 계산표 (품목 ' + IT.price.stats.items.length + '개·브랜드 ' + IT.price.stats.rows.length + '개의 지표 — 원본 엑셀은 보내지 않음)');
   const uf = pk.meeting.usedFiles || [];
@@ -4377,7 +4569,7 @@ function itRenderAi() {
     badge.textContent = '실패';
   } else if (IT.ai) {
     let body;
-    try { body = typeof marked !== 'undefined' ? itSafeHtml(marked.parse(String(IT.ai.text || ''))) : null; } catch (e) { body = null; }
+    try { body = typeof marked !== 'undefined' ? aiWrapTables(itSafeHtml(marked.parse(noEmoAll(String(IT.ai.text || ''))))) : null; } catch (e) { body = null; }
     if (body == null) body = '<pre style="white-space:pre-wrap;font-family:inherit;color:#e2e8f0;line-height:1.85">' + itEsc(IT.ai.text) + '</pre>';
     const rf = IT.ai.refs, impRef = rf ? (rf.imports ? '참고한 월별 수입량: ' + rf.imports.months.join(', ') + (rf.imports.source ? ' (' + rf.imports.source + ')' : '') : '월별 수입량은 참고 안 함 — ' + (rf.importsWhy || '자료 없음')) : '';
     box.innerHTML = body + '<p class="fn" style="margin-top:10px">생성 ' + itEsc(IT.ai.at || '') + (IT.ai.cached ? ' · 같은 자료의 이전 결과(캐시)' : '') + (impRef ? ' · ' + itEsc(impRef) : '') + ' · AI 판단은 참고용이며 표의 수치와 근거 표기를 함께 확인하세요.</p>';
@@ -7098,7 +7290,7 @@ function installPWA() {
   <p class="uin">이 기기에만 저장됩니다. PC와 휴대폰은 따로 정합니다.</p>
   <button type="button" class="uirst" onclick="uiReset()">처음 설정으로 (밝게 · 보통)</button>
 </dialog>
-<footer class="verline">화면 v443 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v444 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>
