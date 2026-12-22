@@ -6357,7 +6357,7 @@ function lcFcHtml(rows, d, cfg, px) {
         '<div class="lcfc-rh"><b>환율 상승</b><span>' + LC_CALC_CURS.map(c => LC.fc && LC.fc[c] ? c + ' ' + lcWon(LC.fc[c].hi) : '').filter(Boolean).join('<br>') + '</span></div>' + cell('uu', '환율 상승 · 판매가 상승', 'g') + cell('ud', '환율 상승 · 판매가 하락 · 손익 최저', 'w') +
         '<div class="lcfc-rh"><b>환율 하락</b><span>' + LC_CALC_CURS.map(c => LC.fc && LC.fc[c] ? c + ' ' + lcWon(LC.fc[c].lo) : '').filter(Boolean).join('<br>') + '</span></div>' + cell('du', '환율 하락 · 판매가 상승 · 손익 최고', 'g') + cell('dd', '환율 하락 · 판매가 하락', '') + '</div>' +
       '<p class="lcsub lcfc-note">환율 상승·하락 = 2~3개월 뒤 예상 범위 위·아래 + 은행 결제 차이 ' + cfg.bankLo + '~' + cfg.bankHi + '원. 판매가 상승·하락 = 정한 기준(원산지 × 품목 × 등급)의 위·아래값, 없으면 그 품목의 시세표 10주 변동폭(지난 3년 80%). ' +
-        '\'지금\'의 원가 = 지금 환율 + 은행 결제 차이 가운데 + 부대비용(엑셀 수식 값' + (cfg.fee > 0 ? ', 없으면 ' + lcWon(cfg.fee) + '원/kg' : '') + '), 판매가 = 엑셀 판매가 그대로. 결제가 끝난 ' + A.nPaid + '줄(' + lcTon(A.kgPaid) + ')은 엑셀 예상단가 고정(환율 확정). 맨 위 \'예상 순이익 합계\'는 엑셀 예상단가(엑셀에 쓴 환율) 기준' + (cfg.saleLo || cfg.saleHi ? '에 계산 기준의 \'도착 때 판매가 변동 ' + cfg.saleLo + ' ~ ' + cfg.saleHi + '%\'를 반영한 값' : '') + '이라 이 카드의 \'지금\'과 다릅니다.' + (noFc.length ? ' <span class="lcneg">' + fxEsc(noFc.join(' / ')) + '</span>' : '') + '</p></div>';
+        '\'지금\'의 원가 = 지금 환율 + 은행 결제 차이 가운데 + 부대비용(엑셀 수식 값' + (cfg.fee > 0 ? ', 없으면 ' + lcWon(cfg.fee) + '원/kg' : '') + '), 판매가 = 엑셀 판매가 그대로. 결제가 끝난 ' + A.nPaid + '줄(' + lcTon(A.kgPaid) + ')은 엑셀 예상단가 고정(환율 확정). 맨 위 \'예상 순이익 합계\'는 엑셀 예상단가(엑셀에 쓴 환율) 기준' + (LC.mode !== 'file' && (cfg.saleLo || cfg.saleHi) ? '에 계산 기준의 \'도착 때 판매가 변동 ' + cfg.saleLo + ' ~ ' + cfg.saleHi + '%\'를 반영한 값' : '') + '이라 이 카드의 \'지금\'과 다릅니다.' + (noFc.length ? ' <span class="lcneg">' + fxEsc(noFc.join(' / ')) + '</span>' : '') + '</p></div>';
     // 지표 방향
     h += '<aside class="lcfc-sig" aria-labelledby="lcfc-st"><h3 id="lcfc-st">지표 방향</h3><span class="lcsub">앱이 받는 자료만 · 날짜는 자료에 적힌 날짜</span><div class="lcfc-sl"><div class="lcsub lcfc-sg">환율 (예상 범위 가운데와 지금)</div>' +
       S.fx.map(x => '<div class="lcfc-si"><span>' + (x.c === 'EUR' ? '원/유로' : '원/달러') + ' ' + (x.now ? '<b>' + lcFmt(x.now, 1) + '</b> <span class="lcsub">(' + fxEsc(lcMd(x.date)) + ')</span>' : '') + (x.base ? '<span class="lcsub"> · 가운데 ' + lcWon(x.base) + ' · ' + (x.pct >= 0 ? '+' : '') + lcFmt(x.pct, 1) + '%</span>' : '') + (x.why ? ' <span class="lcneg">' + fxEsc(x.why) + '</span>' : '') + '</span><b class="lcfc-d ' + (x.dir || '') + '">' + lcDirTxt(x.dir) + '</b></div>').join('') +
@@ -6581,14 +6581,20 @@ function lcWonKr(x) {
 function lcFileHeadHtml(calc, A, d, items, nowCalc, cfg, basis, outRows) {
   outRows = outRows || [];
   const outKg = outRows.reduce((t, r) => t + (r.kg || 0), 0);
-  const mid = A.nSale ? (A.profLo + A.profHi) / 2 : null, ft = d.fileTotal;
+  // v447 엑셀 그대로: 맨 위 숫자 = (판매가 − 예상단가) × 중량 그대로 (사용자 요청 '순이익'). 도착 때 판매가 변동 % 는 아래 한 줄에 따로
+  const fileEx = LC.mode === 'file' && A.nSale > 0, onM = calc.filter(o => o.m);
+  const sAmt = onM.reduce((t, o) => t + o.saleAmt, 0), cAmt = onM.reduce((t, o) => t + (o.costLo + o.costHi) / 2, 0), ex = sAmt - cAmt;
+  const mid = A.nSale ? (fileEx ? ex : (A.profLo + A.profHi) / 2) : null, ft = d.fileTotal;
   const plain = LC.mode === 'file' && !(cfg.saleLo || cfg.saleHi);
   const same = plain && ft && A.nSale && Math.abs(A.profLo - ft.value) <= Math.max(1, Math.abs(ft.value) * 1e-9);
   let h = '<div class="card lchead lcfhead"><div class="lch-l">' +
     '<div class="lch-t">예상 순이익 합계' + (LC.mode === 'file' ? ' <span class="lcsub">(판매가 − 예상단가) × 중량</span>' : ' <span class="lcref">참고 계산</span>') + '</div>' +
     '<div class="lch-big' + (mid < 0 ? ' lcneg' : '') + '">' + (A.nSale ? lcWonKr(mid) : '판매가가 없음') + '</div>' +
-    (A.nSale ? '<div class="lch-s">' + lcRange(A.profLo, A.profHi, 0) + '원 · 마진율 ' + lcRange(A.pLo, A.pHi, 1) + '%</div>' +
-      '<div class="lch-tot">판매 합계(판매가 × 중량) <b>' + lcWonKr((A.saleAmtLo + A.saleAmtHi) / 2) + '</b> − 원가 합계(' + (LC.mode === 'file' ? '예상단가' : LC.mode === 'fc' ? '예상 환율 원가' : '지금 환율 원가') + ' × 중량) <b>' + lcWonKr((A.costSaleLo + A.costSaleHi) / 2) + '</b></div>' : '') + lcBasisTags(true, cfg) +
+    (A.nSale ? (fileEx ? '<div class="lch-s">' + lcFmt(ex, 0) + '원 · 마진율 ' + lcFmt(sAmt > 0 ? ex / sAmt * 100 : 0, 1) + '%</div>' +
+        (cfg.saleLo || cfg.saleHi ? '<div class="lcsub">도착 때 판매가 변동 ' + cfg.saleLo + ' ~ ' + cfg.saleHi + '% 를 넣으면 ' + lcRange(A.profLo, A.profHi, 0) + '원 (계산 기준에서 바꿈)</div>' : '') +
+        '<div class="lch-tot">판매 합계(판매가 × 중량) <b>' + lcWonKr(sAmt) + '</b> − 원가 합계(예상단가 × 중량) <b>' + lcWonKr(cAmt) + '</b></div>'
+      : '<div class="lch-s">' + lcRange(A.profLo, A.profHi, 0) + '원 · 마진율 ' + lcRange(A.pLo, A.pHi, 1) + '%</div>' +
+      '<div class="lch-tot">판매 합계(판매가 × 중량) <b>' + lcWonKr((A.saleAmtLo + A.saleAmtHi) / 2) + '</b> − 원가 합계(' + (LC.mode === 'file' ? '예상단가' : LC.mode === 'fc' ? '예상 환율 원가' : '지금 환율 원가') + ' × 중량) <b>' + lcWonKr((A.costSaleLo + A.costSaleHi) / 2) + '</b></div>') : '') + lcBasisTags(true, cfg) +
     (ft ? (plain ? '<div class="' + (same ? 'lcok' : 'lcneg') + '">' + (same ? '엑셀 "' + fxEsc(ft.label) + '" 칸 ' + lcFmt(ft.value, 0) + '원과 같습니다' : '엑셀 "' + fxEsc(ft.label) + '" 칸 ' + lcFmt(ft.value, 0) + '원과 ' + lcFmt(A.profLo - ft.value, 0) + '원 다릅니다') + '</div>' : '<div class="lcsub">엑셀 "' + fxEsc(ft.label) + '" 칸: ' + lcFmt(ft.value, 0) + '원 (엑셀 그대로 기준)</div>') : '') +
     '<div class="lcsub">엑셀에 판매가가 적힌 <b>' + A.n + '줄 · ' + lcTon(A.kg) + '</b>만 계산했습니다 (엑셀 손익 칸과 같은 범위)' +
       (A.nSale < A.n ? '. 그중 ' + (A.n - A.nSale) + '줄(' + lcTon(A.kg - A.kgSale) + ')은 원가를 계산하지 못해 손익에서 빠졌습니다' : '') +
@@ -7328,7 +7334,7 @@ function installPWA() {
   <p class="uin">이 기기에만 저장됩니다. PC와 휴대폰은 따로 정합니다.</p>
   <button type="button" class="uirst" onclick="uiReset()">처음 설정으로 (밝게 · 보통)</button>
 </dialog>
-<footer class="verline">화면 v447 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v448 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>
