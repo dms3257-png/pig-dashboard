@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.32.0
+// server.js - 수안푸드 지육가 대시보드 v3.32.1
+// v3.32.1: 품목 전략 AI 에 보내는 월별 수입량 — 사이에 빠진 달(예: 2026-07)을 '자료 없음'으로 밝힘
 // v3.32.0: 월별 수입량 — 표 제목 기간이 한 달을 다 채우지 않으면(예: 11/1~10일) 수입 타이밍 판정과 품목 전략 AI 에서 빼고 이유를 보임(impPartial), 자료 상태도 노랑
 // v3.31.0: 수출국 위험 뉴스 — 최근 7일(오늘 포함, 한국 날짜) 기사만 남김(사용자 요청, 예전 30일). Google 검색도 when:7d, 날짜가 바뀌면 다시 받음. 조건에 맞는 기사가 없어도 검색이 최신이면 자료 상태는 정상
 // v3.30.0: 품목 전략 프롬프트 — 결론 요약에서 품목 판정을 말할 때는 판정표와 같은 판정만 (12/21 분석: 결론 '목전지 확대' · 판정표 '유지'), 화면 v453 이 다르면 알림
@@ -2426,7 +2427,7 @@ app.get('/api/freshness', async (req, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.32.0' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.32.1' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -3112,6 +3113,9 @@ function impPromptText(doc) {
     });
     (m.extra || []).forEach(x => out.push(`- 별도: ${x.name} ${x.total}${x.avg != null ? ` (비교 기준 ${x.avg})` : ''}`));
   });
+  const miss = [];
+  for (let i = impMonthIdx(yms[0]) + 1; i < impMonthIdx(yms[yms.length - 1]); i++) { const k = Math.floor(i / 12) + '-' + String(i % 12 + 1).padStart(2, '0'); if (!d.months[k]) miss.push(k); }
+  if (miss.length) out.push(`(${miss.join(', ')} 표는 구하지 못해 자료 없음 — 그 앞뒤 달을 이어진 달처럼 비교하지 말 것)`);
   if (hidden.size) out.push(`(회사가 다루지 않아 뺀 품목: ${[...hidden].join(', ')})`);
   return used.length ? { text: out.join('\n'), months: used, source: d.months[used[used.length - 1]].source || null } : null;
 }
@@ -4301,7 +4305,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.32.0', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.32.1', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -4529,7 +4533,7 @@ module.exports = {
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.32.0 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.32.1 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {
