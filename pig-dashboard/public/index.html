@@ -70,6 +70,16 @@ header{display:flex;align-items:center;justify-content:space-between;padding:10p
 .pt{font-size:var(--t24);font-weight:800;color:#f1f5f9}
 .ps{font-size:var(--t12);color:#64748b;margin-top:2px}
 .bdg{font-size:var(--t12);font-weight:600;padding:3px 8px;border-radius:4px;white-space:nowrap;background:#1e3a5f;color:#60a5fa}
+/* AI 분석 바로가기 (v451): 화면 제목 줄 오른쪽, 누르면 그 화면의 AI 분석 카드로 내려가 분석 단추에 초점 */
+.ph-ai{flex-wrap:wrap;gap:8px 16px}.ph-ai>div:first-child{flex:1 1 280px;min-width:0}
+.ph-r{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 12px}
+.aijump{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;margin:0;border:1px solid #3A4A5E;border-radius:10px;background:transparent;color:#E8EDF3;font-size:var(--t14);font-weight:600;line-height:1.3;cursor:pointer;white-space:nowrap}
+.aijump:hover{border-color:#D6A25E}.aijump:focus-visible{outline:2px solid #D6A25E;outline-offset:2px}.aijump svg{flex:none}
+.aiflash{box-shadow:0 0 0 2px #D6A25E;transition:box-shadow .6s ease-out}
+:where([data-theme=light]) .aijump{background:#FFFFFF;border-color:#D5DBE1;color:#121519}:where([data-theme=light]) .aijump:hover{border-color:#8A5A1F}
+:where([data-theme=light]) .aijump:focus-visible{outline-color:#8A5A1F}:where([data-theme=light]) .aiflash{box-shadow:0 0 0 2px #8A5A1F}
+@media (prefers-reduced-motion:reduce){.aiflash{transition:none}}
+
 .bdg-g{background:#14532d;color:#86efac}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
 .g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:14px}
@@ -1434,9 +1444,9 @@ header{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,e
 <nav class="bnav" aria-label="화면 이동"><button type="button" data-bt="timing" aria-current="page" onclick="bnGo('timing')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true" focusable="false"><path d="M4.5 17a7.5 7.5 0 1 1 15 0"/><path d="M12 17l4-5"/><path d="M3 20.5h18"/></svg><span class="bl">타이밍</span></button><button type="button" data-bt="market" onclick="bnGo('market')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true" focusable="false"><path d="M5 20V12"/><path d="M10 20V5"/><path d="M15 20v-9"/><path d="M20 20V8"/></svg><span class="bl">시장</span></button><button type="button" data-bt="items" onclick="bnGo('items')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true" focusable="false"><path d="M9 6h11"/><path d="M9 12h11"/><path d="M9 18h11"/><path d="M4 5h2v2H4z"/><path d="M4 11h2v2H4z"/><path d="M4 17h2v2H4z"/></svg><span class="bl">품목</span></button><button type="button" data-bt="trade" onclick="bnGo('trade')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true" focusable="false"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6"/><path d="M9 16h6"/></svg><span class="bl">무역</span></button><button type="button" data-bt="all" aria-haspopup="dialog" onclick="allOpen()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true" focusable="false"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg><span class="bl">전체</span></button></nav>
 <!-- 수입 타이밍 -->
 <div id="page-timing" class="page active">
-  <div class="ph">
+  <div class="ph ph-ai">
     <div><div class="pt">수입 타이밍</div><div class="ps">계약 후 2~3개월 뒤 결제 기준 · 환율 추세 반영</div></div>
-  </div>
+  <div class="ph-r"><button type="button" class="aijump" data-aijump="ai-timing"><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16"><path d="M8 2.5v10M3.5 8.5 8 13l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square"/></svg>AI 분석 바로가기</button></div></div>
   <div class="tl"><div class="tl-main">
   <div id="fx-note" class="fxnote">환율 기준 확인 중…</div>
   <div id="timing-main" class="tbox"><div class="lding"><span class="spin" aria-hidden="true"></span> 분석 중...</div></div>
@@ -1478,9 +1488,9 @@ header{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,e
 
 <!-- 수입육 시장동향 -->
 <div id="page-market" class="page">
-  <div class="ph">
+  <div class="ph ph-ai">
     <div><div class="pt">수입육 시장동향</div><div class="ps" id="mkt-date">—</div></div>
-    <span class="bdg">실시간 자료만 표시</span>
+    <div class="ph-r"><span class="bdg">실시간 자료만 표시</span><button type="button" class="aijump" data-aijump="ai-market"><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16"><path d="M8 2.5v10M3.5 8.5 8 13l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square"/></svg>AI 분석 바로가기</button></div>
   </div>
   <div class="g4" id="kpi-market"><div class="lding" style="grid-column:1/-1"><span class="spin" aria-hidden="true"></span></div></div>
   <div class="card" id="imp-card">
@@ -1512,7 +1522,7 @@ header{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,e
 <!-- 주간 보고서 -->
 <div id="page-weekly" class="page">
   <div class="rpsw" role="group" aria-label="보고서 종류"><button type="button" data-rpn="weekly" aria-pressed="false" onclick="openReport(null,'weekly')">주간</button><button type="button" data-rpn="monthly" aria-pressed="false" onclick="openReport(null,'monthly')">월간</button><button type="button" data-rpn="yearly" aria-pressed="false" onclick="openReport(null,'yearly')">연간</button></div>
-  <div class="ph"><div><div class="pt">주간 보고서</div><div class="ps" id="rng-weekly">—</div></div><span class="bdg">Weekly Report</span></div>
+  <div class="ph ph-ai"><div><div class="pt">주간 보고서</div><div class="ps" id="rng-weekly">—</div></div><div class="ph-r"><span class="bdg">Weekly Report</span><button type="button" class="aijump" data-aijump="ai-weekly"><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16"><path d="M8 2.5v10M3.5 8.5 8 13l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square"/></svg>AI 분석 바로가기</button></div></div>
   <div class="g4" id="kpi-weekly"><div class="lding" style="grid-column:1/-1"><span class="spin" aria-hidden="true"></span></div></div>
   <div class="g2">
     <div class="card"><div class="ch"><span class="ct">CME 린호그 주간</span><span class="tag to">7일</span></div><div class="cw"><canvas id="wc-lh"></canvas></div></div>
@@ -1535,7 +1545,7 @@ header{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,e
 <!-- 월간 보고서 -->
 <div id="page-monthly" class="page">
   <div class="rpsw" role="group" aria-label="보고서 종류"><button type="button" data-rpn="weekly" aria-pressed="false" onclick="openReport(null,'weekly')">주간</button><button type="button" data-rpn="monthly" aria-pressed="false" onclick="openReport(null,'monthly')">월간</button><button type="button" data-rpn="yearly" aria-pressed="false" onclick="openReport(null,'yearly')">연간</button></div>
-  <div class="ph"><div><div class="pt">월간 보고서</div><div class="ps" id="rng-monthly">—</div></div><span class="bdg">Monthly Report</span></div>
+  <div class="ph ph-ai"><div><div class="pt">월간 보고서</div><div class="ps" id="rng-monthly">—</div></div><div class="ph-r"><span class="bdg">Monthly Report</span><button type="button" class="aijump" data-aijump="ai-monthly"><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16"><path d="M8 2.5v10M3.5 8.5 8 13l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square"/></svg>AI 분석 바로가기</button></div></div>
   <div class="g4" id="kpi-monthly"><div class="lding" style="grid-column:1/-1"><span class="spin" aria-hidden="true"></span></div></div>
   <div class="g2">
     <div class="card"><div class="ch"><span class="ct">CME 린호그 월간</span><span class="tag to">30일</span></div><div class="cw"><canvas id="mc-lh"></canvas></div></div>
@@ -1553,7 +1563,7 @@ header{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,e
 <!-- 연간 보고서 -->
 <div id="page-yearly" class="page">
   <div class="rpsw" role="group" aria-label="보고서 종류"><button type="button" data-rpn="weekly" aria-pressed="false" onclick="openReport(null,'weekly')">주간</button><button type="button" data-rpn="monthly" aria-pressed="false" onclick="openReport(null,'monthly')">월간</button><button type="button" data-rpn="yearly" aria-pressed="false" onclick="openReport(null,'yearly')">연간</button></div>
-  <div class="ph"><div><div class="pt">연간 보고서</div><div class="ps" id="rng-yearly">—</div></div><span class="bdg">Yearly Report</span></div>
+  <div class="ph ph-ai"><div><div class="pt">연간 보고서</div><div class="ps" id="rng-yearly">—</div></div><div class="ph-r"><span class="bdg">Yearly Report</span><button type="button" class="aijump" data-aijump="ai-yearly"><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16"><path d="M8 2.5v10M3.5 8.5 8 13l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square"/></svg>AI 분석 바로가기</button></div></div>
   <div class="g4" id="kpi-yearly"><div class="lding" style="grid-column:1/-1"><span class="spin" aria-hidden="true"></span></div></div>
   <div class="g2" style="grid-template-columns:1fr">
     <div class="card"><div class="ch"><span class="ct">CME 린호그 1년</span><span class="tag to">365일</span></div><div class="cwl"><canvas id="yc-lh"></canvas></div></div>
@@ -1582,7 +1592,7 @@ header{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,e
 </div>
 
 <div id="page-fx" class="page">
-  <div class="ph"><div><div class="pt">환율·외환</div><div class="ps">실시간 환율(30분봉) · 달러인덱스 · 국채 10년 금리 · 시장 뉴스(네이버 증권)</div></div><span class="bdg">실제 수신값만</span></div>
+  <div class="ph ph-ai"><div><div class="pt">환율·외환</div><div class="ps">실시간 환율(30분봉) · 달러인덱스 · 국채 10년 금리 · 시장 뉴스(네이버 증권)</div></div><div class="ph-r"><span class="bdg">실제 수신값만</span><button type="button" class="aijump" data-aijump="ai-fx"><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16"><path d="M8 2.5v10M3.5 8.5 8 13l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square"/></svg>AI 분석 바로가기</button></div></div>
   <div class="g3" id="fx-kpi"><div class="lding" style="grid-column:1/-1"><span class="spin" aria-hidden="true"></span> 시세 확인 중...</div></div>
   <div class="g3">
     <div class="card"><div class="ch"><span class="ct">원/달러 30분봉</span><span class="tag tb" id="fx-tag-USDKRW">5일</span></div><div class="cw"><canvas id="fx-c-USDKRW"></canvas></div></div>
@@ -1602,9 +1612,9 @@ header{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,e
 
 <!-- 품목 전략 -->
 <div id="page-items" class="page">
-  <div class="ph">
+  <div class="ph ph-ai">
     <div><div class="pt">품목 전략</div><div class="ps">주간회의 자료(회의록·주간 시세표 엑셀·사진)와 시장 자료(관세청 수입 통계·수출국 위험 보도·환율)를 근거로 품목·브랜드·매입 시기 판단</div></div>
-    <span class="bdg">엑셀·사진 끌어놓기</span>
+    <div class="ph-r"><span class="bdg">엑셀·사진 끌어놓기</span><button type="button" class="aijump" data-aijump="it-ai-card"><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16"><path d="M8 2.5v10M3.5 8.5 8 13l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square"/></svg>AI 분석 바로가기</button></div>
   </div>
 
   <div class="card" id="it-m-card">
@@ -1863,6 +1873,23 @@ document.addEventListener('DOMContentLoaded', () => {
   uiSync();
   try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (uiPref().theme === 'system') uiApply(uiPref()); else uiSync(); }); } catch (e) {}
 });
+// v451 AI 분석 바로가기: 화면 제목 줄 단추 → 그 화면의 AI 분석 카드로 내려가 분석 단추(없으면 카드 제목)에 초점, 카드 테두리를 잠깐 강조
+function aiJump(id) {
+  const el = document.getElementById(id), card = el && (el.closest('.card') || el); if (!card) return;
+  // 머리글이 그 자리에서도 위에 붙어 있으면(sticky 는 감싼 칸이 끝나면 함께 올라감) 그 높이만큼 띄움
+  const hd = document.querySelector('header'), y0 = card.getBoundingClientRect().top + window.scrollY;
+  let off = 12;
+  if (hd) { const ps = getComputedStyle(hd).position, h = hd.getBoundingClientRect().height;
+    if (ps === 'fixed') off += h;
+    else if (ps === 'sticky' && hd.parentElement) { const cbB = hd.parentElement.getBoundingClientRect().bottom + window.scrollY, yT = y0 - off - h; if (yT + h <= cbB) off += h; } }
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top: Math.max(0, y0 - off), behavior: still ? 'auto' : 'smooth' });
+  let f = card.querySelector('.aia .abtn:not([disabled])') || card.querySelector('.ait');
+  if (f) { if (!f.matches('button,a,input')) f.setAttribute('tabindex', '-1'); f.focus({ preventScroll: true }); }
+  card.classList.remove('aiflash'); void card.offsetWidth; card.classList.add('aiflash');
+  clearTimeout(card._aiflash); card._aiflash = setTimeout(() => card.classList.remove('aiflash'), 1600);
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-aijump]'); if (b) { e.preventDefault(); aiJump(b.dataset.aijump); } });
 const TAB_NAMES = ['timing', 'market', 'items', 'trade', 'fx', 'weekly', 'monthly', 'yearly'];
 function startTab() {
   let t = decodeURIComponent((location.hash || '').slice(1));
@@ -7512,7 +7539,7 @@ function installPWA() {
   <p class="uin">이 기기에만 저장됩니다. PC와 휴대폰은 따로 정합니다.</p>
   <button type="button" class="uirst" onclick="uiReset()">처음 설정으로 (밝게 · 보통)</button>
 </dialog>
-<footer class="verline">화면 v450 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v451 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>
