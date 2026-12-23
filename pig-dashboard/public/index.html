@@ -1066,7 +1066,15 @@ html.gated body{overflow:hidden}
 .lcgl-h h3,.lcgck-t{margin:0;font-size:var(--t18);font-weight:800;line-height:1.3;color:#f1f5f9}
 .lcgl-box{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:10px;background:#0f172a;margin:4px 0}
 .lcgl-box>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;font-size:var(--t14);line-height:1.5}.lcgl-box span{color:#94a3b8}.lcgl-box b{font-weight:600;text-align:right;word-break:keep-all;margin-left:auto}
-.lcgl-basis{margin-top:4px;border-top:1px solid #334155}.lcgl-basis>summary{cursor:pointer;padding:12px 0;font-size:var(--t14);font-weight:600}
+.lcgl-basis{margin:12px 0 6px;border:1.5px solid #8a6a3a;border-radius:12px;background:#1a1610}
+.lcgl-basis>summary{list-style:none;cursor:pointer;display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:12px}
+.lcgl-basis>summary::-webkit-details-marker{display:none}
+.lcgl-basis>summary:focus-visible{outline:2px solid #D6A25E;outline-offset:2px}
+.lcbs-h{display:flex;align-items:center;gap:8px;min-height:40px;font-size:var(--t16)}.lcbs-h>b{font-weight:800}.lcbs-i{flex:none;color:#D6A25E}
+.lcbs-act{margin-left:auto;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 16px;border-radius:10px;background:#D6A25E;color:#121519;font-size:var(--t14);font-weight:600;white-space:nowrap}
+.lcgl-basis>summary:hover .lcbs-act{background:#E0B373}
+.lcgl-basis[open] .lcbs-o,.lcgl-basis:not([open]) .lcbs-c{display:none}.lcgl-basis[open] .lcbs-d{transform:rotate(180deg)}
+.lcgl-basis>summary .lcb-tags{margin:0}.lcgl-basis>.lcbasis{margin:0 12px 12px}
 .lcgl-old{margin:0}
 .lcgl-basis .lcseg{grid-auto-flow:row}.lcgl-basis .lcseg button{justify-content:flex-start;text-align:left;border-left:0;border-top:1px solid #5b6b80;min-height:46px;padding:8px 14px}
 .lcgl-basis .lcseg button:first-child{border-top:0}.lcgl-basis .lcseg button small{display:inline;margin-left:6px}.lcgl-basis .lcseg button:not([aria-pressed=true])>span{padding-left:24px}
@@ -1099,7 +1107,7 @@ html.gated body{overflow:hidden}
 :where([data-theme=light]) .lcgl-box,:where([data-theme=light]) .lcgt thead th,:where([data-theme=light]) .lcgt tfoot>tr>*{background:#F7F8FA}
 :where([data-theme=light]) .lcgl-box span,:where([data-theme=light]) .lcgt thead th,:where([data-theme=light]) .lcgt .sub{color:#5E6873}
 :where([data-theme=light]) .lcgt,:where([data-theme=light]) .lcgt thead th,:where([data-theme=light]) .lcgt tfoot>tr>*{border-color:#E2E6EB}
-:where([data-theme=light]) .lcgt tbody tr:not(:last-child)>*{border-bottom-color:#EEF1F4}:where([data-theme=light]) .lcgl-basis{border-top-color:#E2E6EB}
+:where([data-theme=light]) .lcgt tbody tr:not(:last-child)>*{border-bottom-color:#EEF1F4}:where([data-theme=light]) .lcgl-basis{border-color:#D9BE93;background:#FFFBF4}:where([data-theme=light]) .lcbs-i{color:#8A5A1F}:where([data-theme=light]) .lcbs-act{background:#8A5A1F;color:#FFFFFF}:where([data-theme=light]) .lcgl-basis>summary:hover .lcbs-act{background:#74491A}:where([data-theme=light]) .lcgl-basis>summary:focus-visible{outline-color:#8A5A1F}
 :where([data-theme=light]) .lcgt .sub.warn{color:#A9530A}:where([data-theme=light]) .lcgt .sub.lcneg{color:#B42318}:where([data-theme=light]) .lcgt tr.neg>*{background:#FDF3F2}
 :where([data-theme=light]) .lcgb i{background:#F1F3F5}:where([data-theme=light]) .lcgb i s{background:#8A949E}:where([data-theme=light]) .lcgb i b.p{background:#0E7A5C}:where([data-theme=light]) .lcgb i b.n{background:#B42318}
 :where([data-theme=light]) .lcgck-c{background:#FFFFFF;border-color:#E2E6EB}:where([data-theme=light]) .lcgck-l{color:#3D4651}
@@ -1156,7 +1164,7 @@ html.gated body{overflow:hidden}
 .lcb-rates{font-size:var(--t12);color:#e2e8f0;padding-top:12px;border-top:1px solid #334155}.lcrates b{color:#f1f5f9}
 .lcb-msg{margin:0;font-size:var(--t12);font-weight:600}.lcb-msg.ok{color:#4ade80}.lcb-msg.warn{color:#fbbf24}
 .lcb-tags{list-style:none;margin:2px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
-.lcb-tags li{font-size:var(--t12);padding:3px 10px;border-radius:999px;background:#2a2216;color:#e9cfa3}
+.lcb-tags li,.lcb-tags>span{font-size:var(--t12);padding:3px 10px;border-radius:999px;background:#2a2216;color:#e9cfa3}
 .lcref{font-size:var(--t12);font-weight:600;padding:2px 8px;border-radius:999px;background:#2a2216;color:#e9cfa3;vertical-align:middle}
 @keyframes lcflash{0%{background:rgba(192,138,69,.35)}100%{background:transparent}}
 .lch-big.lcflash{animation:lcflash 1.4s ease-out;border-radius:6px}
@@ -1229,7 +1237,7 @@ html.gated body{overflow:hidden}
 :where([data-theme=light]) .lcb-rates{color:#2A3038;border-top-color:#EBDDC6}
 :where([data-theme=light]) .lcb-msg.ok{color:#0E7A5C}
 :where([data-theme=light]) .lcb-msg.warn{color:#B54708}
-:where([data-theme=light]) .lcb-tags li,:where([data-theme=light]) .lcref{background:#F3EBDD;color:#5A4220}
+:where([data-theme=light]) .lcb-tags li,:where([data-theme=light]) .lcb-tags>span,:where([data-theme=light]) .lcref{background:#F3EBDD;color:#5A4220}
 :where([data-theme=light]) .lcsale select,:where([data-theme=light]) .lcmap select,:where([data-theme=light]) .lcdtb select,:where([data-theme=light]) .lcdtb input[type=date]{background:#FFFFFF;border-color:#D5DAE0;color:#121519}
 :where([data-theme=light]) .lcchip{border-color:#D5DAE0;color:#3D4651;background:#FFFFFF}
 /* v441 판매가·환율 변화별 예상 손익 · 업체 원산지 · 판매가 기준 (기본 = 어두운 화면, 밝은 화면은 :where([data-theme=light])) */
@@ -6911,12 +6919,15 @@ function lcRngSave(d, msg) {
   return lcSave(d, msg);
 }
 // ── 계산 기준 (결과 카드 안) ──
+const LC_SLIDERS = '<svg class="lcbs-i" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h8M15 6h2M3 14h3M10 14h7" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square"/><circle cx="13" cy="6" r="2" fill="none" stroke="currentColor" stroke-width="1.75"/><circle cx="8" cy="14" r="2" fill="none" stroke="currentColor" stroke-width="1.75"/></svg>';
+const LC_DOWN = '<svg class="lcbs-d" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square"/></svg>';
 const LC_CHECK = '<svg class="lcck-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>';
-function lcBasisTags(fileMode, cfg) {
+function lcBasisTags(fileMode, cfg, inline) {
   const t = [];
   t.push(LC.mode === 'file' ? '원가: 엑셀 예상단가' : LC.mode === 'fc' ? '원가: 2~3개월 뒤 예상 환율' + (fileMode ? ' (참고)' : '') : '원가: 지금 환율 + 결제 차이 ' + cfg.bankLo + ' ~ ' + cfg.bankHi + '원' + (fileMode ? ' (참고)' : ''));
   if (LC.mode !== 'file') t.push(fileMode ? '부대비용: 엑셀 수식 값 (없으면 ' + lcFmt(cfg.fee, 0) + '원/kg)' : '부대비용 ' + lcFmt(cfg.fee, 0) + '원/kg');
   t.push(cfg.saleLo || cfg.saleHi ? '판매가 변동 ' + cfg.saleLo + ' ~ ' + cfg.saleHi + '%' : fileMode ? '판매가: 엑셀 값 그대로' : '판매가: 지금 기준');
+  if (inline) return '<span class="lcb-tags">' + t.map(x => '<span>' + fxEsc(x) + '</span>').join('') + '</span>';   // <summary> 안이라 목록 대신 span
   return '<ul class="lcb-tags" aria-label="이 숫자의 계산 기준">' + t.map(x => '<li>' + fxEsc(x) + '</li>').join('') + '</ul>';
 }
 function lcBasisHtml(fileMode, cfg) {
@@ -7065,12 +7076,13 @@ function lcGlanceHtml(calc, A, d, cfg, basis, outRows) {
       '<div><span>원가 합계 (' + (exact ? '예상단가' : LC.mode === 'fc' ? '예상 환율 원가' : '지금 환율 원가') + ' × 중량)</span><b>' + lcWonKr(exact ? cAmt : (A.costSaleLo + A.costSaleHi) / 2) + '</b></div>' +
       '<div><span>계산한 건</span><b>' + B.n + '건' + (lcGlLcTxt(B) ? ' · ' + lcGlLcTxt(B) : '') + ' · ' + lcTon(B.kg) + '</b></div></div>';
   }
-  L += lcBasisTags(true, cfg);
+  // v455 사용자 요청: '계산 기준 바꾸기'가 작아 놓치기 쉬움 → 합계 바로 아래, 지금 기준을 보여 주는 칸 + [바꾸기] 단추
+  L += '<details class="lcgl-basis" data-lcopen="basis"' + (LC.open.basis ? ' open' : '') + '><summary><span class="lcbs-h">' + LC_SLIDERS + '<b>계산 기준</b><span class="lcbs-act" aria-hidden="true"><span class="lcbs-o">바꾸기</span><span class="lcbs-c">닫기</span>' + LC_DOWN + '</span></span>' +
+    lcBasisTags(true, cfg, true) + '</summary>' + (basis || '') + '</details>';
   if (ft) L += plain ? '<div class="' + (same ? 'lcok' : 'lcneg') + '">' + (same ? '엑셀 "' + fxEsc(ft.label) + '" 칸 ' + lcFmt(ft.value, 0) + '원과 같습니다' : '엑셀 "' + fxEsc(ft.label) + '" 칸 ' + lcFmt(ft.value, 0) + '원과 ' + lcFmt(A.profLo - ft.value, 0) + '원 다릅니다') + '</div>' : '<div class="lcsub">엑셀 "' + fxEsc(ft.label) + '" 칸: ' + lcFmt(ft.value, 0) + '원 (엑셀 그대로 기준)</div>';
   L += '<div class="lcsub">' + (A.nSale < A.n ? '엑셀에 판매가가 적힌 ' + A.n + '건 중 ' + (A.n - A.nSale) + '건(' + lcTon(A.kg - A.kgSale) + ')은 원가를 계산하지 못해 빠졌습니다. ' : '') +
     (outRows.length ? '판매가가 없는 ' + outRows.length + '건(' + lcTon(outKg) + ')은 아래 \'계산에서 뺀 건\'에 따로 있습니다.' : '판매가가 빈 건 없음.') + '</div>';
   if (LC.mode !== 'file') { const pd = calc.filter(o => o.costSrc === 'paid'); if (pd.length) L += '<div class="lcsub">결제일이 지난(결제가 끝난) <b>' + pd.length + '건 · ' + lcTon(pd.reduce((t, o) => t + o.row.kg, 0)) + '</b>은 환율이 이미 정해져 엑셀 예상단가 그대로 두고, 나머지 ' + (calc.length - pd.length) + '건만 ' + (LC.mode === 'fc' ? '예상 환율' : '지금 환율') + '로 계산했습니다.</div>'; }
-  L += '<details class="lcgl-basis" data-lcopen="basis"' + (LC.open.basis ? ' open' : '') + '><summary>계산 기준 바꾸기</summary>' + (basis || '') + '</details>';
   // 도착 시점별
   let R = '<div class="lcgl-h"><h3>도착 시점별 순이익</h3><span class="lcsub">ETA 기준 · 오늘 ' + lcMd(today) + (B.total > 0 ? ' · 막대 = 순이익 합계에서 차지하는 몫' : '') + '</span></div>';
   if (!newEta) R += '<div class="itwarn lcgl-old">예전 방식으로 읽은 자료입니다. ETA 빈칸이 앞 L/C 날짜로 채워졌을 수 있어 도착 시점별 순이익을 보이지 않습니다. <b>신용장 엑셀을 한 번 다시 올리면</b> 빈 ETA 가 \'도착 미정\'으로 잡혀 여기에 나옵니다.</div>';
@@ -7878,7 +7890,7 @@ function installPWA() {
   <p class="uin">이 기기에만 저장됩니다. PC와 휴대폰은 따로 정합니다.</p>
   <button type="button" class="uirst" onclick="uiReset()">처음 설정으로 (밝게 · 보통)</button>
 </dialog>
-<footer class="verline">화면 v454 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v455 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>
