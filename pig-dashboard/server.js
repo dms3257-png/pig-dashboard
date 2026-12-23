@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.31.0
+// server.js - 수안푸드 지육가 대시보드 v3.32.0
+// v3.32.0: 월별 수입량 — 표 제목 기간이 한 달을 다 채우지 않으면(예: 11/1~10일) 수입 타이밍 판정과 품목 전략 AI 에서 빼고 이유를 보임(impPartial), 자료 상태도 노랑
 // v3.31.0: 수출국 위험 뉴스 — 최근 7일(오늘 포함, 한국 날짜) 기사만 남김(사용자 요청, 예전 30일). Google 검색도 when:7d, 날짜가 바뀌면 다시 받음. 조건에 맞는 기사가 없어도 검색이 최신이면 자료 상태는 정상
 // v3.30.0: 품목 전략 프롬프트 — 결론 요약에서 품목 판정을 말할 때는 판정표와 같은 판정만 (12/21 분석: 결론 '목전지 확대' · 판정표 '유지'), 화면 v453 이 다르면 알림
 // v3.29.0: AI 분석 응답 정리 — 실패는 결과 글이 아니라 {ok:false,error}(그림 문자 없음), 걸린 시간·자료 시각·보낸 자료(inputs)·숫자 확인(numCheck) 돌려줌, ?fresh=1 새로 분석·같은 분석 겹치면 한 번만, 타이밍 AI 에 판정 기준 검토일 지남·앱 판정·결론 줄·린호그 근월물 알림
@@ -2384,7 +2385,9 @@ async function dataFreshness(opt) {
     else if (imp.v && imp.v.off) Object.assign(o, { status: 'none', why: '함께 보기 저장소가 꺼져 있음' });
     else { const ms = Object.keys((imp.v && imp.v.data && imp.v.data.months) || {}).sort();
       if (!ms.length) Object.assign(o, { status: 'none', why: '아직 올리지 않음 (시장 동향 → 월별 돈육 수입량)' });
-      else byMon(o, ms[ms.length - 1], C.importsMonths, '새 달 수입량 표를 올려 주세요 (지금은 판정에 못 씀)'); }
+      else byMon(o, ms[ms.length - 1], C.importsMonths, '새 달 수입량 표를 올려 주세요 (지금은 판정에 못 씀)');
+      const lm = ms[ms.length - 1], pt = lm && impPartial(imp.v.data.months[lm], lm);
+      if (pt) Object.assign(o, { status: 'warn', why: lm + ' 표가 한 달치가 아님 (' + pt + ') — 한 달치 표를 다시 올려 주세요 (판정·AI 에서 뺌)' }); }
     out.push(o); }
   // 12 품목 전략 주간 시세표 (사람이 올림)
   { const o = { key: 'items', name: '주간 시세표 (올리는 자료)', tab: 'items', user: true };
@@ -2423,7 +2426,7 @@ app.get('/api/freshness', async (req, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.31.0' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.32.0' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -3095,9 +3098,11 @@ function impPromptText(doc) {
   const yms = Object.keys(d.months).sort().slice(-6);
   const pct = (t, a) => (t != null && a > 0 ? ((t / a - 1) * 100).toFixed(1) : null);
   const hide = new Set(((d.cfg && d.cfg.hide) || []).map(impItem)), hidden = new Set();   // 회사가 다루지 않는 품목(화면에서 뺀 것)은 AI 에 보내지 않음
-  const out = [];
+  const out = [], used = [];
   yms.forEach(ym => {
-    const m = d.months[ym];
+    const m = d.months[ym], part = impPartial(m, ym);
+    if (part) { out.push(`[${ym}] 표가 한 달치가 아니라(${part}) 뺌 — 이 달 수입량은 '자료 없음'으로 다루고 증감을 말하지 말 것`); return; }
+    used.push(ym);
     out.push(`[${ym}${m.source ? ' · ' + m.source : ''} · 단위 ${m.unit || '톤'}${m.avgNote ? ' · 비교 기준: ' + m.avgNote : ''}]`);
     out.push('| 품목 | 이번 달 | 비교 기준 | 차이 | 주요 나라(물량) |', '|---|---|---|---|---|');
     m.items.forEach(it => {
@@ -3108,7 +3113,7 @@ function impPromptText(doc) {
     (m.extra || []).forEach(x => out.push(`- 별도: ${x.name} ${x.total}${x.avg != null ? ` (비교 기준 ${x.avg})` : ''}`));
   });
   if (hidden.size) out.push(`(회사가 다루지 않아 뺀 품목: ${[...hidden].join(', ')})`);
-  return { text: out.join('\n'), months: yms, source: d.months[yms[yms.length - 1]].source || null };
+  return used.length ? { text: out.join('\n'), months: used, source: d.months[used[used.length - 1]].source || null } : null;
 }
 function buildItemsPrompt({ price, meeting, fx, cur, timing, today, ctx }) {
   const nextYear = +today.slice(0, 4) + 1;
@@ -3784,6 +3789,13 @@ async function impGetDoc() {
   const r = (await teamQ('SELECT rev, body, note, by_name, updated_at FROM team_shared WHERE k = $1', [IMP_DOC])).rows[0];
   return r ? teamDocOut(r, true) : { rev: 0, data: null };
 }
+// 표 제목의 기간이 한 달을 다 채우지 않으면 그 기간 글(예: '11/1~10일'), 다 채우거나 기간을 모르면 '' (2026-12: 11/1~10일 표가 11월 한 달치로 저장돼 '수입 급감'으로 잘못 판정)
+function impPartial(m, ym) {
+  const g = /(\d{1,2})\s*[\/.월]\s*(\d{1,2})\s*일?\s*[~\-–∼～]\s*(?:(\d{1,2})\s*[\/.월]\s*)?(\d{1,2})\s*일?/.exec(String((m && m.title) || '')), k = /^(\d{4})-(\d{2})$/.exec(String(ym || ''));
+  if (!g || !k || +g[1] !== +k[2] || (g[3] && +g[3] !== +g[1])) return '';
+  const end = new Date(Date.UTC(+k[1], +k[2], 0)).getUTCDate();
+  return +g[2] > 1 || +g[4] < end ? +g[1] + '/' + +g[2] + '~' + +g[4] + '일' : '';
+}
 // 수입 타이밍용: 최신 달의 고른 품목 합계 vs 기준(< >) 합계
 function impMonthIdx(ym) { const [y, m] = ym.split('-').map(Number); return y * 12 + m - 1; }
 function impSupply(doc, todayYmd) {
@@ -3794,6 +3806,8 @@ function impSupply(doc, todayYmd) {
   const ym = Object.keys(d.months).sort().pop(), m = d.months[ym];
   const gap = impMonthIdx(todayYmd.slice(0, 7)) - impMonthIdx(ym);
   if (gap > 1) return { ok: false, month: ym, why: `가장 최근 수입량 표가 ${ym} 자료라 오래됨 (지난달 자료까지만 판정에 씀)` };
+  const part = impPartial(m, ym);
+  if (part) return { ok: false, month: ym, why: `${ym} 수입량 표가 한 달치가 아님 (${part}) — 한 달치 표를 다시 올려야 판정에 씀` };
   const used = m.items.filter(it => cfg.items.includes(impItem(it.name)) && it.total != null && it.avg > 0);
   if (!used.length) return { ok: false, month: ym, why: `${ym} 표에 판정용 품목(${cfg.items.join(', ')})의 계·비교 숫자가 없음` };
   const total = used.reduce((a, it) => a + it.total, 0), avg = used.reduce((a, it) => a + it.avg, 0);
@@ -4287,7 +4301,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.31.0', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.32.0', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -4509,13 +4523,13 @@ module.exports = {
            getHistory, getCurrentPrices, analyzeImportTiming, buildTimingPrompt, timingAiPieces, timingVerdictLabel, TIMING_LABELS, buildPigPrompt, buildMarketPrompt, numCheckCore, noEmoS, aInflight,
            sanitizeItemsPayload, buildItemsPrompt, callGemini, histCache,
            teamParseUsers, teamToken, teamUserFrom, TEAM, TEAM_FAILS, teamValid, teamNote, teamLocked,
-           impNormTable, impChecks, impValidDoc, impSupply, IMP_PROMPT, impItem, FILES, filesGcSoon, impPromptText, itemsAnalysisHandler, itemsNumCheck, buildItemsPrompt, aiJobStart,
+           impNormTable, impPartial, impChecks, impValidDoc, impSupply, IMP_PROMPT, impItem, FILES, filesGcSoon, impPromptText, itemsAnalysisHandler, itemsNumCheck, buildItemsPrompt, aiJobStart,
            lcValidDoc, lcSupKey, lcOrgVote, lcOrgCombine, lcOrgCountryOf, lcOrgSearchOne, lcOrgGoogle, lcOrgGoogleAi, lcOrgBing, lcOrgYahoo, lcOrgNaver, lcOrgLoad, lcOrgSave, lcOrgPreload },
 };
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.31.0 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.32.0 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {
