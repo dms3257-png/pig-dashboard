@@ -163,9 +163,11 @@ button,input,select,textarea{font-family:inherit;font-size:var(--t14)}
 .aicache{margin-bottom:16px}.aicache .aicap{margin-top:6px}
 .aitag{display:inline-flex;align-items:center;min-height:28px;padding:0 10px;border-radius:6px;background:#1e293b;font-size:var(--t14);font-weight:600;color:#e2e8f0}
 .aigrid{display:flex;flex-wrap:wrap;gap:24px 40px;align-items:flex-start}
-.airead{flex:999 1 480px;max-width:680px;min-width:0;display:flex;flex-direction:column;gap:20px}
-.aiside{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:14px;font-size:var(--t14);line-height:1.5;color:#e2e8f0}
+.airead{flex:999 1 440px;max-width:880px;min-width:0;display:flex;flex-direction:column;gap:20px}
+.aiside{flex:1 1 260px;max-width:340px;min-width:0;display:flex;flex-direction:column;gap:14px;font-size:var(--t14);line-height:1.5;color:#e2e8f0}
 .aisec+.aisec{border-top:1px solid #334155;padding-top:14px}
+.aipre,.aisecs{margin-top:20px}.aisecs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:4px 40px;align-items:start}   /* v453 넓은 카드에서 절 두 칸 */
+.abox.aisecs>.aisx{max-width:none;min-width:0}.aisx>:not(.aitw):not(h3){max-width:680px}.abox .aisx>h3:first-child{margin-top:0}
 .aiside-h{margin:0 0 8px;font-size:var(--t14);font-weight:600;color:#cbd5e1}
 .aiside dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0}
 .aiside dt{color:#94a3b8}.aiside dd{margin:0;font-weight:600;overflow-wrap:anywhere}
@@ -205,11 +207,101 @@ button,input,select,textarea{font-family:inherit;font-size:var(--t14)}
 .abox>table{display:block;overflow-x:auto;margin:6px 0 14px}
 .abox th{background:#1e293b;color:#94a3b8;padding:10px 14px;text-align:left;font-size:var(--t14);font-weight:600;border-bottom:1px solid #334155;white-space:nowrap}
 .abox td{padding:10px 14px;border-bottom:1px solid #243041;color:#e2e8f0;vertical-align:top;overflow-wrap:break-word}.abox td:first-child{white-space:nowrap;font-weight:600}   /* v452 낱말 단위로만 줄바꿈(anywhere 는 칸 최소 폭을 한 글자로 만들어 '삼/겹'으로 끊김), 첫 칸(품목 등)은 한 줄 */
+/* v453 품목 전략 AI 결과 나눠 보기 (사용자가 고른 시안 9) — 기본 = 어두운 화면, 밝은 화면은 :where([data-theme=light]) */
+.abox>.iv,.abox>.iv-meta{max-width:none}
+.iv{display:flex;flex-direction:column;gap:28px}
+.iv details>summary,.itnote-d>summary{list-style:none;cursor:pointer}.iv details>summary::-webkit-details-marker,.itnote-d>summary::-webkit-details-marker{display:none}
+.iv-chev{flex:none;transition:transform .15s}details[open]>summary>.iv-chev{transform:rotate(90deg)}
+@media (prefers-reduced-motion:reduce){.iv-chev{transition:none}}
+.iv-meta{display:flex;flex-wrap:wrap;gap:4px 20px;padding:10px 14px;border-radius:10px;background:#0f172a;font-size:var(--t14);line-height:1.5;color:#e2e8f0;margin-bottom:16px}
+.iv-meta b{font-weight:600}.iv-dim{color:#94a3b8}
+.iv-num>summary,.itnote-d>summary{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:var(--t14);font-weight:600;color:#cbd5e1}
+.iv-warn{color:#F0A15A}.itnote-d{margin-top:8px}.itnote-d>.itnote{margin-top:0}
+.iv-src{font-size:var(--t12);color:#8a96a8;white-space:nowrap}
+.iv-conf{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:10px;background:#2a1f0a;border:1px solid #7c5a1a;color:#e2e8f0;font-size:var(--t14);line-height:1.5}
+.iv-conf>svg{flex:none;margin-top:2px;color:#F0A15A}.iv-conf b{display:block;font-size:var(--t16);font-weight:600;color:#f1f5f9;margin-bottom:2px}
+.iv-top{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:20px;align-items:start}.iv-top.iv-one{grid-template-columns:minmax(0,1fr)}
+.iv-concl{background:#2a2112;border-radius:12px;padding:20px 24px}
+.iv-k{font-size:var(--t14);font-weight:600;color:#D6A25E;margin-bottom:4px}
+.abox .iv-concl ul{margin:6px 0 0;padding-left:1.2em;max-width:none}.abox .iv-concl li{margin-bottom:8px}
+.iv-todo{border:1px solid #334155;border-radius:12px;padding:20px 24px}
+.iv-k2{font-size:var(--t14);font-weight:600;color:#cbd5e1;margin-bottom:12px}
+.abox .iv-todo ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}.abox .iv-todo li{display:flex;gap:12px;align-items:flex-start;margin:0}
+.iv-n{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:14px;background:#D6A25E;color:#121519;font-size:var(--t14);font-weight:800;line-height:1}
+.iv-sec{display:flex;flex-direction:column;gap:12px;min-width:0}
+.iv-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}.iv-h>span{font-size:var(--t14);color:#94a3b8}
+.abox .iv-h h3{margin:0;padding:0;border:0;font-size:var(--t18);font-weight:800;line-height:1.3}
+.iv-chip{display:inline-flex;align-items:center;min-height:24px;padding:0 8px;border-radius:6px;font-size:var(--t12);font-weight:600;white-space:nowrap;background:#1e293b;color:#cbd5e1}
+.iv-chip.iv-big{min-height:28px;padding:0 10px;font-size:var(--t14)}
+.iv-v-확대{background:#123524;color:#4ade80}.iv-v-축소{background:#3a1414;color:#f87171}.iv-v-제외검토{background:#4a1010;color:#fca5a5}.iv-v-판단보류{background:#3a2608;color:#fbbf24}.iv-v-x{color:#94a3b8}
+.iv-ov{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.iv-ovc{border:1px solid #334155;border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.iv-ovh{display:flex;align-items:center;justify-content:space-between;gap:8px}.iv-ovh>b{font-size:var(--t28);font-weight:800;line-height:1.3}
+.abox .iv-ovc p{margin:0;font-size:var(--t14);line-height:1.5;max-width:none}
+.abox table.iv-t{font-size:var(--t14);line-height:1.5;border:1px solid #334155;border-radius:10px;overflow:hidden}
+.iv-t caption{caption-side:top;text-align:left;padding:0 0 10px;font-size:var(--t14);font-weight:600;color:#cbd5e1}.iv-cnt{margin-left:10px}
+.abox .iv-t thead th{vertical-align:bottom}
+.abox .iv-t tbody th{background:none;color:#f1f5f9;font-size:var(--t16);font-weight:800;vertical-align:top;white-space:nowrap;text-align:left;padding:12px 14px;border-bottom:1px solid #243041}
+.abox .iv-t td{padding:12px 14px;font-size:var(--t14)}.abox .iv-st tbody th{white-space:normal}.abox .iv-t td:first-child{white-space:normal;font-weight:400}
+.abox .iv-t tbody tr:last-child>*{border-bottom:0}
+.iv-t .r{text-align:right}.iv-t .nw{white-space:nowrap}
+.iv-t:not(.iv-st) thead th:nth-child(1){width:15%}.iv-t:not(.iv-st) thead th:nth-child(2){width:10%}.iv-t:not(.iv-st) thead th:nth-child(3){width:13%}.iv-t:not(.iv-st) thead th:nth-child(4){width:8%}
+.iv-t:not(.iv-st) thead th:nth-child(5){width:13%}.iv-t:not(.iv-st) thead th:nth-child(6){width:31%}.iv-t:not(.iv-st) thead th:nth-child(7){width:10%}
+.iv-st thead th:nth-child(1){width:24%}.iv-st thead th:nth-child(2),.iv-st thead th:nth-child(3){width:38%}
+.iv-sub{display:block;margin-top:2px;font-size:var(--t12);font-weight:400;color:#94a3b8;white-space:normal}.iv-sub-i{font-size:var(--t12);color:#94a3b8}.iv-gold{color:#D6A25E}
+.iv-pos{display:flex;align-items:center;gap:8px}.iv-pos>b{min-width:36px;font-weight:600}
+.iv-pos>i{position:relative;display:block;width:64px;height:6px;border-radius:3px;background:#334155}.iv-pos>i>s{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:#94a3b8}
+.iv-l,.iv-lh,.iv-sl,.iv-m,.iv-br-m{display:none}.iv-brx .iv-brl{flex-wrap:wrap}.iv-brx .iv-brl>b{flex:none;white-space:nowrap;font-weight:600}
+.abox .iv-l{list-style:none;margin:0;padding:0;max-width:none}.abox .iv-l>li{margin:0;padding:12px 0;border-top:1px solid #243041;display:flex;flex-direction:column;gap:4px}
+.iv-l1{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:var(--t16)}.iv-l1>b{font-weight:800}
+.iv-l2{font-size:var(--t14);line-height:1.5;color:#cbd5e1}.iv-l3{font-size:var(--t14);line-height:1.5}.iv-l4{font-size:var(--t12);line-height:1.5;color:#94a3b8}
+.iv-f{border:1px solid #334155;border-radius:10px;padding:0 16px}.iv-f[open]{padding-bottom:16px}
+.iv-f>summary{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:52px}.iv-f>summary>b{font-size:var(--t16);font-weight:600}.iv-f>summary>span{font-size:var(--t14);color:#94a3b8}
+.iv-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;align-items:start}
+.iv-card{border:1px solid #334155;border-radius:12px;padding:20px 22px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.iv-ch{display:flex;align-items:center;gap:10px}.abox .iv-card h4{margin:0;font-size:var(--t18);font-weight:800;line-height:1.3}
+.abox .iv-card p{margin:0;max-width:none}
+.iv-br,.iv-brx{display:flex;flex-direction:column;gap:8px}.iv-k3{font-size:var(--t14);font-weight:600;color:#cbd5e1}
+.iv-brl{display:flex;gap:10px;align-items:flex-start;font-size:var(--t14);line-height:1.5}.iv-up,.iv-dn{flex:none;min-width:40px;font-weight:600}.iv-up{color:#4ade80}.iv-dn{color:#f87171}
+.iv-br-pc{padding-top:12px;border-top:1px solid #243041}
+.iv-why>summary{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:var(--t14);font-weight:600;color:#cbd5e1}
+.abox .iv-why dl{margin:4px 0 0;display:flex;flex-direction:column;gap:10px}.iv-why dl>div{display:grid;grid-template-columns:88px minmax(0,1fr);gap:4px 14px}
+.iv-why dt{font-size:var(--t14);font-weight:600;color:#94a3b8}.iv-why dd{margin:0;font-size:var(--t16);line-height:1.7}
+.iv-brx{border-top:1px solid #243041;padding-top:12px}
+.iv-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:28px 32px;align-items:start}
+.iv-per{padding:14px 0;border-top:1px solid #243041;display:flex;flex-direction:column;gap:8px}.iv-pt>b{font-size:var(--t16);font-weight:800}.iv-pt>span{margin-left:8px;font-size:var(--t14);color:#94a3b8}
+.iv-pl{display:grid;grid-template-columns:40px minmax(0,1fr);gap:6px 10px;font-size:var(--t16);line-height:1.7}
+.iv-pk{font-size:var(--t14);font-weight:600;line-height:1.9}.iv-pk-b{color:#4ade80}.iv-pk-s{color:#cbd5e1}
+.iv-sc{border:1px solid #334155;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;font-size:var(--t14);line-height:1.5}.iv-sc>b{font-size:var(--t16);font-weight:800}
+.iv-sl{flex-direction:column;gap:10px}
+.iv-md>:not(.aitw){max-width:680px}.abox .iv-md>:first-child{margin-top:0}.abox .iv-md>:last-child{margin-bottom:0}
+:where([data-theme=light]) .iv-meta{background:#F7F8FA;color:#121519}:where([data-theme=light]) .iv-dim,:where([data-theme=light]) .iv-h>span,:where([data-theme=light]) .iv-sub,:where([data-theme=light]) .iv-sub-i,:where([data-theme=light]) .iv-f>summary>span,:where([data-theme=light]) .iv-pt>span,:where([data-theme=light]) .iv-l4,:where([data-theme=light]) .iv-why dt{color:#5E6873}
+:where([data-theme=light]) .iv-num>summary,:where([data-theme=light]) .itnote-d>summary,:where([data-theme=light]) .iv-k2,:where([data-theme=light]) .iv-k3,:where([data-theme=light]) .iv-why>summary,:where([data-theme=light]) .iv-t caption,:where([data-theme=light]) .iv-l2,:where([data-theme=light]) .iv-pk-s{color:#3D4651}
+:where([data-theme=light]) .iv-warn{color:#A9530A}:where([data-theme=light]) .iv-src{color:#6B7480}
+:where([data-theme=light]) .iv-conf{background:#FDF4E7;border-color:#F2D7B0;color:#2A3038}:where([data-theme=light]) .iv-conf>svg{color:#A9530A}:where([data-theme=light]) .iv-conf b{color:#121519}
+:where([data-theme=light]) .iv-concl{background:#FBF6EE}:where([data-theme=light]) .iv-k,:where([data-theme=light]) .iv-gold{color:#8A5A1F}:where([data-theme=light]) .iv-n{background:#8A5A1F;color:#FFFFFF}
+:where([data-theme=light]) .iv-todo,:where([data-theme=light]) .iv-ovc,:where([data-theme=light]) .iv-f,:where([data-theme=light]) .iv-card,:where([data-theme=light]) .iv-sc,:where([data-theme=light]) .abox table.iv-t{border-color:#E2E6EB}
+:where([data-theme=light]) .abox .iv-t tbody th{color:#121519;border-bottom-color:#EEF1F4}
+:where([data-theme=light]) .abox .iv-l>li,:where([data-theme=light]) .iv-br-pc,:where([data-theme=light]) .iv-brx,:where([data-theme=light]) .iv-per{border-top-color:#EEF1F4}
+:where([data-theme=light]) .iv-pos>i{background:#EEF1F4}:where([data-theme=light]) .iv-pos>i>s{background:#8A949E}
+:where([data-theme=light]) .iv-chip{background:#EEF1F4;color:#3D4651}:where([data-theme=light]) .iv-v-확대{background:#E7F4EE;color:#0E7A5C}:where([data-theme=light]) .iv-v-축소{background:#FDF0EE;color:#B42318}
+:where([data-theme=light]) .iv-v-제외검토{background:#F6DEDA;color:#8F1D14}:where([data-theme=light]) .iv-v-판단보류{background:#FDF4E7;color:#A9530A}:where([data-theme=light]) .iv-v-x{color:#5E6873}
+:where([data-theme=light]) .iv-up,:where([data-theme=light]) .iv-pk-b{color:#0E7A5C}:where([data-theme=light]) .iv-dn{color:#B42318}
+@media (max-width:640px){
+  .iv{gap:22px}.iv-top{grid-template-columns:minmax(0,1fr)}.iv-concl,.iv-todo{padding:16px 18px}.iv-card{padding:16px}
+  .iv-ov{grid-template-columns:minmax(0,1fr);gap:0;border:1px solid #334155;border-radius:12px}
+  .iv-ovc{border:0;border-radius:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;padding:10px 12px;align-items:start}.iv-ovc+.iv-ovc{border-top:1px solid #243041}
+  .iv-ovh{justify-content:flex-start;gap:8px}.iv-ovh>b{font-size:var(--t16)}
+  .abox table.iv-t,.iv-pc,.iv-br-pc{display:none}.abox .iv-l,.iv-m,.iv-br-m{display:block}.iv-lh{display:flex;align-items:center;font-size:var(--t14);font-weight:600;margin-bottom:4px}.iv-sl{display:flex}.iv-br-m{margin-bottom:12px}
+  .iv-why dl>div{grid-template-columns:minmax(0,1fr)}
+  .iv-f>summary>b{flex:1 1 0;min-width:0}.iv-f>summary>span{flex-basis:100%;padding-left:22px;margin-top:-8px;padding-bottom:10px}
+  :where([data-theme=light]) .iv-ov{border-color:#E2E6EB}:where([data-theme=light]) .iv-ovc+.iv-ovc{border-top-color:#EEF1F4}
+}
 .abox tr:last-child td{border-bottom:0}
 .abox hr{border:none;border-top:1px solid #334155;margin:16px 0}
 .aph{font-size:var(--t14);color:#94a3b8;padding:12px 0;line-height:1.5}
 .aerr{color:#f87171;font-weight:600}
-@media (max-width:640px){.aia{width:100%}.aia>button{flex:1 1 0}.abox table{font-size:var(--t14)}.aifx-g{grid-template-columns:1fr}.aist,.airun{padding:14px}}
+@media (max-width:640px){.aiside{max-width:none}.aia{width:100%}.aia>button{flex:1 1 0}.abox table{font-size:var(--t14)}.aifx-g{grid-template-columns:1fr}.aist,.airun{padding:14px}}
 /* 수입국 바 */
 .cbr{display:flex;align-items:center;gap:8px;margin-bottom:7px}
 .cbn{width:90px;font-size:var(--t12);color:#94a3b8;flex-shrink:0;text-align:right}
@@ -2521,7 +2613,9 @@ function aiResult(p, j, prev) {
   if (j.facts && j.facts.length) h += '<div class="aifx"><div class="aifx-k">받은 자료 값 (AI가 쓴 숫자가 아니라 서버가 받은 값)</div><div class="aifx-g">' + j.facts.map(f =>
     '<div class="aifx-c"><div class="aifx-n">' + aiEsc(f.name) + (f.date ? ' · ' + aiMD(f.date) : '') + '</div><div class="aifx-v">' + aiEsc(f.value) + '</div>' +
     (f.note || f.warn ? '<div class="aifx-s' + (f.warn ? ' aifx-w' : '') + '">' + aiEsc([f.note, f.warn].filter(Boolean).join(' · ')) + '</div>' : '') + '</div>').join('') + '</div></div>';
-  h += '<div class="abox aimd">' + aiMd(sp.body) + '</div>';
+  // v453 시안 9: 결론·받은 값은 위 칸(오른쪽에 분석 정보), 본문은 '### ' 절마다 나눠 넓은 카드에서 두 칸
+  const parts = String(sp.body || '').split(/^(?=###\s)/m), pre = parts.length && !/^###\s/.test(parts[0]) ? parts.shift() : '';
+  const bodyH = (pre.trim() ? '<div class="abox aimd aipre">' + aiMd(pre) + '</div>' : '') + (parts.length ? '<div class="abox aimd aisecs">' + parts.map(x => '<section class="aisx">' + aiMd(x) + '</section>').join('') + '</div>' : '');
   // 오른쪽: 분석 정보 · 숫자 확인 · 쓴 자료 (서버 값만)
   let side = '<div class="aisec"><h3 class="aiside-h">분석 정보</h3><dl>' + (j.generatedAt ? '<dt>분석</dt><dd>' + aiEsc(aiHM(j.generatedAt)) + '</dd>' : '') +
     (j.elapsedMs != null ? '<dt>걸린 시간</dt><dd>' + aiDur(j.elapsedMs) + '</dd>' : '') + (j.model ? '<dt>AI</dt><dd>' + aiEsc(j.model) + '</dd>' : '') +
@@ -2539,7 +2633,7 @@ function aiResult(p, j, prev) {
       '<details class="aidt"><summary>자료별로 보기</summary><ul>' + ins.map(x => '<li' + (x.ok ? '' : ' class="aino"') + '>' + aiEsc(x.name) + (x.date ? ' · ' + aiMD(x.date) : '') + (x.ok ? (x.fresh === 'warn' || x.fresh === 'fail' ? ' · <span class="aiwarn">늦음</span>' : '') : ' · 빠짐') + '</li>').join('') + '</ul></details></div>';
   }
   return '<div class="aires' + (prev ? ' aiprev' : '') + '">' + (prev ? '<div class="aiprev-k">이전 결과 · ' + aiEsc(aiHM(j.generatedAt)) + ' 분석</div>' : '') +
-    '<div class="aigrid"><div class="airead">' + h + '</div><aside class="aiside" aria-label="분석 정보">' + side + '</aside></div></div>';
+    '<div class="aigrid">' + (h ? '<div class="airead">' + h + '</div>' : '') + '<aside class="aiside" aria-label="분석 정보">' + side + '</aside></div>' + bodyH + '</div>';
 }
 function aiRender(p) {
   const s = aiS(p), box = document.getElementById('ai-' + p), act = document.getElementById('aia-' + p);
@@ -4651,6 +4745,241 @@ function itSig(o) {
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
   return String(h);
 }
+// IT-AI-PURE-START — v453 품목 전략 AI 글을 화면에서 나눠 보임 (사용자가 고른 시안 9). 글은 바꾸지 않고, 못 나누면 ivParse 가 null → 지금처럼 글 그대로
+const IV_ORDER = ['확대', '축소', '제외검토', '유지', '판단보류'];
+const IV_KEYS = [[/결론/, 0], [/판정표/, 1], [/주력/, 2], [/브랜드/, 3], [/시기/, 4], [/시나리오/, 5], [/후보/, 6], [/위험/, 7], [/회의/, 8], [/한계/, 9], [/숫자\s*확인/, 'num']];
+function ivSections(md) {   // '### ' 제목으로 나눔 ('#### '은 품목 제목이라 나누지 않음). 이름(결론·판정표…)이 먼저, 없으면 번호
+  const out = { pre: [], secs: [] }; let cur = null;
+  String(md || '').replace(/\r/g, '').split('\n').forEach(line => {
+    const m = /^###\s+(.+?)\s*$/.exec(line);
+    if (m) {
+      const t = m[1].replace(/\*\*/g, '').trim(), nm = /^(\d+)\s*[.)]\s*(.+)$/.exec(t), title = nm ? nm[2].trim() : t, kw = IV_KEYS.find(k => k[0].test(title));
+      cur = { key: kw ? kw[1] : nm ? +nm[1] : null, title: title, lines: [] }; out.secs.push(cur); return;
+    }
+    (cur ? cur.lines : out.pre).push(line);
+  });
+  out.secs.forEach(s => { s.body = s.lines.join('\n').trim(); delete s.lines; });
+  out.pre = out.pre.join('\n').trim();
+  return out;
+}
+function ivCells(line) { return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim()); }
+function ivTable(body) {   // 글 안의 첫 마크다운 표 (앞뒤 글은 따로 남김)
+  const L = String(body || '').split('\n'), i = L.findIndex(l => /^\s*\|/.test(l));
+  if (i < 0 || !L[i + 1] || !/^\s*\|?\s*:?-{2,}/.test(L[i + 1])) return null;
+  const head = ivCells(L[i]), rows = []; let j = i + 2;
+  for (; j < L.length && /^\s*\|/.test(L[j]); j++) rows.push(ivCells(L[j]));
+  return { head: head, rows: rows, before: L.slice(0, i).join('\n').trim(), after: L.slice(j).join('\n').trim() };
+}
+function ivVerdict(v) {
+  const s = String(v || '').replace(/\*\*/g, '').replace(/\s+/g, '');
+  return IV_ORDER.find(k => s.indexOf(k) === 0) || (/^제외/.test(s) ? '제외검토' : /^(판단)?보류/.test(s) ? '판단보류' : null);
+}
+function ivVerdictRows(tbl) {   // 판정표: 머리글 이름으로 칸을 찾음 (품목·판정 칸이 없으면 null)
+  if (!tbl) return null;
+  const h = tbl.head.map(x => x.replace(/\*\*/g, '')), col = re => h.findIndex(x => re.test(x));
+  const c = { name: col(/품목/), v: col(/판정/), now: col(/국면|평균\s*시세/), sea: col(/계절/), vol: col(/물량|원가/), why: col(/근거/), conf: col(/신뢰/) };
+  if (c.name < 0 || c.v < 0) return null;
+  const rows = tbl.rows.map(r => {
+    const g = k => (c[k] >= 0 && r[c[k]] != null ? r[c[k]].trim() : '');
+    return { name: g('name').replace(/\*\*/g, '').trim(), raw: g('v'), v: ivVerdict(g('v')), now: g('now'), sea: g('sea'), vol: g('vol'), why: g('why'), conf: g('conf') };
+  }).filter(r => r.name);
+  return rows.length ? rows : null;
+}
+function ivNow(s) {   // '6,521원/kg · 12% · -19%' → 시세 · 52주 위치 · 전년비 (모양이 다르면 글 그대로 시세 칸에)
+  const a = String(s || '').split(/\s*·\s*/).map(x => x.trim());
+  if (a.length !== 3) return { price: String(s || ''), pos: '', yoy: '' };
+  return { price: a[0].replace(/\s*원\s*\/\s*kg$/, ''), pos: a[1] === '-' ? '' : a[1], yoy: a[2] === '-' ? '' : a[2] };
+}
+function ivSea(s) { return Array.from(String(s || '').matchAll(/(\d{1,2})월\s*(\d{2,3})/g)).map(m => [+m[1], +m[2]]); }
+function ivConclusion(body) {   // 결론 요약: 글머리 줄 → 요점, '지금 바로 할 일 N:' 줄 → 할 일
+  const points = [], todo = [];
+  String(body || '').split('\n').forEach(l => {
+    const m = /^\s*(?:[-*]|\d+[.)])\s+(.+)$/.exec(l), t = (m ? m[1] : l).trim();
+    if (!t) return;
+    const d = /^\**\s*지금\s*바로\s*할\s*일\s*\d*\s*\**\s*[:：]\s*\**\s*(.+)$/.exec(t);
+    if (d) todo.push(d[1].replace(/\*\*$/, '').trim()); else points.push(t);
+  });
+  return { points: points, todo: todo };
+}
+function ivItems(body) {   // 주력 품목 상세: '#### ① 삼겹' 아래 '- **지금 국면**: …' 줄들
+  const out = [];
+  String(body || '').split(/^####\s+/m).slice(1).forEach(b => {
+    const L = b.split('\n'), name = L[0].replace(/\*\*/g, '').replace(/^[\s\u2460-\u2473\d.)]+/, '').trim(), f = {}; let last = null;
+    L.slice(1).forEach(l => {
+      const m = /^\s*[-*]\s+\*\*(.+?)\*\*\s*[:：]?\s*(.*)$/.exec(l);
+      if (m) { last = m[1].replace(/[:：]\s*$/, '').trim(); f[last] = m[2].trim(); } else if (last && l.trim()) f[last] += ' ' + l.trim();
+    });
+    if (name && Object.keys(f).length) out.push({ name: name, f: f });
+  });
+  return out;
+}
+function ivBrands(body) {   // 브랜드 선택: '- **삼겹 품목**:' 아래 '- 늘릴 브랜드: …' · '- 줄일 브랜드: …'
+  const out = {}; let cur = null;
+  String(body || '').split('\n').forEach(l => {
+    const sub = /^\s*[-*]\s+\**\s*(늘릴|줄일)\s*브랜드\s*\**\s*[:：]\s*\**\s*(.+)$/.exec(l);
+    if (sub) { if (cur) out[cur][sub[1] === '늘릴' ? 'up' : 'down'] = sub[2].trim(); return; }
+    const h = /^\s*[-*]\s+\*\*(.+?)\*\*\s*[:：]?\s*(.*)$/.exec(l);
+    if (h) { cur = h[1].replace(/[:：]\s*$/, '').replace(/\s*품목\s*$/, '').trim(); out[cur] = out[cur] || {}; }
+  });
+  Object.keys(out).forEach(k => { if (!out[k].up && !out[k].down) delete out[k]; });
+  return out;
+}
+function ivTiming(body) {   // 매입·판매 시기: '- **이번 주 (…)**:' 아래 '- 매입: …' · '- 판매: …'
+  const out = []; let cur = null, ok = true;
+  String(body || '').split('\n').forEach(l => {
+    if (!l.trim()) return;
+    const sub = /^\s+[-*]\s+\**\s*(매입|판매)\s*\**\s*[:：]\s*(.+)$/.exec(l);
+    if (sub && cur) { cur.lines.push({ k: sub[1], t: sub[2].trim() }); return; }
+    const h = /^[-*]\s+\*\*(.+?)\*\*\s*[:：]?\s*(.*)$/.exec(l);
+    if (h) { const t = h[1].replace(/[:：]\s*$/, '').trim(), m = /^(.+?)\s*\((.+)\)$/.exec(t); cur = { t: m ? m[1] : t, sub: m ? m[2] : '', lines: [] }; if (h[2].trim()) cur.lines.push({ k: '', t: h[2].trim() }); out.push(cur); return; }
+    if (cur) cur.lines.push({ k: '', t: l.trim().replace(/^[-*]\s+/, '') }); else ok = false;
+  });
+  return ok && out.length && out.every(p => p.lines.length) ? out : null;
+}
+function ivScenario(body) {
+  const t = ivTable(body);
+  if (!t) return null;
+  const col = re => t.head.findIndex(x => re.test(x)), c = { n: col(/시나리오/), cond: col(/조건/), who: col(/영향|품목/), turn: col(/바뀌|판단/) };
+  if (c.n < 0 || c.cond < 0 || c.turn < 0) return null;
+  return { rows: t.rows.map(r => ({ n: r[c.n] || '', cond: r[c.cond] || '', who: c.who >= 0 ? r[c.who] || '' : '', turn: r[c.turn] || '' })), before: t.before, after: t.after };
+}
+function ivNumCheck(body) {
+  const s = String(body || ''), m = /숫자\s*([\d,]+)\s*개\s*중\s*([\d,]+)\s*개/.exec(s), a = /숫자\s*([\d,]+)\s*개를\s*모두/.exec(s);
+  const items = Array.from(s.matchAll(/^\s*[-*]\s+\*\*(.+?)\*\*/gm)).map(x => x[1]);
+  if (m) return { total: +m[1].replace(/,/g, ''), miss: +m[2].replace(/,/g, ''), items: items };
+  if (a) return { total: +a[1].replace(/,/g, ''), miss: 0, items: [] };
+  return null;
+}
+// 결론 요약과 판정표가 다른 품목: 한 문장에 판정 낱말이 하나뿐이고 그게 확대·축소·제외·보류일 때만, 그 문장의 품목(긴 이름부터, 겹치면 긴 이름) 판정과 비교. '유지'가 들어간 문장은 비교하지 않음('환율 안정세 유지'처럼 다른 뜻으로도 써서 — 놓치는 쪽이 잘못 알리는 쪽보다 나음)
+function ivConflicts(conc, rows) {
+  const names = rows.map(r => r.name).sort((a, b) => b.length - a.length), tv = new Map(rows.map(r => [r.name, r.v])), out = [], seen = new Set();
+  conc.points.concat(conc.todo).forEach(t0 => String(t0).replace(/\*\*/g, '').split(/(?<=[.。])\s+/).forEach(sen => {
+    const words = new Set(Array.from(sen.matchAll(/확대|축소|제외|판단\s*보류|보류|유지/g)).map(m => ivVerdict(m[0])));
+    if (words.size !== 1 || words.has('유지')) return;
+    const w = Array.from(words)[0], used = [];
+    names.forEach(n => {
+      for (let i = sen.indexOf(n); i >= 0; i = sen.indexOf(n, i + 1)) {
+        if (used.some(u => i < u[1] && i + n.length > u[0])) continue;
+        used.push([i, i + n.length]);
+        if (tv.get(n) && tv.get(n) !== w && !seen.has(n)) { seen.add(n); out.push({ name: n, conc: w, table: tv.get(n) }); }
+      }
+    });
+  }));
+  return out;
+}
+function ivParse(md) {   // 결론(0)과 판정표(1)가 있어야 나눔
+  const S = ivSections(md), by = k => S.secs.find(s => s.key === k);
+  const s0 = by(0), s1 = by(1);
+  if (!s0 || !s1) return null;
+  const tbl = ivTable(s1.body), rows = ivVerdictRows(tbl);
+  if (!rows) return null;
+  const conc = ivConclusion(s0.body);
+  if (!conc.points.length && !conc.todo.length) return null;
+  const items = by(2) ? ivItems(by(2).body) : [], brands = by(3) ? ivBrands(by(3).body) : {};
+  return { S: S, conc: conc, rows: rows, tbl: tbl, items: items, brands: brands, timing: by(4) ? ivTiming(by(4).body) : null, scen: by(5) ? ivScenario(by(5).body) : null,
+    num: by('num') ? ivNumCheck(by('num').body) : null, conflicts: ivConflicts(conc, rows) };
+}
+// IT-AI-PURE-END
+const IV_VN = { 제외검토: '제외 검토', 판단보류: '판단 보류' };
+const IV_CHEV = '<svg class="iv-chev" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function ivIn(t) {   // AI 글 한 토막 (굵게 등 줄 안 꾸밈만) + 근거 표시 '(시세표 A)' 흐리게
+  let h; const s = noEmoAll(String(t || ''));
+  try { h = typeof marked !== 'undefined' && typeof marked.parseInline === 'function' ? itSafeHtml(marked.parseInline(s)) : itEsc(s); } catch (e) { h = itEsc(s); }
+  return h.replace(/\s?\(((?:시세표|시장|환율|회의|수입량|계절성|일반지식)[^()<>]*)\)/g, ' <span class="iv-src">($1)</span>');
+}
+function ivMd(t) { return t && t.trim() ? '<div class="iv-md">' + aiWrapTables(itSafeHtml(typeof marked !== 'undefined' ? marked.parse(noEmoAll(t)) : '<p>' + itEsc(t) + '</p>')).replace(/\s?\(((?:시세표|시장|환율|회의|수입량|계절성|일반지식)[^()<>]*)\)/g, ' <span class="iv-src">($1)</span>') + '</div>' : ''; }
+function ivChip(v, big) { return '<span class="iv-chip iv-v-' + (v || 'x') + (big ? ' iv-big' : '') + '">' + itEsc(IV_VN[v] || v || '그 밖') + '</span>'; }
+function ivSecH(t, sub) { return '<div class="iv-h"><h3>' + itEsc(t) + '</h3>' + (sub ? '<span>' + itEsc(sub) + '</span>' : '') + '</div>'; }
+const ivMinus = s => String(s).replace(/^-(?=\d)/, '−');
+// ctx: { app: 품목 이름 → 앱 시세표 지표 (분석 때와 같은 자료일 때만), months: [지금 달, 도착 달, 다음 달] }
+function ivNums(r, ctx) {
+  const a = ctx.app ? ctx.app(r.name) : null, ai = ivNow(r.now), ss = ivSea(r.sea), mo = ctx.months;
+  if (a) {
+    const f = v => (v == null ? '' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + '%');
+    const sv = m => (a.season && a.season[m - 1] != null ? a.season[m - 1] : '—');
+    return { src: 'app', price: a.avg == null ? '—' : Math.round(a.avg).toLocaleString('ko-KR'), pos: a.pos52 == null ? '' : a.pos52 + '%', posN: a.pos52, yoy: f(a.yoy) || '—', sea: sv(mo[0]) + ' → ' + sv(mo[1]) + ' · ' + sv(mo[2]) };
+  }
+  const pn = /^(\d+)\s*%$/.exec(ai.pos);
+  return { src: 'ai', price: ai.price || '—', pos: ai.pos, posN: pn ? +pn[1] : null, yoy: ai.yoy ? ivMinus(ai.yoy) : '—', sea: ss.length >= 2 ? ss[0][1] + ' → ' + ss.slice(1).map(x => x[1]).join(' · ') : (r.sea || '—') };
+}
+function ivPos(n, t) { return t ? '<span class="iv-pos"><b>' + itEsc(t) + '</b>' + (n != null ? '<i aria-hidden="true"><s style="width:' + Math.max(4, Math.min(100, n)) + '%"></s></i>' : '') + '</span>' : '<span class="iv-dim">—</span>'; }
+function ivConf(t) { const m = /^(상|중|하)\s*(?:\((.*)\))?\s*$/.exec(String(t || '').trim()); return m ? '<b>' + m[1] + '</b>' + (m[2] ? '<span class="iv-sub">' + itEsc(m[2]) + '</span>' : '') : itEsc(t || '—'); }
+function ivGroupTable(list, ctx, cap, detail, head) {
+  const mo = ctx.months;
+  const t = '<table class="iv-t"><caption>' + cap + '</caption><thead><tr><th scope="col">품목</th><th scope="col" class="r">평균 시세<span class="iv-sub">원/kg</span></th><th scope="col">52주 위치</th><th scope="col" class="r">전년비</th>' +
+    '<th scope="col">계절지수<span class="iv-sub">' + mo[0] + '월 → ' + mo[1] + '월 · ' + mo[2] + '월</span></th><th scope="col">핵심 근거 (AI)</th><th scope="col">신뢰도</th></tr></thead><tbody>' +
+    list.map(r => { const n = ivNums(r, ctx);
+      return '<tr><th scope="row">' + itEsc(r.name) + (detail.has(r.name) ? '<span class="iv-sub iv-gold">상세 · 브랜드 아래</span>' : '') + (n.src === 'ai' && ctx.app ? '<span class="iv-sub">숫자: AI 글</span>' : '') + '</th>' +
+        '<td class="r"><b>' + itEsc(n.price) + '</b></td><td>' + ivPos(n.posN, n.pos) + '</td><td class="r">' + itEsc(n.yoy) + '</td><td class="nw">' + itEsc(n.sea) + '</td>' +
+        '<td>' + ivIn(r.why || '—') + (r.vol ? '<span class="iv-sub">물량 · 원가: ' + ivIn(r.vol) + '</span>' : '') + '</td><td>' + ivConf(r.conf) + '</td></tr>'; }).join('') + '</tbody></table>';
+  const l = (head ? '<div class="iv-lh">' + cap + '</div>' : '') + '<ul class="iv-l">' + list.map(r => { const n = ivNums(r, ctx);
+    return '<li><div class="iv-l1"><b>' + itEsc(r.name) + '</b><span><b>' + itEsc(n.price) + '</b> <span class="iv-sub-i">원/kg</span></span></div>' +
+      '<div class="iv-l2">52주 ' + itEsc(n.pos || '—') + ' · 전년비 ' + itEsc(n.yoy) + ' · 계절 ' + itEsc(n.sea) + '</div><div class="iv-l3">' + ivIn(r.why || '') + '</div>' +
+      '<div class="iv-l4">신뢰도 ' + itEsc(r.conf || '—') + (r.vol ? ' · 물량 · 원가: ' + ivIn(r.vol) : '') + (detail.has(r.name) ? ' · <span class="iv-gold">상세 아래</span>' : '') + '</div></li>'; }).join('') + '</ul>';
+  return t + l;
+}
+function ivView(md, ctx) {
+  const P = ivParse(md);
+  if (!P) return null;
+  const S = P.S, sec = k => S.secs.find(s => s.key === k), G = {};
+  P.rows.forEach(r => { const k = r.v || 'x'; (G[k] = G[k] || []).push(r); });
+  const detail = new Set(P.items.map(x => x.name));
+  let h = '<div class="iv">';
+  // 숫자 확인 (서버가 붙인 '자동 숫자 확인')
+  if (P.num) h += '<details class="iv-num"><summary>' + IV_CHEV + (P.num.miss ? '<span class="iv-warn">숫자 확인 · ' + P.num.total.toLocaleString('ko-KR') + '개 중 ' + P.num.miss + '개는 보낸 자료에서 찾지 못함</span>' : '<span>숫자 확인 · ' + P.num.total.toLocaleString('ko-KR') + '개 모두 보낸 자료에서 찾음</span>') + '</summary>' + ivMd(sec('num').body) + '</details>';
+  if (P.conflicts.length) h += '<div class="iv-conf" role="note"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 5.5v5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="10" cy="14" r="1.1" fill="currentColor"/></svg><div><b>결론 요약과 판정표가 다른 품목: ' +
+    P.conflicts.map(c => itEsc(c.name)).join(' · ') + '</b>' + P.conflicts.map(c => itEsc(c.name) + ' — 결론 요약 \'' + (IV_VN[c.conc] || c.conc) + '\', 판정표 \'' + (IV_VN[c.table] || c.table) + '\'').join(' · ') + '. 계약 전에 판정표와 주간 시세표를 함께 확인하세요.</div></div>';
+  if (S.pre) h += ivMd(S.pre);
+  // 결론 요약 + 지금 할 일
+  h += '<div class="iv-top' + (P.conc.todo.length ? '' : ' iv-one') + '"><div class="iv-concl"><div class="iv-k">결론 요약</div><ul>' + P.conc.points.map(t => '<li>' + ivIn(t) + '</li>').join('') + '</ul></div>' +
+    (P.conc.todo.length ? '<div class="iv-todo"><div class="iv-k2">지금 할 일</div><ol>' + P.conc.todo.map((t, i) => '<li><span class="iv-n">' + (i + 1) + '</span><span>' + ivIn(t) + '</span></li>').join('') + '</ol></div>' : '') + '</div>';
+  // 품목별 판정
+  const keys = IV_ORDER.concat(G.x ? ['x'] : []);
+  h += '<section class="iv-sec">' + ivSecH('품목별 판정', P.rows.length + '개 품목 · 숫자 칸은 ' + (ctx.app ? '앱 시세표 값' : '분석 때 AI 글 값') + ', 판정과 근거는 AI') +
+    '<div class="iv-ov">' + keys.filter(k => k !== 'x' || G.x).map(k => '<div class="iv-ovc"><div class="iv-ovh">' + ivChip(k === 'x' ? null : k, true) + '<b>' + (G[k] || []).length + '</b></div><p>' + itEsc((G[k] || []).map(r => r.name).join(' · ') || '없음') + '</p></div>').join('') + '</div>';
+  if (P.tbl.before) h += ivMd(P.tbl.before);
+  ['확대', '축소', '제외검토', 'x'].forEach(k => { if (G[k]) h += '<div class="iv-g">' + ivGroupTable(G[k], ctx, ivChip(k === 'x' ? null : k, true) + '<span class="iv-cnt">' + G[k].length + '개</span>', detail, true) + '</div>'; });
+  ['유지', '판단보류'].forEach(k => { if (G[k]) h += '<details class="iv-f"><summary>' + IV_CHEV + '<b>' + (IV_VN[k] || k) + ' ' + G[k].length + '개</b><span>' + itEsc(G[k].slice(0, 8).map(r => r.name).join(' · ') + (G[k].length > 8 ? ' 외 ' + (G[k].length - 8) + '개' : '')) + '</span></summary>' +
+    ivGroupTable(G[k], ctx, ivChip(k, true) + '<span class="iv-cnt">' + G[k].length + '개</span>', detail) + '</details>'; });
+  if (P.tbl.after) h += ivMd(P.tbl.after);
+  h += '</section>';
+  // 주력 품목 (2절) + 브랜드 (3절)
+  const usedBr = new Set();
+  if (P.items.length) {
+    h += '<section class="iv-sec">' + ivSecH('주력 품목 ' + P.items.length + '개', '판단과 전환 조건 · 브랜드 · 근거를 한 칸에') + '<div class="iv-cards">' + P.items.map(it => {
+      const v = (P.rows.find(r => r.name === it.name) || {}).v, b = P.brands[it.name] || {}, jk = Object.keys(it.f).find(k => /전환\s*조건|판단/.test(k));
+      if (P.brands[it.name]) usedBr.add(it.name);
+      const judge = jk ? it.f[jk].replace(/^판정\s*'[^']*'\s*[.。]\s*(?:단,\s*)?/, '') : '';
+      const br = (b.up || b.down) ? '<div class="iv-br"><div class="iv-k3">브랜드</div>' + (b.up ? '<div class="iv-brl"><span class="iv-up">늘릴</span><span>' + ivIn(b.up) + '</span></div>' : '') + (b.down ? '<div class="iv-brl"><span class="iv-dn">줄일</span><span>' + ivIn(b.down) + '</span></div>' : '') + '</div>' : '';
+      const rest = Object.keys(it.f).filter(k => k !== jk);
+      return '<article class="iv-card"><div class="iv-ch"><h4>' + itEsc(it.name) + '</h4>' + (v ? ivChip(v) : '') + '</div>' +
+        (judge ? '<div><div class="iv-k">판단과 전환 조건</div><p>' + ivIn(judge) + '</p></div>' : '') + (br ? '<div class="iv-br-pc">' + br + '</div>' : '') +
+        (rest.length || br ? '<details class="iv-why"><summary>' + IV_CHEV + '<span class="iv-pc">근거 ' + rest.length + '가지 보기</span><span class="iv-m">' + (br ? '브랜드 · ' : '') + '근거 보기</span></summary>' + (br ? '<div class="iv-br-m">' + br + '</div>' : '') +
+          '<dl>' + rest.map(k => '<div><dt>' + itEsc(k) + '</dt><dd>' + ivIn(it.f[k]) + '</dd></div>').join('') + '</dl></details>' : '') + '</article>';
+    }).join('') + '</div>';
+    const leftBr = Object.keys(P.brands).filter(k => !usedBr.has(k));
+    if (leftBr.length) h += '<div class="iv-brx"><div class="iv-k3">그 밖의 품목 브랜드</div>' + leftBr.map(k => '<div class="iv-brl"><b>' + itEsc(k) + '</b><span>' + (P.brands[k].up ? '<span class="iv-up">늘릴</span> ' + ivIn(P.brands[k].up) + ' ' : '') + (P.brands[k].down ? '<span class="iv-dn">줄일</span> ' + ivIn(P.brands[k].down) : '') + '</span></div>').join('') + '</div>';
+    h += '</section>';
+  }
+  if (sec(3) && (!P.items.length || !Object.keys(P.brands).length)) h += '<section class="iv-sec">' + ivSecH(sec(3).title) + ivMd(sec(3).body) + '</section>';
+  // 매입·판매 시기 · 시나리오 (나란히)
+  const tm = sec(4), sc = sec(5);
+  if (tm || sc) {
+    h += '<div class="iv-2">';
+    if (tm) h += '<section class="iv-sec">' + ivSecH('매입 · 판매 시기') + (P.timing ? P.timing.map(p => '<div class="iv-per"><div class="iv-pt"><b>' + itEsc(p.t) + '</b>' + (p.sub ? '<span>' + itEsc(p.sub) + '</span>' : '') + '</div><div class="iv-pl">' +
+      p.lines.map(x => (x.k ? '<span class="iv-pk iv-pk-' + (x.k === '매입' ? 'b' : 's') + '">' + x.k + '</span>' : '<span></span>') + '<span>' + ivIn(x.t) + '</span>').join('') + '</div></div>').join('') : ivMd(tm.body)) + '</section>';
+    if (sc) h += '<section class="iv-sec">' + ivSecH('시나리오', P.scen ? P.scen.rows.length + '가지' : '') + (P.scen ? ivMd(P.scen.before) +
+      '<table class="iv-t iv-st"><thead><tr><th scope="col">시나리오</th><th scope="col">조건 (숫자)</th><th scope="col">바뀌는 판단</th></tr></thead><tbody>' + P.scen.rows.map(r => '<tr><th scope="row">' + ivIn(r.n) + (r.who ? '<span class="iv-sub">' + ivIn(r.who) + '</span>' : '') + '</th><td>' + ivIn(r.cond) + '</td><td>' + ivIn(r.turn) + '</td></tr>').join('') + '</tbody></table>' +
+      '<div class="iv-sl">' + P.scen.rows.map(r => '<div class="iv-sc"><b>' + ivIn(r.n) + '</b><div><span class="iv-dim">조건</span> ' + ivIn(r.cond) + '</div><div><span class="iv-dim">바뀌는 판단</span> ' + ivIn(r.turn) + '</div>' + (r.who ? '<div class="iv-sub">영향 품목: ' + ivIn(r.who) + '</div>' : '') + '</div>').join('') + '</div>' + ivMd(P.scen.after) : ivMd(sc.body)) + '</section>';
+    h += '</div>';
+  }
+  // 위험 요인은 펼쳐 둠 (사용자 결정), 나머지는 접음
+  const rk = sec(7);
+  if (rk) h += '<section class="iv-sec">' + ivSecH(rk.title.replace(/\s*\(.*\)\s*$/, '')) + ivMd(rk.body) + '</section>';
+  const folds = S.secs.filter(s => s.key !== 0 && s.key !== 1 && s.key !== 2 && s.key !== 3 && s.key !== 4 && s.key !== 5 && s.key !== 7 && s.key !== 'num');
+  if (folds.length) h += '<section class="iv-sec">' + ivSecH('그 밖의 분석', '접어 둠') + folds.map(s => '<details class="iv-f"><summary>' + IV_CHEV + '<b>' + itEsc(s.title.replace(/\s*\(.*\)\s*$/, '')) + '</b></summary>' + ivMd(s.body) + '</details>').join('') + '</section>';
+  return h + '</div>';
+}
 function itRenderAi() {
   const btn = itEl('it-ai-btn'), box = itEl('it-ai-box'), badge = itEl('it-ai-model'), note = itEl('it-ai-note');
   const pk = itAiPayload();
@@ -4670,16 +4999,22 @@ function itRenderAi() {
       ((pk.meeting.droppedFiles || []).length ? '<br><span style="color:#fbbf24">※ 글자 길이 제한(약 4만 자)으로 AI에 보내지 못한 파일 ' + pk.meeting.droppedFiles.length + '개: ' + pk.meeting.droppedFiles.map(f => itEsc(f.name)).join(', ') + ' — 필요 없는 파일의 체크를 해제하면 들어갑니다</span>' : '') :
       '주간회의 자료(회의록·시세표 엑셀·사진)를 올리면 실행할 수 있습니다.') +
     '<br>전송은 서버를 거쳐 Google Gemini 로 이뤄집니다. <b>회의 내용과 시세 지표가 외부로 나갑니다.</b> 무료(결제 미연결) Gemini 키는 구글 약관상 입력 내용이 서비스 개선에 쓰이고 사람이 검토할 수 있어 <b>민감한 자료에는 유료 키를 권장</b>합니다 (<a href="https://ai.google.dev/gemini/terms" target="_blank" rel="noopener noreferrer" style="color:#60a5fa">구글 약관</a>). 보내고 싶지 않은 파일은 위 목록의 체크를 해제하세요. ' + (SH && SH.st === 'on' ? '함께 보기 중이라 올린 자료와 AI 결과는 서버 데이터베이스에 저장돼 로그인한 사람이 같이 봅니다.' : '서버는 자료를 파일·DB에 저장하지 않습니다 (같은 자료로 다시 실행할 때를 위해 AI 결과만 메모리에 6시간 보관).') + '</div>';
+  if (IT.ai && !IT.aiBusy) note.innerHTML = '<details class="itnote-d"><summary>' + IV_CHEV + '보내는 자료와 Gemini 이용 안내</summary>' + note.innerHTML + '</details>';   // v453 결과가 있으면 접어 둠 (지우지 않음)
   if (IT.ai && IT.ai.sig && can && IT.ai.sig !== itSig(pk.payload)) note.innerHTML += '<div class="itwarn">아래 분석은 이전 자료로 만든 것입니다. 자료가 바뀌었으니 다시 실행해 주세요.</div>';
   if (IT.aiErr) {
     box.innerHTML = '<p style="color:#f87171;line-height:1.7">' + itEsc(IT.aiErr) + '</p>';
     badge.textContent = '실패';
   } else if (IT.ai) {
-    let body;
-    try { body = typeof marked !== 'undefined' ? aiWrapTables(itSafeHtml(marked.parse(noEmoAll(String(IT.ai.text || ''))))) : null; } catch (e) { body = null; }
+    // v453 시안 9: 글을 나눠 보임 (못 나누면 글 그대로). 숫자 칸은 분석 때와 같은 자료일 때만 앱 시세표 값, 아니면 분석 때 AI 글 값
+    const st = IT.price && IT.price.stats, same = !!(IT.ai.sig && can && IT.ai.sig === itSig(pk.payload) && st && st.items);
+    const am = /^\d{4}-(\d{2})/.exec(IT.ai.at || ''), m0 = am ? +am[1] : +new Date(Date.now() + 9 * 3600000).toISOString().slice(5, 7), mo = k => ((m0 - 1 + k) % 12) + 1;
+    let body = null, split = false;
+    try { body = ivView(String(IT.ai.text || ''), { app: same ? (n => st.items.find(x => x.item === n) || null) : null, months: [m0, mo(2), mo(3)] }); split = body != null; } catch (e) { console.error('품목 전략 화면 나누기 실패', e); body = null; }
+    if (body == null) { try { body = typeof marked !== 'undefined' ? aiWrapTables(itSafeHtml(marked.parse(noEmoAll(String(IT.ai.text || ''))))) : null; } catch (e) { body = null; } }
     if (body == null) body = '<pre style="white-space:pre-wrap;font-family:inherit;color:#e2e8f0;line-height:1.7">' + itEsc(IT.ai.text) + '</pre>';
     const rf = IT.ai.refs, impRef = rf ? (rf.imports ? '참고한 월별 수입량: ' + rf.imports.months.join(', ') + (rf.imports.source ? ' (' + rf.imports.source + ')' : '') : '월별 수입량은 참고 안 함 — ' + (rf.importsWhy || '자료 없음')) : '';
-    box.innerHTML = body + '<p class="fn" style="margin-top:10px">생성 ' + itEsc(IT.ai.at || '') + (IT.ai.cached ? ' · 같은 자료의 이전 결과(캐시)' : '') + (impRef ? ' · ' + itEsc(impRef) : '') + ' · AI 판단은 참고용이며 표의 수치와 근거 표기를 함께 확인하세요.</p>';
+    const meta = '<div class="iv-meta"><span><span class="iv-dim">분석</span> <b>' + itEsc((IT.ai.at || '').replace(/:\d{2}\s*KST$/, '').replace(/^\d{4}-(\d{2})-(\d{2})/, (x, a, b) => (+a) + '/' + (+b))) + '</b>' + (IT.ai.cached ? ' · 이전 결과' : '') + '</span>' + (IT.ai.model ? '<span><span class="iv-dim">AI</span> <b>' + itEsc(IT.ai.model) + '</b></span>' : '') + (impRef ? '<span class="iv-dim">' + itEsc(impRef) + '</span>' : '') + '</div>';
+    box.innerHTML = (split ? meta + body : body) + '<p class="fn" style="margin-top:10px">' + (split ? '' : '생성 ' + itEsc(IT.ai.at || '') + (IT.ai.cached ? ' · 같은 자료의 이전 결과(캐시)' : '') + (impRef ? ' · ' + itEsc(impRef) : '') + ' · ') + 'AI 판단은 참고용이며 표의 수치와 근거 표기를 함께 확인하세요.</p>';
     badge.textContent = IT.ai.model ? IT.ai.model + (IT.ai.cached ? ' · 캐시' : '') : '—';
   } else {
     box.innerHTML = '<p class="aph">주간 시세표 지표와 주간회의 내용, 관세청 수입 통계·수출국 위험 보도·환율을 종합해 품목별 판정(확대·유지·축소·보류), 브랜드 선택, 매입 시기를 판단합니다.</p>';
@@ -7540,7 +7875,7 @@ function installPWA() {
   <p class="uin">이 기기에만 저장됩니다. PC와 휴대폰은 따로 정합니다.</p>
   <button type="button" class="uirst" onclick="uiReset()">처음 설정으로 (밝게 · 보통)</button>
 </dialog>
-<footer class="verline">화면 v452 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
+<footer class="verline">화면 v453 · 서버 <span id="srv-ver">확인 중</span><button id="gate-out" class="gate-out" type="button" hidden onclick="gateLogout()">로그아웃</button></footer>
 <script>fetch('/api/version').then(r => r.json()).then(j => { document.getElementById('srv-ver').textContent = j.version || '버전 정보 없음'; }).catch(() => { document.getElementById('srv-ver').textContent = '응답 없음'; });</script>
 </body>
 </html>

@@ -1,4 +1,5 @@
-// server.js - 수안푸드 지육가 대시보드 v3.29.0
+// server.js - 수안푸드 지육가 대시보드 v3.30.0
+// v3.30.0: 품목 전략 프롬프트 — 결론 요약에서 품목 판정을 말할 때는 판정표와 같은 판정만 (12/21 분석: 결론 '목전지 확대' · 판정표 '유지'), 화면 v453 이 다르면 알림
 // v3.29.0: AI 분석 응답 정리 — 실패는 결과 글이 아니라 {ok:false,error}(그림 문자 없음), 걸린 시간·자료 시각·보낸 자료(inputs)·숫자 확인(numCheck) 돌려줌, ?fresh=1 새로 분석·같은 분석 겹치면 한 번만, 타이밍 AI 에 판정 기준 검토일 지남·앱 판정·결론 줄·린호그 근월물 알림
 // v3.28.1: 업체 원산지 찾기 — Google AI 검색(할당량 초과)·Bing 웹·Yahoo 검색 쪽이 안 되면 Google·Bing·Yahoo 뉴스 RSS 로, 오류 글 줄임, 검색 방식 판(sv)이 오르면 서버 시작 때 다시 찾음
 // v3.28.0: 무역 판매가 예측 — 신용장 업체 원산지 찾기(Google·Bing·Yahoo·네이버, /api/lc/origin, 로그 [lc-origin]), 신용장 자료에 판매가 기준(ranges)·업체 원산지(origins)
@@ -2416,7 +2417,7 @@ app.get('/api/freshness', async (req, res) => {
 // ════════════════════════════════════════════════════
 // API 라우터
 // ════════════════════════════════════════════════════
-app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.29.0' }));
+app.get('/api/version', (_, res) => res.json({ buildId: BUILD_ID, version: '3.30.0' }));
 
 app.get('/api/current', async (_, res) => {
   try {
@@ -3199,10 +3200,11 @@ ${c.imports.text}`);
 9. 위험 보도는 제목만 받았으므로 "~라는 보도가 있음"으로 전하고 날짜를 붙이세요.
 10. 확정적 표현(반드시, 100%) 대신 조건과 근거를 함께 쓰세요. 이 분석은 의사결정 참고용입니다.
 11. 보고서 문체(~습니다, ~함)로 쓰고, 구어체·비유·질문형 표현(예: "어디까지 버티나", "어디쯤인가", "지금 사도 될까")은 쓰지 마세요. 제목은 명사형으로 쓰세요.
+12. 결론 요약·지금 바로 할 일에서 품목의 판정(확대·축소·제외검토·판단보류·유지)을 말할 때는 1. 품목별 판정표에 적은 판정과 같게 쓰세요. 판정표에서 '유지'인 품목을 결론에서 '확대'로 묶지 마세요. 판정이 바뀌는 조건은 판정표의 판정을 쓴 뒤 '단, ~이면 확대'처럼 조건으로 쓰세요.
 
 【출력 형식 — 한국어 Markdown, 5,000~9,000자. 아래 제목을 그대로 쓰세요】
 ### 0. 결론 요약
-(5줄 이내. 올해 남은 기간 / 내년 ${nextYear}년 / 지금 바로 할 일 1~2개를 숫자와 함께)
+(5줄 이내. 올해 남은 기간 / 내년 ${nextYear}년 / 지금 바로 할 일 1~2개를 숫자와 함께. 품목 판정은 아래 판정표와 같게. 할 일은 '- 지금 바로 할 일 1: …' 모양으로)
 ### 1. 품목별 판정표
 | 품목 | 판정 | 지금 국면 (평균 시세·52주 위치·전년비) | 도착 시점 계절성 (지금→도착 달 지수) | 물량·원가 신호 | 핵심 근거 | 신뢰도 |
 |---|---|---|---|---|---|---|
@@ -4279,7 +4281,7 @@ app.get('/pig', (req, res) => {
   } catch (e) { res.status(500).send('index.html 오류: ' + e.message); }
 });
 app.use(express.static(path.join(__dirname, 'public'), { index:false, etag:false, maxAge:0 }));
-app.get('/health', (_, res) => res.json({ ok:true, version:'3.29.0', buildId:BUILD_ID, time:kstNow() }));
+app.get('/health', (_, res) => res.json({ ok:true, version:'3.30.0', buildId:BUILD_ID, time:kstNow() }));
 
 // 예전 화면이 브라우저로 KAMIS 키를 받아 가던 주소 — 키는 이제 서버만 쓰므로 내려주지 않는다
 app.get('/api/kamis-config', (_, res) => res.status(410).json({ ok: false, error: 'KAMIS 키는 서버만 사용합니다 (부위별 가격은 /api/kamis-cuts)' }));
@@ -4507,7 +4509,7 @@ module.exports = {
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🐷 수안푸드 v3.29.0 실행: http://localhost:${PORT}/pig`);
+    console.log(`🐷 수안푸드 v3.30.0 실행: http://localhost:${PORT}/pig`);
     console.log(`⚡ 서버 워밍업 시작...`);
     // 백그라운드 프리로드 (실패해도 무시)
     setTimeout(() => {
